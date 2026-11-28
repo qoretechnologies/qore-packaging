@@ -19,6 +19,22 @@ packaging = importlib.util.module_from_spec(loader)
 loader.loader.exec_module(packaging)
 
 
+def immutable_image_id(engine, image):
+    """Resolve an image reference to its full content digest.
+
+    Docker reports image IDs as ``sha256:<64 hex digits>``; podman reports the
+    same digest without the algorithm prefix. Both name one immutable image, and
+    both engines accept the prefixed form, so return that form. Anything other
+    than a full SHA-256 digest is rejected.
+    """
+    image_id = json.loads(subprocess.check_output([engine, "image", "inspect", image], text=True))[0]["Id"]
+    if type(image_id) is str and re.fullmatch(r"[a-f0-9]{64}", image_id):
+        image_id = "sha256:" + image_id
+    if type(image_id) is not str or not re.fullmatch(r"sha256:[a-f0-9]{64}", image_id):
+        raise ValueError("Expected an immutable image ID")
+    return image_id
+
+
 def verify_bundle(directory):
     directory = Path(directory)
     manifest = json.loads((directory / "source-manifest.json").read_text())
@@ -90,10 +106,7 @@ def build(source, image, output, jobs=2, engine="docker", source_only=False, int
     source, output = Path(source).resolve(), Path(output).resolve()
     if output.exists():
         raise ValueError("Use a new build output directory")
-    image_info = json.loads(subprocess.check_output([engine, "image", "inspect", image], text=True))[0]
-    image_id = image_info["Id"]
-    if not re.fullmatch(r"sha256:[a-f0-9]{64}", image_id):
-        raise ValueError("Expected an immutable image ID")
+    image_id = immutable_image_id(engine, image)
     # There is no shell interpolation of caller-controlled paths or arguments.
     script = """set -eu
 mkdir -p /work/home /work/rpmbuild
@@ -103,7 +116,11 @@ exec rpmbuild "$@"
     output.mkdir(parents=True, exist_ok=False)
     # rpmbuild is not an init process: interrupted process-tree tests leave
     # orphaned grandchildren that PID 1 must reap, just as on the target OS.
+    # Rootless podman maps container UIDs to subordinate host UIDs, so without
+    # keep-id the build user could not write the bind-mounted output directory.
+    # keep-id maps the invoking user to the same UID/GID inside the container.
     command = [engine, "run", "--rm", "--init", "--network", "none", "--hostname", "qore-rpm-builder",
+               *(["--userns=keep-id"] if engine == "podman" else []),
                "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/work/home",
                "-e", f"SOURCE_DATE_EPOCH={manifest['source_date_epoch']}",
                "-v", f"{source}:/sources:ro", "-v", f"{output}:/work", *temporary_options, image_id,
@@ -144,11 +161,8 @@ def launch_background(source, image, output, jobs=2, engine="docker", source_onl
     source, output = Path(source).resolve(), Path(output).resolve()
     if output.exists():
         raise ValueError("Use a new build output directory")
-    info = json.loads(subprocess.check_output([engine, "image", "inspect", image], text=True))[0]
-    image_id = info["Id"]
-    if not re.fullmatch(r"sha256:[a-f0-9]{64}", image_id):
-        raise ValueError("Expected an immutable image ID")
-    command = [sys.executable, str(Path(__file__).resolve()), "--source", str(source),
+    image_id = immutable_image_id(engine, image)
+    command =[sys.executable, str(Path(__file__).resolve()), "--source", str(source),
                "--image", image_id, "--output", str(output), "--jobs", str(jobs), "--engine", engine]
     if source_only:
         command.append("--source-only")
