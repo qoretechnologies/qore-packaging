@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -180,3 +181,36 @@ class DependencyTest(unittest.TestCase):
         for options in [{}, {"candidate": True, "ref": "HEAD"}]:
             with self.subTest(options=options), self.assertRaisesRegex(ValueError, "exactly one"):
                 self.prepare(**options)
+
+    def test_url_macro_in_source_is_rejected(self):
+        spec = self.repo / "dependencies/probe.spec"
+        spec.write_text("Name: probe\nVersion: 1.0\nURL: https://example.org\n"
+                        "Source0: %{url}/%{name}-%{version}.tar.gz\nPatch0: fix.patch\n")
+        with self.assertRaisesRegex(ValueError, "Unsupported source macro"):
+            self.prepare(candidate=True)
+        self.assertFalse((self.root / "output").exists())
+
+
+class CommittedDependencyRecipeTest(unittest.TestCase):
+    """Every pinned dependency recipe must pass the checks prepare-dependency.py applies."""
+
+    def test_every_pinned_recipe_declares_only_bundled_sources(self):
+        root = Path(__file__).resolve().parents[1] / "dependencies"
+        pins = json.loads((root / "sources.json").read_text())
+        self.assertTrue(pins)
+        self.assertEqual(sorted(path.stem for path in root.glob("*.spec")), sorted(pins))
+        packaging = dependencies.packaging
+        for name, info in pins.items():
+            with self.subTest(dependency=name):
+                recipe = (root / (name + ".spec")).read_text()
+                preamble, _ = packaging.split_spec_preamble(recipe)
+                self.assertRegex(preamble, r"(?m)^Name:\s+" + re.escape(name) + r"\s*$")
+                self.assertRegex(preamble, r"(?m)^Version:\s+" + re.escape(info["version"]) + r"\s*$")
+                sources = [name + ".spec", *(entry["archive"] for entry in [info, *info.get("components", [])]),
+                           *info.get("extra_sources", [])]
+                if packaging.obs_changelog(recipe) is not None:
+                    sources.append(name + ".changes")
+                # The source declaration check prepare() applies before exposing a bundle.
+                packaging.validate_recipe_sources(
+                    recipe, {"name": name, "version": info["version"],
+                             "sources": dict.fromkeys(sources, "0" * 64)})
