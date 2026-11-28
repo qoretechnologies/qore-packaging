@@ -97,6 +97,53 @@ class BundleTest(unittest.TestCase):
                 self.assertEqual(expected, record["artifacts"])
                 self.assertEqual("build log\n", (output / "build.log").read_text())
 
+    def test_docker_and_podman_image_id_forms_pin_the_same_digest(self):
+        self.verify()
+        digest = "b" * 64
+        # Docker reports the algorithm prefix; podman reports the bare digest.
+        for engine, reported in (("docker", "sha256:" + digest), ("podman", digest)):
+            for start in (builder.build, builder.launch_background):
+                with self.subTest(engine=engine, start=start.__name__), \
+                        patch.object(builder.subprocess, "check_output",
+                                     return_value=json.dumps([{"Id": reported}])) as inspect, \
+                        patch.object(builder.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run, \
+                        patch.object(builder.os, "posix_spawn", return_value=4321) as spawn:
+                    output = self.root / f"{engine}-{start.__name__}"
+                    start(self.root, "mutable-tag", output, engine=engine)
+                    self.assertEqual(inspect.call_args.args[0], [engine, "image", "inspect", "mutable-tag"])
+                    if start is builder.build:
+                        command = run.call_args.args[0]
+                        self.assertEqual(command[:2], [engine, "run"])
+                        # Rootless podman needs keep-id for the build user to write /work.
+                        self.assertEqual(command.count("--userns=keep-id"), int(engine == "podman"))
+                        self.assertEqual(command[command.index("--user") + 1], f"{os.getuid()}:{os.getgid()}")
+                        self.assertEqual(json.loads((output / "build.json").read_text())["image"],
+                                         "sha256:" + digest)
+                    else:
+                        command = spawn.call_args.args[1]
+                        self.assertEqual(command[command.index("--image") + 1], "sha256:" + digest)
+                    self.assertIn("sha256:" + digest, command)
+                    self.assertNotIn("mutable-tag", command)
+
+    def test_image_id_that_is_not_a_full_digest_is_rejected_before_any_build(self):
+        self.verify()
+        invalid = ["mutable-tag", "sha256:" + "a" * 63, "a" * 63, "a" * 65, "sha256:" + "a" * 65,
+                   "A" * 64, "sha256:" + "A" * 64, "sha512:" + "a" * 64, "sha256:", "", " " + "a" * 64,
+                   "a" * 64 + "\n", "sha256:sha256:" + "a" * 64, None, 12345]
+        for engine in ("docker", "podman"):
+            for value in invalid:
+                for start in (builder.build, builder.launch_background):
+                    with self.subTest(engine=engine, value=value, start=start.__name__), \
+                            patch.object(builder.subprocess, "check_output",
+                                         return_value=json.dumps([{"Id": value}])), \
+                            patch.object(builder.subprocess, "run", side_effect=AssertionError("built")), \
+                            patch.object(builder.os, "posix_spawn", side_effect=AssertionError("launched")):
+                        output = self.root / "rejected"
+                        with self.assertRaisesRegex(ValueError, "immutable image ID"):
+                            start(self.root, "image", output, engine=engine)
+                        self.assertFalse(output.exists())
+                        self.assertFalse((self.root / "rejected-driver.log").exists())
+
     def test_retention_is_opt_in_and_preserves_build_failure_status(self):
         self.verify()
         for keep in (False, True):
