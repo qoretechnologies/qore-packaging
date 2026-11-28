@@ -22,7 +22,7 @@ Summary:        HTTP/3 library written in C
 
 License:        MIT
 URL:            https://github.com/ngtcp2/nghttp3
-Source:         %{url}/releases/download/v%{version}/%{name}-%{version}.tar.xz
+Source:         https://github.com/ngtcp2/nghttp3/releases/download/v%{version}/%{name}-%{version}.tar.xz
 
 BuildRequires:  gcc
 BuildRequires:  gcc-c++
