@@ -25,14 +25,14 @@
 %endif
 
 Name:           ngtcp2
-Version:        1.25.0
+Version:        1.26.0
 Release:        1.qore%{?dist}
 Summary:        Implementation of RFC 9000 QUIC protocol
 
 License:        MIT
 URL:            https://github.com/ngtcp2/ngtcp2
 VCS:            git:%{url}.git
-Source0:        %{url}/releases/download/v%{version}/%{name}-%{version}.tar.xz
+Source0:        https://github.com/ngtcp2/ngtcp2/releases/download/v%{version}/%{name}-%{version}.tar.xz
 # Release does not contain all parts to build documentation
 # https://github.com/ngtcp2/ngtcp2/pull/1404
 
@@ -183,5 +183,8 @@ rm -f %{buildroot}%{_datadir}/doc/ngtcp2/README.rst
 
 
 %changelog
+* Sat Nov 28 2026 David Nichols <david@qore.org> - 1.26.0-1.qore
+- Update to upstream 1.26.0; the library and crypto provider SONAMEs are unchanged.
+
 * Thu Oct 01 2026 David Nichols <david@qore.org> - 1.25.0-1.qore
 - Build matching native QUIC and TLS provider libraries for Qore.
