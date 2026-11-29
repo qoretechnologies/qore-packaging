@@ -35,7 +35,14 @@ def immutable_image_id(engine, image):
     return image_id
 
 
-def verify_bundle(directory):
+def verify_manifest(directory):
+    """Verify a bundle's manifest and the checksum of every file it lists.
+
+    This proves which files belong to a pinned bundle. It does not apply the
+    offline-build recipe rules (see verify_bundle()), so it also accepts a
+    bundle uploaded before a rule was introduced, such as the previous version
+    of a package that is already on OBS.
+    """
     directory = Path(directory)
     manifest = json.loads((directory / "source-manifest.json").read_text())
     if manifest.get("schema") != 1 or not manifest.get("sources"):
@@ -53,6 +60,13 @@ def verify_bundle(directory):
         if source.is_symlink() or not source.is_file():
             raise ValueError("Manifest sources must be regular files")
         packaging.verify_download(source, digest)
+    return manifest
+
+
+def verify_bundle(directory):
+    """Verify a bundle for an offline build: verify_manifest() plus the recipe rules."""
+    directory = Path(directory)
+    manifest = verify_manifest(directory)
     packaging.validate_recipe_sources((directory / manifest["spec"]).read_text(), manifest)
     return manifest
 

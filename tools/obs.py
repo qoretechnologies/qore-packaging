@@ -88,7 +88,9 @@ def upload(project, source, apply):
         unexpected = old_names - expected
         removable = set()
         if unexpected and (working / "source-manifest.json").is_file():
-            previous = builder.verify_bundle(working)
+            # Only the previous bundle's checksums decide what it owns; its recipe
+            # may predate the current offline-build rules and was already built.
+            previous = builder.verify_manifest(working)
             removable = unexpected & set(previous["sources"])
         unmanaged = unexpected - removable
         # Service/link/patch files outside a verified previous bundle can change
