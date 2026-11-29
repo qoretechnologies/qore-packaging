@@ -103,6 +103,23 @@ class ObsTest(unittest.TestCase):
             self.assertEqual(committed, {p.name: p.read_bytes() for p in new.iterdir()})
             self.assertEqual(calls[-1], ("commit", "-m", "Pinned source " + "1" * 40))
 
+    def test_upload_replaces_previous_version_with_an_older_recipe_form(self):
+        # A previous version uploaded before the recipe rules (e.g. Source0 with
+        # %{url}) is still a verified bundle: its checksummed files are replaced.
+        with tempfile.TemporaryDirectory() as tmp:
+            old, new = Path(tmp) / "old", Path(tmp) / "new"
+            self.make_bundle(old, "1")
+            self.make_bundle(new, "2")
+            recipe = old / "qore.spec"
+            recipe.write_text(recipe.read_text() + "Source0: %{url}/qore-1.tar.xz\n")
+            path = old / "source-manifest.json"
+            manifest = json.loads(path.read_text())
+            manifest["sources"]["qore.spec"] = hashlib.sha256(recipe.read_bytes()).hexdigest()
+            path.write_text(json.dumps(manifest))
+            calls, committed = self.simulate_upload(old, new)
+            self.assertIn(("remove", "qore-1.tar.xz"), calls)
+            self.assertEqual(committed, {p.name: p.read_bytes() for p in new.iterdir()})
+
     def test_upload_preserves_unmanaged_obs_services(self):
         with tempfile.TemporaryDirectory() as tmp:
             old, new = Path(tmp) / "old", Path(tmp) / "new"
