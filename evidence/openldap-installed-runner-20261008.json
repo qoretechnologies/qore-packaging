@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-08",
+  "status": "Local qualification and native inputs pass. Native installed execution and the Leap distribution-account diagnostic remain open; changes are uncommitted.",
+  "source_commit": "bd1858adb0acdc5d9c1e906f5adee9886b5cefa2",
+  "obs_revision": 1,
+  "obs_srcmd5": "aaa10137aaf4e0a84ad943f60b200845",
+  "targets": {
+    "fedora": {
+      "runtime": {
+        "exit_code": 0,
+        "ldap_cases": 86,
+        "assertions": 501,
+        "fixture_unit_methods": 7,
+        "installed_compiler": false,
+        "image": "sha256:b78765b5519cc98a70f2f8d99c483e0e045eb4b0858fe5a8dc6ff046bc5e4b84"
+      },
+      "sdk": {
+        "exit_code": 0,
+        "ldap_cases": 86,
+        "assertions": 501,
+        "fixture_unit_methods": 7,
+        "installed_compiler": true,
+        "image": "sha256:57b9774598f0cb1ff5783eb1ab530574fc9e56269ea22f823f2659096bb81693"
+      }
+    },
+    "leap": {
+      "runtime": {
+        "exit_code": 0,
+        "ldap_cases": 86,
+        "assertions": 501,
+        "fixture_unit_methods": 7,
+        "installed_compiler": false,
+        "image": "sha256:c618b2cdaa70cbdd5fda983c32a3dd1ec8cf285d3291c8ca143f7a0864259da0"
+      },
+      "sdk": {
+        "exit_code": 0,
+        "ldap_cases": 86,
+        "assertions": 501,
+        "fixture_unit_methods": 7,
+        "installed_compiler": true,
+        "image": "sha256:9f94380848567df509c70f25e9dae34e4c93b45e8db83a9aa4efd1ae2a18dbe1"
+      }
+    },
+    "el10": {
+      "runtime": {
+        "exit_code": 0,
+        "ldap_cases": 86,
+        "assertions": 501,
+        "fixture_unit_methods": 7,
+        "installed_compiler": false,
+        "image": "sha256:29c5468cc207707d52531762013471baae1040d00065f44d5b273c3f1de6303f"
+      },
+      "sdk": {
+        "exit_code": 0,
+        "ldap_cases": 86,
+        "assertions": 501,
+        "fixture_unit_methods": 7,
+        "installed_compiler": true,
+        "image": "sha256:ece6108e1e71804cbf9dd4326031546aead628fca45ab53f5f9f369f8b3dc1b8"
+      }
+    }
+  },
+  "unit_tests": {
+    "passed": 255,
+    "log": "results/openldap-installed-audit-unit-20261008.log"
+  },
+  "native_inputs": {
+    "fixtures": 5,
+    "signed_rpms": 50,
+    "result": "results/openldap-native-signatures-20261008/status.json",
+    "ci_lint": "results/openldap-native-ci-lint-20261008/response.json"
+  },
+  "native_builds": "results/openldap-native-builds-20261008/status.json",
+  "audit": {
+    "path": "evidence/openldap-installed-runner-20261008.audit.rst",
+    "pass": 7,
+    "not_applicable": 55,
+    "fail": 0
+  },
+  "limitations": [
+    "No new C++ changes; this runner integration requires no new Valgrind qualification. The SASL backport retains its existing clean Valgrind evidence and approved ten upstream deprecation sites.",
+    "Local integration tests use existing qualified core15/module images; native jobs will verify clean signed installation with core21.",
+    "Leap OBS bootstrap has the already-approved polkit diagnostic and eight LDAP account-ownership warnings under investigation. Those messages precede compilation and do not appear in any local LDAP test log."
+  ],
+  "sha256": {
+    "results/openldap-installed-runner-20261008/fedora/sdk/fixture-unit.log": "27011bfbe8c8c70e2a63c70f8ae24ad4b42fa801575eda4d6497f0eedfa3dcb6",
+    "results/openldap-installed-runner-20261008/fedora/sdk/driver.log": "ca3fc107aac1576d3a5739f67a84a0d130369e31df95e3aac1f27b5c375e8b7a",
+    "results/openldap-installed-runner-20261008/fedora/sdk/directory.log": "6a6f3f08c7555c675f3f62a02ff85683eea4a130cea41e8771870188d4b0f9af",
+    "results/openldap-installed-runner-20261008/fedora/runtime/fixture-unit.log": "c0e63b38d26338a68dd6e428e91939af44647b77a13e3219c13bf5e08ca3c0f4",
+    "results/openldap-installed-runner-20261008/fedora/runtime/driver.log": "ca3fc107aac1576d3a5739f67a84a0d130369e31df95e3aac1f27b5c375e8b7a",
+    "results/openldap-installed-runner-20261008/fedora/runtime/directory.log": "24256c45c873ec94c8f3c61a5fc6e9d6afa224d242a0854d075699dfbd0a1282",
+    "results/openldap-installed-runner-20261008/leap/sdk/fixture-unit.log": "2c5f3a2e5e296a07d434fb2386501eae073b2fb53c87c6122a7ee41390e607e9",
+    "results/openldap-installed-runner-20261008/leap/sdk/driver.log": "ca3fc107aac1576d3a5739f67a84a0d130369e31df95e3aac1f27b5c375e8b7a",
+    "results/openldap-installed-runner-20261008/leap/sdk/directory.log": "938086adfa0aaef660bb95ff0e3820d8bada3fe546e8bb00ba8063c2318b7a9f",
+    "results/openldap-installed-runner-20261008/leap/runtime/fixture-unit.log": "50e36195fa3a67116c6c2ce18a4660f791d19c08cea676c9eaaa1d017b3c6cd8",
+    "results/openldap-installed-runner-20261008/leap/runtime/driver.log": "ca3fc107aac1576d3a5739f67a84a0d130369e31df95e3aac1f27b5c375e8b7a",
+    "results/openldap-installed-runner-20261008/leap/runtime/directory.log": "d18d194f5f29017c273b57b2d8604dbe8621a75a1a25505b77dccdc132de1c23",
+    "results/openldap-installed-runner-20261008/el10/sdk/fixture-unit.log": "c7232349ead0fe18236dc4f30287e281913ee9bd54559a751cf55538cd2d54f1",
+    "results/openldap-installed-runner-20261008/el10/sdk/driver.log": "ca3fc107aac1576d3a5739f67a84a0d130369e31df95e3aac1f27b5c375e8b7a",
+    "results/openldap-installed-runner-20261008/el10/sdk/directory.log": "86f0c496249ecdefb8240f72bec9137a54cda1ec3618d03d6d23eb6c45cad435",
+    "results/openldap-installed-runner-20261008/el10/runtime/fixture-unit.log": "7f1f59845fd28bfdcac4ef51653cb3f87e32310d1a5e2554506630195bc6b706",
+    "results/openldap-installed-runner-20261008/el10/runtime/driver.log": "ca3fc107aac1576d3a5739f67a84a0d130369e31df95e3aac1f27b5c375e8b7a",
+    "results/openldap-installed-runner-20261008/el10/runtime/directory.log": "64a57ad7bc97ab382de06929c57f424f8ae414bdc62a7de9b2d5fdde69ca7aa4"
+  }
+}

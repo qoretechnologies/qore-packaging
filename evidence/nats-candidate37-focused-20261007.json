@@ -1,0 +1,248 @@
+{
+  "schema": 1,
+  "date": "2026-10-07",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Three candidate36 failures have tested fixes. Candidate37 source bundle passes 93 zero-fuzz patch checks and exactly matches the tested overlays. Full matrix is not yet started because workqueue recreation remains under investigation.",
+  "root_causes": {
+    "pinned_accounts": "Client Close does not synchronize server-side EOF cleanup. Reload correctly counts old connections that remain in the server map; fixture cleanup now removes the server endpoint synchronously. A separate active-client regression verifies both reload rejection and a new rejected connection.",
+    "first_fetch": "Consumer creation response and pull-request subscription travel independently. Join the existing exact-subscription event before fetching; controls remove that interest, reproduce no responders, restore it, and pass both full unknown-delivery regressions.",
+    "reverse_lookup": "LoadPrevMsg still walked every deleted sequence across an entirely purged subject. Use the existing conservative subject bounds on a missing starting sequence when traversing subjects costs less than the sequence gap. Dense hits keep their single map lookup. No timing threshold is changed."
+  },
+  "tests": {
+    "fedora-nats-pinned-lifetime-197-original-retained": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "top_level_passes": 0,
+      "race_detector": false,
+      "performance": []
+    },
+    "fedora-nats-pinned-lifetime-200-fixed": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 200,
+      "race_detector": true,
+      "performance": []
+    },
+    "fedora-nats-unknown-delivery-199-fixed": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 100,
+      "race_detector": true,
+      "performance": []
+    },
+    "fedora-nats-unknown-delivery-control-203": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 40,
+      "race_detector": true,
+      "performance": []
+    },
+    "fedora-nats-reverse-bounds-208-store": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 46,
+      "race_detector": true,
+      "performance": []
+    },
+    "fedora-nats-reverse-bounds-208-performance": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 3,
+      "race_detector": false,
+      "performance": [
+        "norace_2_test.go:3098: *server.fileStore: previous=28.268186ms optimized=980.961\u00b5s",
+        "norace_2_test.go:3098: *server.memStore: previous=93.752121ms optimized=802ns",
+        "norace_2_test.go:3098: *server.fileStore: previous=27.250086ms optimized=1.014123ms",
+        "norace_2_test.go:3098: *server.memStore: previous=91.399218ms optimized=819ns",
+        "norace_2_test.go:3098: *server.fileStore: previous=28.152122ms optimized=968.854\u00b5s",
+        "norace_2_test.go:3098: *server.memStore: previous=86.308678ms optimized=755ns"
+      ]
+    },
+    "fedora-nats-reverse-performance-205-original": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 1,
+      "race_detector": false,
+      "performance": [
+        "norace_2_test.go:3098: *server.fileStore: previous=50.567687ms optimized=2.113578ms",
+        "norace_2_test.go:3098: *server.memStore: previous=222.107034ms optimized=147.556442ms"
+      ]
+    },
+    "leap-nats-pinned-lifetime-197-original-retained": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "top_level_passes": 0,
+      "race_detector": false,
+      "performance": []
+    },
+    "leap-nats-pinned-lifetime-200-fixed": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 200,
+      "race_detector": true,
+      "performance": []
+    },
+    "leap-nats-unknown-delivery-199-fixed": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 100,
+      "race_detector": true,
+      "performance": []
+    },
+    "leap-nats-unknown-delivery-control-203": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 40,
+      "race_detector": true,
+      "performance": []
+    },
+    "leap-nats-reverse-bounds-208-store": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 46,
+      "race_detector": true,
+      "performance": []
+    },
+    "leap-nats-reverse-bounds-208-performance": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 3,
+      "race_detector": false,
+      "performance": [
+        "norace_2_test.go:3098: *server.fileStore: previous=27.580489ms optimized=1.120971ms",
+        "norace_2_test.go:3098: *server.memStore: previous=100.011727ms optimized=832ns",
+        "norace_2_test.go:3098: *server.fileStore: previous=29.722324ms optimized=1.001042ms",
+        "norace_2_test.go:3098: *server.memStore: previous=102.862064ms optimized=807ns",
+        "norace_2_test.go:3098: *server.fileStore: previous=28.954228ms optimized=1.033422ms",
+        "norace_2_test.go:3098: *server.memStore: previous=83.408209ms optimized=768ns"
+      ]
+    },
+    "leap-nats-reverse-performance-205-original": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 1,
+      "race_detector": false,
+      "performance": [
+        "norace_2_test.go:3098: *server.fileStore: previous=51.966759ms optimized=1.986287ms",
+        "norace_2_test.go:3098: *server.memStore: previous=183.41156ms optimized=118.246028ms"
+      ]
+    },
+    "el10-nats-pinned-lifetime-197-original-retained": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "top_level_passes": 0,
+      "race_detector": false,
+      "performance": []
+    },
+    "el10-nats-pinned-lifetime-200-fixed": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 200,
+      "race_detector": true,
+      "performance": []
+    },
+    "el10-nats-unknown-delivery-199-fixed": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 100,
+      "race_detector": true,
+      "performance": []
+    },
+    "el10-nats-unknown-delivery-control-203": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 40,
+      "race_detector": true,
+      "performance": []
+    },
+    "el10-nats-reverse-bounds-208-store": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 46,
+      "race_detector": true,
+      "performance": []
+    },
+    "el10-nats-reverse-bounds-208-performance": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 3,
+      "race_detector": false,
+      "performance": [
+        "norace_2_test.go:3098: *server.fileStore: previous=29.037993ms optimized=965.257\u00b5s",
+        "norace_2_test.go:3098: *server.memStore: previous=143.424185ms optimized=876ns",
+        "norace_2_test.go:3098: *server.fileStore: previous=26.90226ms optimized=973.677\u00b5s",
+        "norace_2_test.go:3098: *server.memStore: previous=154.711306ms optimized=810ns",
+        "norace_2_test.go:3098: *server.fileStore: previous=27.765297ms optimized=921.971\u00b5s",
+        "norace_2_test.go:3098: *server.memStore: previous=122.225503ms optimized=735ns"
+      ]
+    },
+    "el10-nats-reverse-performance-205-original": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "top_level_passes": 1,
+      "race_detector": false,
+      "performance": [
+        "norace_2_test.go:3098: *server.fileStore: previous=29.449294ms optimized=1.13528ms",
+        "norace_2_test.go:3098: *server.memStore: previous=132.093349ms optimized=88.511594ms"
+      ]
+    }
+  },
+  "reference_lookup_checks_per_target": 29232,
+  "broad_store_top_level_tests_per_target": 46,
+  "limits": [
+    "Original reverse-performance controls pass here; their earlier full-matrix timing failure is not deterministically reproduced. The real linear-gap cost is removed and the original comparison thresholds remain unchanged.",
+    "Bounds do not mutate cached subject state under the read lock, and may conservatively overestimate the remaining scan.",
+    "Original test fixtures 197/198 and 201 contained control-assertion/setup errors, corrected before qualification; their failed runs are not counted as passes.",
+    "Workqueue recreation plus earlier atomic-batch creation and sparse-consumer performance failures remain release gates."
+  ],
+  "sha256": {
+    "dependencies/nats-server-pinned-account-lifetimes-tests.patch": "6150f2c295e3450da081d22a8cb250af67f068c6f88c826d6e24212f5c94ad3e",
+    "dependencies/nats-server-unknown-delivery-readiness-tests.patch": "80db183871157b12669633a1eb5def64f35530e38a0176ebb90bbc3c3120e90a",
+    "dependencies/nats-server-reverse-subject-bounds.patch": "1346061518dec91157f2be23cfbf43f7cd40fab37ac18114a1aa5c4b46b5ad1d",
+    "evidence/controls/nats-candidate37/leap-nats-reverse-bounds-208-store-tests.log.gz": "1104f946ce10b3b2ba1dae3e89bde1fd827c048a1dd5dfbde2bdc70e89c91088",
+    "evidence/controls/nats-candidate37/fedora-nats-reverse-bounds-208-performance-status.json": "404ecde669f328e7fae61be2558e389edc69d25d0e204702c5db8dbdd210b963",
+    "evidence/controls/nats-candidate37/fedora-nats-pinned-lifetime-200-fixed-status.json": "9ef16e5cfadb9c4512a849548d20dbbbb8935efe4ccbbba96f41209482259145",
+    "evidence/controls/nats-candidate37/leap-nats-unknown-delivery-199-fixed-tests.log.gz": "9be5878e2f19d8607b837446a0f6f83ab73ab8029f2929e7c94a7de4f0f046c5",
+    "evidence/controls/nats-candidate37/fedora-nats-reverse-performance-205-original-status.json": "a671375b407bfe64c51947416d36e5221ed070313bf7a753cf24e90ab327d113",
+    "evidence/controls/nats-candidate37/el10-nats-reverse-bounds-208-performance-tests.log.gz": "46e53a0a45ea09cd1984bd8c001a19e8d498b2d841a8295d81fa805877aeac9b",
+    "evidence/controls/nats-candidate37/el10-nats-pinned-lifetime-200-fixed-tests.log.gz": "440257732c9657b450b8b19bd5677dfc113e6f68d0cef6feb45da16728512303",
+    "evidence/controls/nats-candidate37/leap-nats-reverse-performance-205-original-status.json": "7082808f2ae926ca1f2d5740cd872f5e3e9abf603d134fc1f7056e5cae2ff073",
+    "evidence/controls/nats-candidate37/el10-nats-reverse-bounds-208-store-status.json": "5827b74672b46901b40cc1abd21c1d71f9527fb078a65134300b0fb4b1f27fb9",
+    "evidence/controls/nats-candidate37/leap-nats-unknown-delivery-199-fixed-status.json": "639caa805b1ef24cd7579f53f8b2e1f4ac5acb3fe0fc01c77133b7fb66595a24",
+    "evidence/controls/nats-candidate37/el10-nats-unknown-delivery-control-203-tests.log.gz": "13a46b97c27f45943afab9bdb6e5fd039e04e4fd2f1d6841c560aba64304e176",
+    "evidence/controls/nats-candidate37/el10-nats-reverse-bounds-208-store-tests.log.gz": "a0d1aa0da88dbf56a334bcbf0de28d51787e17dd9706a425fc0e2b2923ef4746",
+    "evidence/controls/nats-candidate37/leap-nats-reverse-bounds-208-store-status.json": "6db54f4c9b6158a1ffae8a8a2bdd07c0925bdfa3914e554d5b9e4deee58225c1",
+    "evidence/controls/nats-candidate37/leap-nats-pinned-lifetime-200-fixed-tests.log.gz": "edf72f9e8c07d5b487cc5ec3d9620229fe829c2f42264fc6c1573e3cf4b030a0",
+    "evidence/controls/nats-candidate37/fedora-nats-unknown-delivery-199-fixed-status.json": "415df4305ebd4fbbfdcdb9080fd0be08c2e6f5e288bdc8ee8e3f80e3f18e3315",
+    "evidence/controls/nats-candidate37/fedora-nats-pinned-lifetime-200-fixed-tests.log.gz": "b20aec3a67c7a6c13031c240d5f8813573b5a0ea3330e4ffa6458d214dd6f518",
+    "evidence/controls/nats-candidate37/el10-nats-unknown-delivery-199-fixed-tests.log.gz": "d623ebb037abffa1aa62821da2d3a9f6174efae6230b40428fa393eb3a8daf01",
+    "evidence/controls/nats-candidate37/fedora-nats-unknown-delivery-control-203-tests.log.gz": "a92ab654091dbe0bf9eb98d52bebf35bb8d76ee52ca30ec70df46466f030e0fd",
+    "evidence/controls/nats-candidate37/nats-candidate37-runner-tests-20261007.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "evidence/controls/nats-candidate37/fedora-nats-reverse-performance-205-original-tests.log.gz": "340492cba5ffdd08d3e59c520725e4865effec847a70b908e6b66fbc0d7d2195",
+    "evidence/controls/nats-candidate37/nats-candidate37-packaging-tests-20261007.log": "74c76037e93eafe52b26ecdb366113d9481bb4be0b57250aa51a930dbb4c65fc",
+    "evidence/controls/nats-candidate37/fedora-nats-reverse-bounds-208-store-status.json": "3bf88a38d7a331ab6f2454c3177270930a4c325c83a6d407dedf41f4a5538fea",
+    "evidence/controls/nats-candidate37/leap-nats-reverse-bounds-208-performance-status.json": "3d2335343a4208b8bf742008fe7e46331b461b40f08bf993d364df04f01152a3",
+    "evidence/controls/nats-candidate37/nats-candidate37-patch-verification.json": "255a90ecdcda9087ac7e8caacb22446161ed13ab02af2d9b243d07ed7b275cd8",
+    "evidence/controls/nats-candidate37/el10-nats-reverse-bounds-208-performance-status.json": "9efb1e2575e90a9edece91f61450f93b2dcc5ce6a783d8b9fc52b8997eddba0a",
+    "evidence/controls/nats-candidate37/leap-nats-pinned-lifetime-200-fixed-status.json": "f92f74ce43ae659392da8fdd6d844f4aa4f98b48a35496d28aa0a4bc56b46dd9",
+    "evidence/controls/nats-candidate37/leap-nats-reverse-bounds-208-performance-tests.log.gz": "7b4652735ce10936516bd4fd86e1a0027c4c2fde4e8c1abf41d65d3c37c2dfbb",
+    "evidence/controls/nats-candidate37/el10-nats-unknown-delivery-199-fixed-status.json": "d598774b7f8751386467406c930fc293a0f32d0089af475078078ce59aaca216",
+    "evidence/controls/nats-candidate37/el10-nats-unknown-delivery-control-203-status.json": "da56ba944ffccfaf7f85fcf06580ebf1f188f84a50e7023474163aafabaf776c",
+    "evidence/controls/nats-candidate37/leap-nats-pinned-lifetime-197-original-retained-tests.log.gz": "632ca35025a74f0c7796eeb216ac5485850ed4e03d46e9310e31a8f01cad4670",
+    "evidence/controls/nats-candidate37/leap-nats-unknown-delivery-control-203-status.json": "67b4e1ef94fd434e02b323020a8f5427eed70289c4659cdc92acad18e70ddcda",
+    "evidence/controls/nats-candidate37/el10-nats-pinned-lifetime-200-fixed-status.json": "3a1140b4ab3918d0ddbfaac79b10107ea0dfe3d594c9373d6ae346612c3466b5",
+    "evidence/controls/nats-candidate37/el10-nats-pinned-lifetime-197-original-retained-status.json": "b11ac240f29a2340c040601068cc6a42c4ab2eafa28f21d6b90f00ec9fe4832d",
+    "evidence/controls/nats-candidate37/el10-nats-reverse-performance-205-original-status.json": "c562203e5a039ffcc2ef61b456712d091b87869fee8ff13d6fd56ea2b23281ae",
+    "evidence/controls/nats-candidate37/leap-nats-unknown-delivery-control-203-tests.log.gz": "d443d17ec755452da011557dae3a8f731179f29f3df719c2ccaf744b7ff5b40f",
+    "evidence/controls/nats-candidate37/fedora-nats-pinned-lifetime-197-original-retained-status.json": "bf1ca3163d72ca3439000601b80dfc59f081cb2ef2c424eb19274ce0241a1075",
+    "evidence/controls/nats-candidate37/leap-nats-reverse-performance-205-original-tests.log.gz": "8d284f17e7dc57094c68d76f737b5c29cf281403cd8a83dc12febfdace27cf6e",
+    "evidence/controls/nats-candidate37/leap-nats-pinned-lifetime-197-original-retained-status.json": "9c01305bf3c1d4a3ac0a483f6bd3120570668128a59254559d4bddff19abf1c4",
+    "evidence/controls/nats-candidate37/fedora-nats-reverse-bounds-208-store-tests.log.gz": "7deb6d6109c217d68b8d2a22db67d89469cc36dc1314217677677365233c6ab1",
+    "evidence/controls/nats-candidate37/el10-nats-reverse-performance-205-original-tests.log.gz": "24b34b85c3aad1ef9b893235c82ef00403dbd8ef79ef295bb124c94e27ce0871",
+    "evidence/controls/nats-candidate37/fedora-nats-unknown-delivery-199-fixed-tests.log.gz": "670b6088fa8c4b34078dd7ba4baa3ae033363c054ae3c7aca46cfb2b68319547",
+    "evidence/controls/nats-candidate37/fedora-nats-pinned-lifetime-197-original-retained-tests.log.gz": "90a4914159a6d46d138ad0b3cb7abd1b5ba40cb58cdbc87b61eeb4f9ab9b9d63",
+    "evidence/controls/nats-candidate37/el10-nats-pinned-lifetime-197-original-retained-tests.log.gz": "b8b6b6a31619bf952e23a3707404c335205cd38c323fd508ab7a6755908cc0ee",
+    "evidence/controls/nats-candidate37/fedora-nats-unknown-delivery-control-203-status.json": "138b20efa632c82092772aeb117bcc6319026cb903cf83c35616adccbfef6111",
+    "evidence/controls/nats-candidate37/fedora-nats-reverse-bounds-208-performance-tests.log.gz": "5e9132f6c3805d80bcedfbc7a07aa18d6e0b1ecd52803c4f34cb66bde90d8ea3"
+  }
+}

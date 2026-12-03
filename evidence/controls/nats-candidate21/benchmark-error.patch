@@ -1,0 +1,13 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Diagnostic-only control; do not include in RPM sources.
+--- a/server/norace_1_test.go
++++ b/server/norace_1_test.go
+@@ -5944,7 +5944,7 @@
+ 				})
+ 				require_NoError(b, err)
+ 				b.StartTimer()
+-				require_NoError(b, js.DeleteConsumer("TEST", "c"))
++				require_NoError(b, fmt.Errorf("injected benchmark deletion failure"))
+ 			}
+ 		})
+ 		return time.Duration(result.NsPerOp())

@@ -1,0 +1,20 @@
+[
+  "docker",
+  "run",
+  "--rm",
+  "--network",
+  "none",
+  "--user",
+  "1019:100",
+  "-v",
+  "/home/david/src/qore/git/qore-packaging/work/checkouts/module-xml-native-source-20261008:/source:ro",
+  "-v",
+  "/home/david/src/qore/git/qore-packaging/results/fedora-xml-native-source-candidate-20261008/rpmbuild/BUILD/qore-xml-module-2.3.0-build/qore-xml-module-2.3.0/build/CMakeFiles/xml.dir/src/MakeXmlOpts.cpp.o:/MakeXmlOpts.o:ro",
+  "-v",
+  "/home/david/src/qore/git/qore-packaging/results/xml-native-source-payload-20261008/fedora/after/usr/share/qore/metadata/xml:/metadata:ro",
+  "sha256:1d0b9746139ba0ac3822952a6b7248cb54ab48f7241d879d9cf55ff84c02d7d0",
+  "sh",
+  "-eu",
+  "-c",
+  "cd /source\npython3 -B -W error test/cmake/test_autotools_module_paths.py -v\npython3 -B -W error test/cmake/test_native_source_debug.py --object-file /MakeXmlOpts.o -v\npython3 -B -W error rpm/test-metadata.py --metadata-dir /metadata -v\n"
+]

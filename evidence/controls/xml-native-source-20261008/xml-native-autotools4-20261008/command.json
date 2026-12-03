@@ -1,0 +1,15 @@
+[
+  "docker",
+  "run",
+  "--rm",
+  "--network",
+  "none",
+  "--user",
+  "1019:100",
+  "-v",
+  "/home/david/src/qore/git/qore-packaging/work/xml-native-autotools2-20261008:/source",
+  "sha256:ee38e24e639c2021622e226895b3c16c9263b74a83711084ff640f79dcf3905e",
+  "sh",
+  "-c",
+  "set -eu\ncd /source\nexport QORE_MODULE_DIR=\"/source/qlib:$(/usr/bin/qore --module-path)\"\nfor mode in disabled enabled; do\n if test \"$mode\" = enabled; then\n  make -C src clean\n  test -s src/MakeXmlOpts.cpp\n  ./configure --prefix=/usr --enable-single-compilation-unit --enable-debug\n  make -C src -j2\n fi\n for suite in xml xml-literal; do\n  /usr/bin/qore -b --enable-debug -l /source/src/xml-api-2.0.qmod test/$suite.qtest -v\n done\ndone\n"
+]

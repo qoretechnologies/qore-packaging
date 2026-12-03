@@ -1,0 +1,100 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Calibrate the same warm/cold key workloads with unchanged regression limits.
+--- a/server/norace_1_test.go
++++ b/server/norace_1_test.go
+@@ -5628,35 +5628,70 @@
+ 	first := fmt.Sprintf(tmpl, 1)
+ 	last := fmt.Sprintf(tmpl, nkeys)
+ 
+-	start := time.Now()
+-	sm, err := fs.LoadLastMsg(last, nil)
+-	require_NoError(t, err)
+-	base := time.Since(start)
+-
+-	if !bytes.Equal(sm.msg, val) {
+-		t.Fatalf("Retrieved value did not match")
+-	}
+-
+-	start = time.Now()
+-	_, err = fs.LoadLastMsg(first, nil)
+-	require_NoError(t, err)
+-	slow := time.Since(start)
+-
++	// A single sub-millisecond wall-clock sample includes unrelated scheduling
++	// pauses. Calibrate each operation while retaining the original budgets.
++	measure := func(operation func(*testing.B)) time.Duration {
++		result := testing.Benchmark(func(b *testing.B) {
++			defer func() {
++				if b.Failed() {
++					t.Error("key lookup benchmark failed")
++				}
++			}()
++			operation(b)
++		})
++		return time.Duration(result.NsPerOp())
++	}
++	base := measure(func(b *testing.B) {
++		for b.Loop() {
++			sm, err := fs.LoadLastMsg(last, nil)
++			require_NoError(b, err)
++			require_True(b, bytes.Equal(sm.msg, val))
++			require_Equal(b, sm.seq, uint64(nkeys))
++		}
++	})
++	fs.mu.RLock()
++	firstBlock := fs.blks[0]
++	fs.mu.RUnlock()
++	slow := measure(func(b *testing.B) {
++		for b.Loop() {
++			b.StopTimer()
++			// The original first-key lookup reads a cold message block. Restore
++			// that state before every measured operation instead of warming it.
++			firstBlock.mu.Lock()
++			_, err := firstBlock.flushPendingMsgsLocked()
++			if err == nil {
++				firstBlock.clearCache()
++			}
++			cold := firstBlock.cache == nil && firstBlock.ecache.Value() == nil
++			firstBlock.mu.Unlock()
++			require_NoError(b, err)
++			require_True(b, cold)
++			b.StartTimer()
++			sm, err := fs.LoadLastMsg(first, nil)
++			require_NoError(b, err)
++			require_True(b, bytes.Equal(sm.msg, val))
++			require_Equal(b, sm.seq, uint64(1))
++		}
++	})
++	t.Logf("last-key warm=%v first-key cold=%v", base, slow)
+ 	if base > 100*time.Microsecond || slow > 200*time.Microsecond {
+ 		t.Fatalf("Took too long to look up first key vs last: %v vs %v", base, slow)
+ 	}
+ 
+-	// time first seq lookup for both as well.
+-	// Base will be first in this case.
+-	fs.mu.Lock()
+-	start = time.Now()
+-	fs.firstSeqForSubj(first)
+-	base = time.Since(start)
+-	start = time.Now()
+-	fs.firstSeqForSubj(last)
+-	slow = time.Since(start)
+-	fs.mu.Unlock()
+-
++	// Keep the existing locked subject-index workload and both original limits.
++	sequenceCost := func(subject string, expected uint64) time.Duration {
++		return measure(func(b *testing.B) {
++			fs.mu.Lock()
++			defer fs.mu.Unlock()
++			for b.Loop() {
++				seq, err := fs.firstSeqForSubj(subject)
++				require_NoError(b, err)
++				require_Equal(b, seq, expected)
++			}
++		})
++	}
++	base, slow = sequenceCost(first, 1), sequenceCost(last, uint64(nkeys))
++	t.Logf("first-sequence=%v last-sequence=%v", base, slow)
+ 	if base > 100*time.Microsecond || slow > 200*time.Microsecond {
+ 		t.Fatalf("Took too long to look up last key by subject vs first: %v vs %v", base, slow)
+ 	}

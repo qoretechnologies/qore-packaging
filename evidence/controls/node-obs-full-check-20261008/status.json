@@ -1,0 +1,30 @@
+{
+  "command": [
+    "docker",
+    "run",
+    "--rm",
+    "--init",
+    "--network",
+    "none",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/results/leap-nodejs24-canonical-final-20261007:/work",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/dependencies:/sources:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/results/node-obs-full-check-20261008:/control",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/results/node-obs-fixtures2-20261008:/fixtures:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/results/node-obs-fixtures2-20261008/fixed.js:/work/rpmbuild/BUILD/nodejs24-libnode-24.18.1-build/node-v24.18.1/test/parallel/test-process-euid-egid.js:ro",
+    "-w",
+    "/work/rpmbuild/BUILD/nodejs24-libnode-24.18.1-build/node-v24.18.1",
+    "sha256:471fb347e0308caa05f79e41ca4813767c6a7a687f03cc823a78b2a8e81a3414",
+    "sh",
+    "-c",
+    "set -eu\nrpm -q netcfg\nrpm -e libnode-devel abseil-cpp-devel protobuf-devel\ntest ! -e /usr/include/absl/synchronization/mutex.h\ntest ! -e /usr/lib64/libnode.so\npython3 /control/setup.py\nexec setpriv --reuid=1019 --regid=100 --clear-groups bash /control/check.sh\n"
+  ],
+  "exit_code": 0,
+  "built_library_sha256_before": "89175cfe67a566878c44e09f57b873417d2f58e7426ce5ebbcb0460a2d7411b5",
+  "built_library_sha256_after": "89175cfe67a566878c44e09f57b873417d2f58e7426ce5ebbcb0460a2d7411b5",
+  "recipe_sha256": "d7f874ce2ea9ecf5309fca28d3695d15d2b2e219b88ca74bd159d903c49d8414"
+}

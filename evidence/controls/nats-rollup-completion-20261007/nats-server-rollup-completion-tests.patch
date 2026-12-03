@@ -1,0 +1,144 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join stream route interest and follower rollup completion before creating an arbitrary R1 consumer.
+--- a/server/jetstream_cluster_3_test.go
++++ b/server/jetstream_cluster_3_test.go
+@@ -9438,11 +9438,12 @@
+ func TestJetStreamClusterRollupWithDiscardNewPerSubject(t *testing.T) {
+ 	test := func(t *testing.T, replicas int, storage nats.StorageType) {
+ 		var s *Server
++		var c *cluster
+ 		if replicas == 1 {
+ 			s = RunBasicJetStreamServer(t)
+ 			defer s.Shutdown()
+ 		} else {
+-			c := createJetStreamClusterExplicit(t, "R3S", 3)
++			c = createJetStreamClusterExplicit(t, "R3S", 3)
+ 			defer c.shutdown()
+ 			s = c.randomServer()
+ 		}
+@@ -9462,6 +9463,22 @@
+ 		})
+ 		require_NoError(t, err)
+ 
++		if c != nil {
++			awaitStreamRouteInterest(t, c, nc, "TEST")
++		}
++		// An ephemeral R1 consumer may be placed on any stream replica. A
++		// PubAck describes the leader's applied write, not every follower's
++		// store. Complete the store update and its rollup before reading.
++		awaitReplicas := func(sequence uint64) {
++			if c == nil {
++				return
++			}
++			for _, node := range c.servers {
++				stream, lookupErr := node.GlobalAccount().lookupStream("TEST")
++				require_NoError(t, lookupErr)
++				awaitRollupStoredSequence(t, stream, sequence)
++			}
++		}
+ 		// Populate two subjects at their per-subject limit.
+ 		sendStreamMsg(t, nc, "kv.A", "value-A")
+ 		sendStreamMsg(t, nc, "kv.B", "value-B")
+@@ -9486,6 +9503,8 @@
+ 		require_Equal(t, si.State.FirstSeq, 2)
+ 		require_Equal(t, si.State.LastSeq, 3)
+ 
++		awaitReplicas(3)
++
+ 		// Verify the rollup message is what we stored.
+ 		sub, err := js.SubscribeSync("kv.A")
+ 		require_NoError(t, err)
+@@ -9500,6 +9519,8 @@
+ 		m.Header.Set(JSMsgRollup, JSMsgRollupAll)
+ 		_, err = js.PublishMsg(m)
+ 		require_NoError(t, err)
++
++		awaitReplicas(4)
+ 
+ 		// Only the rollup message should remain.
+ 		si, err = js.StreamInfo("TEST")
+@@ -15706,3 +15727,84 @@
+ 		return nil
+ 	})
+ }
++
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++func awaitRollupStoredSequence(t *testing.T, stream *stream, sequence uint64) {
++	t.Helper()
++	observeStoredSequence(t, stream, sequence)()
++	// The store callback precedes the rollup purge. processJetStreamMsg holds
++	// stream.mu across both operations, so this joins the entire update.
++	stream.mu.RLock()
++	stream.mu.RUnlock()
++}
++
++func TestRPMRollupReplicaApplyBoundary(t *testing.T) {
++	for _, storage := range []nats.StorageType{nats.MemoryStorage, nats.FileStorage} {
++		t.Run(storage.String(), func(t *testing.T) {
++			c := createJetStreamClusterExplicit(t, "BOUNDARY", 3)
++			defer c.shutdown()
++			nc, js := jsClientConnect(t, c.randomServer())
++			defer nc.Close()
++			_, err := js.AddStream(&nats.StreamConfig{Name: "TEST", Subjects: []string{"kv.>"}, Replicas: 3,
++				Storage: storage, Discard: nats.DiscardNew, DiscardNewPerSubject: true,
++				MaxMsgsPerSubject: 1, AllowRollup: true})
++			require_NoError(t, err)
++			awaitStreamRouteInterest(t, c, nc, "TEST")
++			_, err = js.Publish("kv.A", []byte("old"))
++			require_NoError(t, err)
++			_, err = js.Publish("kv.B", []byte("other"))
++			require_NoError(t, err)
++			follower := c.randomNonStreamLeader(globalAccountName, "TEST")
++			stream, err := follower.GlobalAccount().lookupStream("TEST")
++			require_NoError(t, err)
++			awaitRollupStoredSequence(t, stream, 2)
++			node := stream.raftNode()
++			require_NoError(t, node.PauseApply())
++			defer node.ResumeApply()
++			msg := nats.NewMsg("kv.A")
++			msg.Data = []byte("subject rollup")
++			msg.Header.Set(JSMsgRollup, JSMsgRollupSubject)
++			ack, err := js.PublishMsg(msg)
++			require_NoError(t, err)
++			require_Equal(t, ack.Sequence, uint64(3))
++			// No timing assumption: applying is explicitly paused. The leader's
++			// acknowledgment cannot have made this replica's old value current.
++			old, err := stream.store.LoadLastMsg("kv.A", new(StoreMsg))
++			require_NoError(t, err)
++			require_Equal(t, string(old.msg), "old")
++			current, err := js.GetLastMsg("TEST", "kv.A")
++			require_NoError(t, err)
++			require_Equal(t, string(current.Data), "subject rollup")
++			node.ResumeApply()
++			awaitRollupStoredSequence(t, stream, 3)
++			latest, err := stream.store.LoadLastMsg("kv.A", new(StoreMsg))
++			require_NoError(t, err)
++			require_Equal(t, string(latest.msg), "subject rollup")
++			var state StreamState
++			stream.store.FastState(&state)
++			require_Equal(t, state.FirstSeq, uint64(2))
++			require_Equal(t, state.LastSeq, uint64(3))
++			require_Equal(t, state.Msgs, uint64(2))
++			// Already-applied registration must complete without another write.
++			awaitRollupStoredSequence(t, stream, 3)
++			require_NoError(t, node.PauseApply())
++			msg.Data = []byte("all rollup")
++			msg.Header.Set(JSMsgRollup, JSMsgRollupAll)
++			ack, err = js.PublishMsg(msg)
++			require_NoError(t, err)
++			require_Equal(t, ack.Sequence, uint64(4))
++			stream.store.FastState(&state)
++			require_Equal(t, state.LastSeq, uint64(3))
++			require_Equal(t, state.Msgs, uint64(2))
++			node.ResumeApply()
++			awaitRollupStoredSequence(t, stream, 4)
++			stream.store.FastState(&state)
++			require_Equal(t, state.FirstSeq, uint64(4))
++			require_Equal(t, state.LastSeq, uint64(4))
++			require_Equal(t, state.Msgs, uint64(1))
++			latest, err = stream.store.LoadLastMsg("kv.A", new(StoreMsg))
++			require_NoError(t, err)
++			require_Equal(t, string(latest.msg), "all rollup")
++		})
++	}
++}

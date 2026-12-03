@@ -1,0 +1,113 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/auth_callout_test.go
++++ b/server/auth_callout_test.go
+@@ -2461,13 +2461,16 @@
+ 
+ 	const token = "--secret--"
+ 
++	var usersMu sync.Mutex
+ 	users := make(map[string]string)
+ 	handler := func(m *nats.Msg) {
+ 		user, si, _, opts, _ := decodeAuthRequest(t, m.Data)
+ 		if opts.Token == token {
+ 			// must have no limits set
+ 			ujwt := createAuthUser(t, user, "user", tpub, tpub, tkp, 0, &jwt.UserPermissionLimits{})
++			usersMu.Lock()
+ 			users[opts.Name] = ujwt
++			usersMu.Unlock()
+ 			m.Respond(serviceResponse(t, user, si.ID, ujwt, "", 0))
+ 		} else {
+ 			m.Respond(nil)
+@@ -2491,36 +2494,45 @@
+ 	creds = createBasicAccountUser(t, akp)
+ 	defer removeFile(t, creds)
+ 
+-	var fwg sync.WaitGroup
+-
+-	// connect three clients
+-	nc := ac.Connect(nats.UserCredentials(creds), nats.Name("first"), nats.Token(token), nats.NoReconnect(), nats.ErrorHandler(func(_ *nats.Conn, _ *nats.Subscription, err error) {
+-		if err != nil && strings.Contains(err.Error(), "authentication revoked") {
+-			fwg.Done()
+-		}
+-	}))
+-	fwg.Add(1)
+-
+-	var swg sync.WaitGroup
+-	// connect another user
+-	ncA := ac.Connect(nats.UserCredentials(creds), nats.Token(token), nats.Name("second"), nats.NoReconnect(), nats.ErrorHandler(func(_ *nats.Conn, _ *nats.Subscription, err error) {
+-		if err != nil && strings.Contains(err.Error(), "authentication revoked") {
+-			swg.Done()
+-		}
+-	}))
+-	swg.Add(1)
+-
+-	ncB := ac.Connect(nats.UserCredentials(creds), nats.Token(token), nats.NoReconnect(), nats.ErrorHandler(func(_ *nats.Conn, _ *nats.Subscription, err error) {
+-		if err != nil && strings.Contains(err.Error(), "authentication revoked") {
+-			swg.Done()
+-		}
+-	}))
+-	swg.Add(1)
+-
+-	require_NoError(t, err)
++	// An asynchronous error callback can run before the reader closes the
++	// connection. Observe both events before checking disconnected state.
++	connectRevocable := func(name string) (*nats.Conn, func()) {
++		revoked := make(chan error, 1)
++		closed := make(chan struct{})
++		nc := ac.Connect(nats.UserCredentials(creds), nats.Name(name), nats.Token(token),
++			nats.NoReconnect(), nats.ErrorHandler(func(_ *nats.Conn, _ *nats.Subscription, err error) {
++				revoked <- err
++			}), nats.ClosedHandler(func(_ *nats.Conn) { close(closed) }))
++		return nc, func() {
++			t.Helper()
++			deadline := time.NewTimer(2 * time.Second)
++			defer deadline.Stop()
++			select {
++			case err := <-revoked:
++				require_True(t, errors.Is(err, nats.ErrAuthRevoked))
++			case <-deadline.C:
++				t.Fatal("missing authentication revocation error")
++			}
++			select {
++			case <-closed:
++			case <-deadline.C:
++				t.Fatal("revoked connection did not close")
++			}
++			require_False(t, nc.IsConnected())
++		}
++	}
++	nc, firstRevoked := connectRevocable("first")
++	defer nc.Close()
++	ncA, secondRevoked := connectRevocable("second")
++	defer ncA.Close()
++	ncB, thirdRevoked := connectRevocable("third")
++	defer ncB.Close()
+ 
+ 	// revoke the user first - look at the JWT we issued
+-	uc, err := jwt.DecodeUserClaims(users["first"])
++	usersMu.Lock()
++	firstJWT := users["first"]
++	usersMu.Unlock()
++	uc, err := jwt.DecodeUserClaims(firstJWT)
+ 	require_NoError(t, err)
+ 	// revoke the user in account
+ 	accClaim.Revocations = make(map[string]int64)
+@@ -2531,7 +2543,7 @@
+ 	updateAccount(t, sysNC, accJwt)
+ 
+ 	// wait for the user to be disconnected with the error we expect
+-	fwg.Wait()
++	firstRevoked()
+ 	require_Equal(t, nc.IsConnected(), false)
+ 
+ 	// update the account to remove any revocations
+@@ -2549,7 +2561,8 @@
+ 	require_NoError(t, err)
+ 	updateAccount(t, sysNC, accJwt)
+ 
+-	swg.Wait()
++	secondRevoked()
++	thirdRevoked()
+ 	require_Equal(t, ncA.IsConnected(), false)
+ 	require_Equal(t, ncB.IsConnected(), false)
+ }

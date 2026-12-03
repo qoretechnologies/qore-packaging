@@ -1,0 +1,327 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Preserve server shutdown events by half-closing and draining cluster sockets.
+--- a/server/client.go
++++ b/server/client.go
+@@ -331,6 +331,11 @@
+ 	// if we want to report a different error, we can now set this field
+ 	// and `authViolation()` will use that one.
+ 	authErr error
++
++	// Protected by mu. Shutdown can wait for the read loop to drain a peer
++	// after half-closing the write side, without discarding unread TCP data.
++	readLoopRunning bool
++	readLoopDone    chan struct{}
+ }
+ 
+ type rrTracking struct {
+@@ -347,17 +352,19 @@
+ 
+ // outbound holds pending data for a socket.
+ type outbound struct {
+-	nb  net.Buffers        // Pending buffers for send, each has fixed capacity as per nbPool below.
+-	wnb net.Buffers        // Working copy of "nb", reused on each flushOutbound call, partial writes may leave entries here for next iteration.
+-	pb  int64              // Total pending/queued bytes.
+-	fsp int32              // Flush signals that are pending per producer from readLoop's pcd.
+-	wtp WriteTimeoutPolicy // What do we do on a write timeout?
+-	sg  *sync.Cond         // To signal writeLoop that there is data to flush.
+-	wdl time.Duration      // Snapshot of write deadline.
+-	mp  int64              // Snapshot of max pending for client.
+-	lft time.Duration      // Last flush time for Write.
+-	stc chan struct{}      // Stall chan we create to slow down producers on overrun, e.g. fan-in.
+-	cw  *s2.Writer
++	nb               net.Buffers        // Pending buffers for send, each has fixed capacity as per nbPool below.
++	wnb              net.Buffers        // Working copy of "nb", reused on each flushOutbound call, partial writes may leave entries here for next iteration.
++	pb               int64              // Total pending/queued bytes.
++	fsp              int32              // Flush signals that are pending per producer from readLoop's pcd.
++	wtp              WriteTimeoutPolicy // What do we do on a write timeout?
++	sg               *sync.Cond         // To signal writeLoop that there is data to flush.
++	wdl              time.Duration      // Snapshot of write deadline.
++	mp               int64              // Snapshot of max pending for client.
++	lft              time.Duration      // Last flush time for Write.
++	stc              chan struct{}      // Stall chan we create to slow down producers on overrun, e.g. fan-in.
++	cw               *s2.Writer
++	flushDone        chan struct{} // Created only when graceful shutdown joins an active flush.
++	gracefulShutdown bool          // Server-to-server shutdown must preserve its final event.
+ }
+ 
+ const nbMaxVectorSize = 1024 // == IOV_MAX on Linux/Darwin and most other Unices (except Solaris/AIX)
+@@ -1473,6 +1480,16 @@
+ 		c.mu.Unlock()
+ 		return
+ 	}
++	c.readLoopRunning = true
++	defer func() {
++		c.mu.Lock()
++		c.readLoopRunning = false
++		if c.readLoopDone != nil {
++			close(c.readLoopDone)
++			c.readLoopDone = nil
++		}
++		c.mu.Unlock()
++	}()
+ 	nc := c.nc
+ 	ws := c.isWebsocket()
+ 	if c.isMqtt() {
+@@ -1745,6 +1762,10 @@
+ 			c.out.wnb = nil
+ 		}
+ 		c.flags.clear(flushOutbound)
++		if c.out.flushDone != nil {
++			close(c.out.flushDone)
++			c.out.flushDone = nil
++		}
+ 	}()
+ 
+ 	// Check for nothing to do.
+@@ -2048,6 +2069,8 @@
+ 		return
+ 	}
+ 	c.flags.set(connMarkedClosed)
++	c.out.gracefulShutdown = reason == ServerShutdown &&
++		(c.kind == ROUTER || c.kind == GATEWAY || c.kind == LEAF)
+ 	// For a websocket client, unless we are told not to flush, enqueue
+ 	// a websocket CloseMessage based on the reason.
+ 	if !skipFlush && c.isWebsocket() && !c.ws.closeSent {
+@@ -6007,6 +6030,33 @@
+ // minimal write deadline.
+ // Lock is held on entry.
+ func (c *client) flushAndClose(minimalFlush bool) {
++	// Closing TCP with unread input sends RST, which can make the peer's
++	// writer close its socket before its reader sees our final shutdown event.
++	// Join any in-flight write, then half-close and let the read loop drain the
++	// peer's final bytes. A one-second shutdown budget bounds both joins.
++	graceful := c.out.gracefulShutdown && !c.flags.isSet(skipFlushOnClose)
++	deadline := time.Time{}
++	waitFor := func(done <-chan struct{}) {
++		c.mu.Unlock()
++		timer := time.NewTimer(time.Until(deadline))
++		select {
++		case <-done:
++		case <-timer.C:
++		}
++		timer.Stop()
++		c.mu.Lock()
++	}
++	if graceful {
++		deadline = time.Now().Add(time.Second)
++		if c.flags.isSet(flushOutbound) {
++			if c.out.flushDone == nil {
++				c.out.flushDone = make(chan struct{})
++			}
++			waitFor(c.out.flushDone)
++		}
++		// A failed or timed-out write cannot be drained gracefully.
++		graceful = !c.flags.isSet(flushOutbound) && !c.flags.isSet(skipFlushOnClose)
++	}
+ 	if !c.flags.isSet(skipFlushOnClose) && c.out.pb > 0 {
+ 		if minimalFlush {
+ 			const lowWriteDeadline = 100 * time.Millisecond
+@@ -6035,6 +6085,25 @@
+ 	// the connection.
+ 	c.out.sg = nil
+ 
++	if graceful && !c.flags.isSet(skipFlushOnClose) && c.nc != nil && c.readLoopRunning &&
++		!c.isWebsocket() && time.Now().Before(deadline) {
++		if writer, ok := c.nc.(interface{ CloseWrite() error }); ok {
++			if c.readLoopDone == nil {
++				c.readLoopDone = make(chan struct{})
++			}
++			done := c.readLoopDone
++			nc := c.nc
++			c.mu.Unlock()
++			err := nc.SetWriteDeadline(deadline)
++			if err == nil {
++				err = writer.CloseWrite()
++			}
++			c.mu.Lock()
++			if err == nil {
++				waitFor(done)
++			}
++		}
++	}
+ 	// Close the low level connection.
+ 	if c.nc != nil {
+ 		// Starting with Go 1.16, the low level close will set its own deadline
+--- a/server/client_test.go
++++ b/server/client_test.go
+@@ -4948,3 +4948,180 @@
+ 		t.Fatalf("Did not get expected outClientMsg/Bytes for message sent on qsub")
+ 	}
+ }
++
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++// Exercise final-event delivery and bounded shutdown on real TCP connections.
++type shutdownDrainConn struct {
++	net.Conn
++	raw           *net.TCPConn
++	halfClosed    chan struct{}
++	closed        chan struct{}
++	writeEntered  chan struct{}
++	releaseWrite  chan struct{}
++	closeOnce     sync.Once
++	halfOnce      sync.Once
++	writeOnce     sync.Once
++	failHalfClose bool
++	failWrite     bool
++	failDeadline  bool
++}
++
++func (c *shutdownDrainConn) Close() error {
++	err := c.Conn.Close()
++	c.closeOnce.Do(func() { close(c.closed) })
++	return err
++}
++func (c *shutdownDrainConn) SetWriteDeadline(deadline time.Time) error {
++	if c.failDeadline {
++		return fmt.Errorf("injected deadline failure")
++	}
++	return c.Conn.SetWriteDeadline(deadline)
++}
++func (c *shutdownDrainConn) CloseWrite() error {
++	if c.failHalfClose {
++		return fmt.Errorf("injected half-close failure")
++	}
++	err := c.raw.CloseWrite()
++	c.halfOnce.Do(func() { close(c.halfClosed) })
++	return err
++}
++func (c *shutdownDrainConn) Write(data []byte) (int, error) {
++	if c.writeEntered != nil {
++		c.writeOnce.Do(func() { close(c.writeEntered); <-c.releaseWrite })
++	}
++	if c.failWrite {
++		return 0, fmt.Errorf("injected write failure")
++	}
++	return c.Conn.Write(data)
++}
++
++func TestShutdownDrainPreservesFinalEvent(t *testing.T) {
++	for _, scenario := range []string{"graceful", "active-flush", "ordinary-close", "no-reader", "unsupported", "half-close-error", "write-error", "flush-error", "deadline-error", "slow-peer", "active-flush-timeout"} {
++		t.Run(scenario, func(t *testing.T) {
++			listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.ParseIP("127.0.0.1")})
++			require_NoError(t, err)
++			defer listener.Close()
++			raw, err := net.DialTCP("tcp", nil, listener.Addr().(*net.TCPAddr))
++			require_NoError(t, err)
++			defer raw.Close()
++			hub, err := listener.AcceptTCP()
++			require_NoError(t, err)
++			defer hub.Close()
++			require_NoError(t, raw.SetDeadline(time.Now().Add(5*time.Second)))
++			require_NoError(t, hub.SetDeadline(time.Now().Add(5*time.Second)))
++			link := &shutdownDrainConn{Conn: raw, raw: raw, halfClosed: make(chan struct{}), closed: make(chan struct{}), failHalfClose: scenario == "half-close-error"}
++			opts := DefaultOptions()
++			opts.WriteDeadline = time.Second
++			opts.MaxPending = MAX_PENDING_SIZE
++			link.failWrite = scenario == "flush-error"
++			link.failDeadline = scenario == "deadline-error"
++			conn := &client{srv: &Server{opts: opts}, nc: link, kind: ROUTER}
++			conn.initClient()
++			conn.readLoopRunning = scenario != "no-reader"
++			conn.out.gracefulShutdown = scenario != "ordinary-close"
++			if scenario == "write-error" {
++				conn.flags.set(skipFlushOnClose)
++			}
++			if scenario == "unsupported" {
++				conn.nc = struct{ net.Conn }{link}
++			}
++			// Preserve unread peer input until CloseWrite proves a graceful
++			// half-close, or Close proves the reset-producing fallback.
++			_, err = hub.Write([]byte("pending peer response"))
++			require_NoError(t, err)
++			readerDone := make(chan struct{})
++			go func() {
++				defer close(readerDone)
++				select {
++				case <-link.halfClosed:
++					if scenario == "slow-peer" {
++						<-link.closed
++					}
++					io.Copy(io.Discard, raw)
++				case <-link.closed:
++				}
++				conn.mu.Lock()
++				conn.readLoopRunning = false
++				if conn.readLoopDone != nil {
++					close(conn.readLoopDone)
++					conn.readLoopDone = nil
++				}
++				conn.mu.Unlock()
++			}()
++			type result struct {
++				data string
++				err  error
++			}
++			observed := make(chan result, 1)
++			go func() {
++				select {
++				case <-link.halfClosed:
++				case <-link.closed:
++				}
++				_, err := hub.Write([]byte("next peer response"))
++				var data []byte
++				if err == nil {
++					data, err = io.ReadAll(hub)
++				}
++				hub.Close()
++				observed <- result{string(data), err}
++			}()
++			conn.mu.Lock()
++			conn.queueOutbound([]byte("complete shutdown event"))
++			conn.mu.Unlock()
++			flushed := make(chan struct{})
++			if scenario == "active-flush" || scenario == "active-flush-timeout" {
++				link.writeEntered, link.releaseWrite = make(chan struct{}), make(chan struct{})
++				go func() {
++					conn.mu.Lock()
++					conn.flushOutbound()
++					conn.mu.Unlock()
++					close(flushed)
++				}()
++				<-link.writeEntered
++			} else {
++				close(flushed)
++			}
++			closing, finished := make(chan struct{}), make(chan struct{})
++			go func() {
++				conn.mu.Lock()
++				close(closing)
++				conn.flushAndClose(false)
++				conn.mu.Unlock()
++				close(finished)
++			}()
++			<-closing
++			if scenario == "active-flush" || scenario == "active-flush-timeout" {
++				conn.mu.Lock()
++				// This lock can be acquired only after flushAndClose has
++				// registered its waiter and released the mutex to join it.
++				registered := conn.out.flushDone != nil
++				if scenario == "active-flush-timeout" {
++					go func() { <-link.closed; close(link.releaseWrite) }()
++				} else {
++					close(link.releaseWrite)
++				}
++				conn.mu.Unlock()
++				require_True(t, registered)
++			}
++			select {
++			case <-finished:
++			case <-time.After(5 * time.Second):
++				t.Fatal("connection shutdown did not complete")
++			}
++			<-flushed
++			<-readerDone
++			outcome := <-observed
++			if scenario == "graceful" || scenario == "active-flush" || scenario == "slow-peer" {
++				require_NoError(t, outcome.err)
++				require_Equal(t, outcome.data, "complete shutdown event")
++			} else {
++				require_True(t, outcome.err != nil)
++			}
++			conn.mu.Lock()
++			require_True(t, conn.nc == nil && conn.out.nb == nil && conn.out.wnb == nil)
++			require_True(t, conn.readLoopDone == nil && conn.out.flushDone == nil)
++			conn.mu.Unlock()
++		})
++	}
++}

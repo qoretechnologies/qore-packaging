@@ -1,0 +1,120 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Isolate one decoded Raft heartbeat from unrelated live-cluster term changes.
+--- a/server/raft_test.go
++++ b/server/raft_test.go
+@@ -1026,71 +1026,50 @@
+ }
+ 
+ func TestNRGCandidateDontStepdownDueToLeaderOfPreviousTerm(t *testing.T) {
+-	// This test relies on nodes not hitting their election timer too often.
+-	origMinTimeout, origMaxTimeout, origHBInterval := minElectionTimeout, maxElectionTimeout, hbInterval
+-	minElectionTimeout, maxElectionTimeout, hbInterval = time.Second*5, time.Second*10, time.Second
+-	defer func() {
+-		minElectionTimeout, maxElectionTimeout, hbInterval = origMinTimeout, origMaxTimeout, origHBInterval
+-	}()
+-
+-	c := createJetStreamClusterExplicit(t, "R3S", 3)
+-	defer c.shutdown()
+-	c.waitOnLeader()
+-
+-	nc, _ := jsClientConnect(t, c.leader(), nats.UserInfo("admin", "s3cr3t!"))
+-	defer nc.Close()
+-
+-	rg := c.createRaftGroup("TEST", 3, newStateAdder)
+-	rg.waitOnLeader()
+-
+-	var (
+-		candidatePterm  uint64 = 50
+-		candidatePindex uint64 = 70
+-		candidateTerm   uint64 = 100
+-	)
+-
+-	// Create a candidate that has received entries while they were a follower in a previous term
+-	candidate := rg.nonLeader().node().(*raft)
+-	candidate.Lock()
+-	candidate.switchState(Candidate)
+-	candidate.pterm = candidatePterm
+-	candidate.pindex = candidatePindex
+-	candidate.term = candidateTerm
+-	candidate.Unlock()
+-
+-	// Leader term is behind candidate
+-	leader := rg.leader().node().(*raft)
+-	leader.Lock()
+-	leader.term = candidatePterm
+-	leader.pterm = candidatePterm
+-	leader.pindex = candidatePindex
+-	leader.Unlock()
+-
+-	// Subscribe to the append entry subject.
+-	sub, err := nc.SubscribeSync(leader.asubj)
+-	require_NoError(t, err)
+-
+-	// Get the first append entry that we receive, should be heartbeat from leader of prev term
+-	msg, err := sub.NextMsg(5 * time.Second)
+-	require_NoError(t, err)
+-
+-	// Stop nodes from progressing so we can check state
+-	rg.lockAll()
+-	defer rg.unlockAll()
+-
+-	// Decode the append entry
+-	ae, err := decodeAppendEntry(msg.Data, nil, msg.Reply)
+-	require_NoError(t, err)
+-
+-	// Check that the append entry is from the leader
+-	require_Equal(t, ae.leader, leader.id)
+-	// Check that it came from the leader before it updated its term with the response from the candidate
+-	require_Equal(t, ae.term, candidatePterm)
+-
+-	// Check that the candidate hasn't stepped down
+-	require_Equal(t, candidate.State(), Candidate)
+-	// Check that the candidate's term is still ahead of the leader's term
+-	require_True(t, candidate.term > ae.term)
++	for _, test := range []struct {
++		name                                string
++		entryTerm, leaderTerm, expectedTerm uint64
++		expectedState                       RaftState
++	}{
++		{"previous", 50, 0, 100, Candidate},
++		{"current", 100, 0, 100, Follower},
++		{"newer", 101, 0, 101, Follower},
++		{"previous_entry_newer_leader", 50, 101, 101, Follower},
++		{"current_entry_previous_leader", 100, 50, 100, Candidate},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			// Use the existing non-running Raft fixture to process precisely one
++			// heartbeat. A live cluster can legitimately advance the old leader's
++			// term from the candidate's rejection and send a second heartbeat
++			// before the observer inspects the candidate.
++			candidate, cleanup := initSingleMemRaftNode(t)
++			defer cleanup()
++			candidate.Lock()
++			candidate.switchState(Candidate)
++			candidate.pterm, candidate.pindex, candidate.term = 50, 70, 100
++			candidate.Unlock()
++
++			entry := &appendEntry{
++				leader: "S1Nunr6R", term: test.entryTerm, lterm: test.leaderTerm,
++				pterm: 50, pindex: 70,
++			}
++			data, err := entry.encode(nil)
++			require_NoError(t, err)
++			heartbeat, err := decodeAppendEntry(data, nil, "")
++			require_NoError(t, err)
++			require_Equal(t, heartbeat.leader, entry.leader)
++			require_Equal(t, heartbeat.term, test.entryTerm)
++			require_Equal(t, heartbeat.lterm, test.leaderTerm)
++			candidate.processAppendEntry(heartbeat, candidate.aesub)
++
++			candidate.RLock()
++			defer candidate.RUnlock()
++			require_Equal(t, candidate.State(), test.expectedState)
++			require_Equal(t, candidate.term, test.expectedTerm)
++			require_Equal(t, candidate.pterm, uint64(50))
++			require_Equal(t, candidate.pindex, uint64(70))
++		})
++	}
+ }
+ 
+ func TestNRGRemoveLeaderPeerDeadlockBug(t *testing.T) {

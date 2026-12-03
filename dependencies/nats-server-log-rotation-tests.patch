@@ -1,0 +1,67 @@
+Subject: Make archive-count tests independent of startup log wording
+
+Use eight explicit oversized log records to test the configured size/retention
+policy. Close the logger synchronously, eliminating the fixed flush sleep.
+The six original retention expectations are unchanged.
+
+--- a/test/log_test.go
++++ b/test/log_test.go
+@@ -4,7 +4,7 @@
+ 	"fmt"
+ 	"os"
+ 	"path/filepath"
+-	"runtime"
++	"strings"
+ 	"testing"
+ 	"time"
+ 
+@@ -33,7 +33,8 @@
+ }
+ 
+ func TestLogMaxArchives(t *testing.T) {
+-	// With logfile_size_limit set to small 100 characters, plain startup rotates 8 times
++	// Eight explicit oversized records produce eight rotations, independently
++	// of the runtime/version-dependent startup and shutdown messages.
+ 	for _, test := range []struct {
+ 		name               string
+ 		config             string
+@@ -100,26 +101,24 @@
+ 		},
+ 	} {
+ 		t.Run(test.name, func(t *testing.T) {
+-			d, err := os.MkdirTemp("", "logtest")
+-			if err != nil {
+-				t.Fatalf("Error creating temp dir: %v", err)
+-			}
+-			content := fmt.Sprintf(test.config, filepath.Join(d, "nats-server.log"))
+-			// server config does not like plain windows backslash
+-			if runtime.GOOS == "windows" {
+-				content = filepath.ToSlash(content)
+-			}
++			d := t.TempDir()
++			content := fmt.Sprintf(test.config, fmt.Sprintf("%q", filepath.ToSlash(filepath.Join(d, "nats-server.log"))))
+ 			opts, err := server.ProcessConfigFile(createConfFile(t, []byte(content)))
+ 			if err != nil {
+ 				t.Fatalf("Error processing config file: %v", err)
+ 			}
+-			s := RunServerWithLogging(opts)
+-			if s == nil {
+-				t.Fatalf("No NATS Server object returned")
++			s, err := server.NewServer(opts)
++			if err != nil {
++				t.Fatalf("Error creating server: %v", err)
+ 			}
+-			s.Shutdown()
+-			// Windows filesystem can be a little pokey on the flush, so wait a bit after shutdown...
+-			time.Sleep(500 * time.Millisecond)
++			t.Cleanup(s.Shutdown)
++			s.ConfigureLogger()
++			t.Cleanup(func() { s.SetLogger(nil, false, false) })
++			for i := 0; i < 8; i++ {
++				s.Noticef("rotation %d: %s", i, strings.Repeat("x", 100))
++			}
++			// SetLogger closes the file synchronously before inspecting it.
++			s.SetLogger(nil, false, false)
+ 			entries, err := os.ReadDir(d)
+ 			if err != nil {
+ 				t.Fatalf("Error reading dir: %v", err)

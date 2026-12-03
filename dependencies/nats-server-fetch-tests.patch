@@ -1,0 +1,22 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Use the complete-batch API; retain the same deadline and state assertions.
+--- a/server/norace_1_test.go
++++ b/server/norace_1_test.go
+@@ -7765,8 +7765,15 @@
+ 	// Now make sure we can pull messages since we have not acked.
+ 	// The bug is that the acks arrive on S1 faster then the messages but we want to
+ 	// make sure we do not remove prematurely.
+-	msgs, err := sub.Fetch(100, nats.MaxWait(time.Second))
+-	require_NoError(t, err)
++	// Fetch may return an immediately available partial batch with no error.
++	// FetchBatch waits for the requested messages using the same expiry budget.
++	batch, err := sub.FetchBatch(100, nats.MaxWait(time.Second))
++	require_NoError(t, err)
++	var msgs []*nats.Msg
++	for msg := range batch.Messages() {
++		msgs = append(msgs, msg)
++	}
++	require_NoError(t, batch.Error())
+ 	require_Len(t, len(msgs), 100)
+ 	for _, m := range msgs {
+ 		m.AckSync()

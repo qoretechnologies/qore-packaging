@@ -1,0 +1,170 @@
+# Fix fixture ordering: acknowledge replication and stream-subject readiness explicitly.
+# Retain KV versions until the asynchronous source has copied them.
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/jetstream_batching_test.go
++++ b/server/jetstream_batching_test.go
+@@ -185,6 +185,15 @@
+ 			AllowAtomicPublish: true,
+ 		})
+ 		require_NoError(t, err)
++
++		// Creation acknowledges the stream, not propagation of its subject interest to
++		// every route connection. Exercise empty batch acknowledgements on the known
++		// stream leader so the first request cannot race that propagation.
++		leader := c.streamLeader("$G", "TEST")
++		require_NotNil(t, leader)
++		nc.Close()
++		nc = clientConnectToServer(t, leader)
++		defer nc.Close()
+ 
+ 		// Publish a batch of N messages.
+ 		for seq, batch := uint64(1), uint64(5); seq <= batch; seq++ {
+@@ -2832,10 +2841,15 @@
+ 		nc, js = jsClientConnect(t, rs)
+ 		defer nc.Close()
+ 
++		firstStored := observeStoredSequence(t, mset, 1)
+ 		m := nats.NewMsg("foo.0")
+ 		pubAck, err := js.PublishMsg(m)
+ 		require_NoError(t, err)
+ 		require_Equal(t, pubAck.Sequence, 1)
++		firstStored()
++		// Finish the initial apply before holding the dedupe lock needed by snapshot recovery.
++		mset.mu.RLock()
++		mset.mu.RUnlock()
+ 
+ 		// mset.processJetStreamMsg will first store the new message, then update dedupe state, and then do the rollup.
+ 		// We block the replica such that it can store the new message but can't do the rollup yet.
+@@ -3724,6 +3738,14 @@
+ 		})
+ 		require_NoError(t, err)
+ 
++		// Exercise gap detection on the leader. Stream creation does not synchronize
++		// subject-interest propagation to an unrelated routed client server.
++		leader := c.streamLeader("$G", "TEST")
++		require_NotNil(t, leader)
++		nc.Close()
++		nc = clientConnectToServer(t, leader)
++		defer nc.Close()
++
+ 		inbox := nats.NewInbox()
+ 		sub, err := nc.SubscribeSync(fmt.Sprintf("%s.>", inbox))
+ 		require_NoError(t, err)
+--- a/server/jetstream_test.go
++++ b/server/jetstream_test.go
+@@ -10104,8 +10104,8 @@
+ 	nc, js := jsClientConnect(t, s)
+ 	defer nc.Close()
+ 
+-	// Create a kv store
+-	kv, err := js.CreateKeyValue(&nats.KeyValueConfig{Bucket: "test"})
++	// Preserve each version while the asynchronous source consumes the updates.
++	kv, err := js.CreateKeyValue(&nats.KeyValueConfig{Bucket: "test", History: 3})
+ 	require_NoError(t, err)
+ 
+ 	// Create a stream with a source from the kv store
+@@ -20990,6 +20990,8 @@
+ 		for _, cs := range servers {
+ 			mset, err := cs.globalAccount().lookupStream("TEST")
+ 			require_NoError(t, err)
++			// PubAck confirms the leader, not the state of every follower.
++			observeStoredSequence(t, mset, 6)()
+ 			seq, _, err := mset.Store().StoreMsg("foo", nil, nil, 0)
+ 			require_NoError(t, err)
+ 			require_Equal(t, seq, 7)
+--- /dev/null
++++ b/server/jetstream_replica_fixture_test.go
+@@ -0,0 +1,41 @@
++// Copyright 2026 Qore Technologies, s.r.o.
++// Licensed under the Apache License, Version 2.0.
++package server
++
++import (
++	"sync"
++	"testing"
++	"time"
++)
++
++// observeStoredSequence uses the store's existing notification hook to synchronize
++// tests that directly inspect or deliberately modify a follower. A leader's
++// PubAck does not guarantee that the follower has applied the entry yet.
++func observeStoredSequence(t *testing.T, mset *stream, sequence uint64) func() {
++	t.Helper()
++	stored := make(chan struct{})
++	var once sync.Once
++	store := mset.Store()
++	store.RegisterStorageUpdates(func(msgs, bytes int64, seq uint64, subject string) {
++		mset.storeUpdates(msgs, bytes, seq, subject)
++		if msgs > 0 && seq >= sequence {
++			once.Do(func() { close(stored) })
++		}
++	})
++	var state StreamState
++	store.FastState(&state)
++	if state.LastSeq >= sequence {
++		once.Do(func() { close(stored) })
++	}
++	return func() {
++		t.Helper()
++		defer store.RegisterStorageUpdates(mset.storeUpdates)
++		timer := time.NewTimer(10 * time.Second)
++		defer timer.Stop()
++		select {
++		case <-stored:
++		case <-timer.C:
++			t.Fatalf("replica did not store sequence %d", sequence)
++		}
++	}
++}
+--- a/server/jetstream_cluster_3_test.go
++++ b/server/jetstream_cluster_3_test.go
+@@ -6911,14 +6911,44 @@
+ 	s = c.restartServer(s)
+ 	require_False(t, s.isShuttingDown())
+ 
++	// Observe elections before inspecting Raft state. The server's isMetaLeader flag
++	// is updated asynchronously, so waitOnLeader can return the previous leader
++	// just before that flag is cleared by the metadata monitor.
++	leaderChanged := make(chan struct{}, 1)
++	for _, srv := range c.servers {
++		sub, err := srv.sysSubscribeInternal(JSAdvisoryDomainLeaderElected,
++			func(_ *subscription, _ *client, _ *Account, _, _ string, _ []byte) {
++				select {
++				case leaderChanged <- struct{}{}:
++				default:
++				}
++			})
++		require_NoError(t, err)
++		defer srv.sysUnsubscribe(sub)
++	}
++	nextLeader := func() RaftNode {
++		timer := time.NewTimer(40 * time.Second)
++		defer timer.Stop()
++		for {
++			for _, srv := range c.servers {
++				node := srv.getJetStream().getMetaGroup()
++				if node.Leader() {
++					return node
++				}
++			}
++			select {
++			case <-leaderChanged:
++			case <-timer.C:
++				t.Fatal("metadata leader election did not complete")
++				return nil
++			}
++		}
++	}
++
+ 	// Perform a couple leader elections to add a couple more entries to the Raft log.
+ 	// Once we corrupt the snapshot, we shouldn't recover with only the log.
+ 	for range 2 {
+-		c.waitOnLeader()
+-		ml := c.leader()
+-		require_NotNil(t, ml)
+-		meta := ml.getJetStream().getMetaGroup()
+-		require_NoError(t, meta.StepDown())
++		require_NoError(t, nextLeader().StepDown())
+ 	}
+ 
+ 	// Stop the meta group of our selected server early, making sure it can't generate a new snapshot.

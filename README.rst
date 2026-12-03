@@ -305,54 +305,65 @@ Leap now also passes the canonical build and installed runtime/SDK checks,
 including five native Valgrind runs with only the approved conservative-GC
 diagnostic family and no unsuppressed lost allocations. The custom Node RPM
 passes 192 native cases and 5,249 reported JavaScript results (including upstream
-skips). Node compiler diagnostics and native ARM qualification remain open. See
+skips). The recorded compiler diagnostics are accepted; native ARM qualification remains open. See
 ``evidence/v8-leap-installed-20261003.json``.
 The inspector frame-vector and uvwasi timestamp compiler diagnostics are
 explicitly accepted after standalone functional and Valgrind checks; the scope
 is recorded in ``evidence/node-compiler-controls-20261003.json``. Other compiler
-diagnostic families remain separate release gates.
+diagnostic families remain limited to their separately approved recorded sites.
 The final local Node candidate also includes the tested Ada Unicode-conversion
 and SQLite length-overflow fixes. Its complete RPM check again passes all 192
-native cases and 5,249 reported JavaScript results; four exact optimizer
-diagnostics remain pending approval. See
+native cases and 5,249 reported JavaScript results; the four exact optimizer
+diagnostics have been approved. See
 ``evidence/node-rpm-candidate6-20261004.json``.
 Installing this final Node RPM also passes the Leap SDK consumer, all 14 V8
 suites (148 reported cases, 1,153 assertions), and five Valgrind controls.
 All 25 reported GC contexts match previously qualified sites; no unsuppressed
 lost allocations or additional file descriptors occur. See
 ``evidence/v8-node6-installed-20261004.json``.
+The canonical metadata-complete RPM passes the same full build, installed SDK
+consumer and 14 V8 suites (138 executed cases, ten explicit skips and 1,153
+assertions). The guarded resolver filter gives zero lint errors or warnings.
+OBS revision 2 includes the qualified priority fix. Both Leap architectures
+then exposed another incomplete return path in V8's allocation-status mapper.
+The focused fix passes 40,000 mapping checks, invalid-value controls and Valgrind.
+Full qualification now uses OBS's exact compiler/linker flags, with the same
+flags retained during the test build. The approved openSUSE compiler policy
+retains exhaustive-enum return warnings without promoting them to errors.
+Additional focused checks cover permission mappings, Torque dispatch and stack
+bounds, zlib declarations and continued comments. Candidate 4 reached the
+snapshot-tool link, where external LTO flags bypassed Node's supported assembly
+handling. Candidate 5 routes distribution LTO requests through ``--enable-lto``;
+actual generated commands preserve hardening and enable LTO on ordinary Node
+objects while honoring upstream's native assembly target. The exact failed link
+is reproduced by a control; its corrected form passes 1,360,000 stack callbacks
+natively and under Valgrind, with all allocations freed. Six additional comment
+chains preserve identical preprocessed tokens after correction. The 25 packaging
+tests pass; the complete candidate-5 RPM build and diagnostic review remain
+required. See ``evidence/node-lto-configuration-20261006.json`` and
+``evidence/node-obs-flags-candidate5-20261006.json``. Publication remains disabled.
 
-The NATS broker candidate now fixes lost shutdown events caused by closing
-cluster sockets with unread TCP input. All three distributions pass twenty
-race-detector repetitions of the affected cluster test and eleven socket
-regressions, plus three runs of nineteen existing shutdown/TLS/buffer tests.
-The consumer-election fixture also passes both storage modes on all targets.
-Candidate 17 exposed further asynchronous fixture assumptions. The next
-candidate observes consumer-signal, acknowledgement and account-route
-completion, and checks intentional slow-leaf closure using actual TCP sockets.
-Four affected/new top-level tests and six subtests pass 100 repetitions on each
-distribution with Go's race detector; three batch/NAK tests and eighteen subtests
-also pass twenty repetitions on each. All original state assertions remain.
-Candidate 18 exposed two further route-interest assumptions and the large-page
-transport limit. Route fixes pass all 480 top-level/subtest executions across
-the three targets, including exact success/conflict checks for concurrent
-publications. The paging failure is reproduced without the race detector:
-its soft default page budget can exceed the hard transport limit once headers
-are added. The fixture with explicit, separate limits passes 39 runs.
-The unchanged upstream default-budget behavior and this test exception were
-explicitly accepted on 2026-10-04; production defaults remain unchanged.
-See ``evidence/nats-routes-paging-20261004.json``.
-Candidate 18 completed all test groups on all three targets, with roughly 9,500
-top-level/subtest results per target, but each RPM check failed. The complete
-failure inventory is in ``evidence/nats-candidate18-review-20261004.json``.
-The responder, legacy gateway and route-disconnect fixture corrections now
-pass 900 repeated cases across all targets under the race detector. Memory
-stream setup retains the original concurrency/timeouts and passes nine runs.
-Duplicate-route count review and another complete RPM qualification remain.
-See ``evidence/nats-account-gateway-20261004.json`` and
-``evidence/nats-consumer-completion-20261004.json``,
-``evidence/nats-shutdown-drain-20261003.json`` and
-``evidence/nats-no-interest-fixture-20261003.json``.
+NATS server candidate 55 combines upstream 2.15.0 with 118 qualified patches.
+All three complete RPM builds pass, each with 10,171 passing top-level and
+nested results and the same 72 upstream skips. Every selected test finishes;
+produced RPM hashes and the prepared source manifest are verified. Focused
+race controls cover the runtime and fixture corrections, including sparse
+subject indexing, consumer-request ownership and committed peer removal.
+
+The exact expected acknowledgement/configuration diagnostic families and two
+historical untraced creation timeouts remain pending explicit qualification
+decisions. Those historical root causes are not claimed fixed; bounded failure
+instrumentation, assertions and deadlines remain intact. Native OBS, installed
+server/client/module and repository lifecycle qualification still remain. The
+broker has not been uploaded and publication remains disabled. See
+``evidence/nats-candidate55-full-20261008.json`` and
+``dependencies/nats-server.rst`` for exact evidence and limitations.
+
+The accepted NATS paging, duplicate-route and debugger decisions remain scoped
+to their recorded cases. Production paging defaults and normal compiler checks
+are retained. See ``evidence/nats-routes-paging-20261004.json``,
+``evidence/nats-route-connection-state-20261004.json`` and
+``evidence/nats-debug-packaging-20261004.json``.
 
 ODBC 2.0.0 passes all six OBS native builds and local x86_64 installed runtime/SDK
 checks, including nullable arrays, empty buffers and binding-failure recovery.

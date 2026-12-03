@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "date": "2026-10-07",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Focused and complete OCSP tests pass on all three distributions; full RPM matrix remains required.",
+  "root_cause": "The TLS 1.3 client can complete its handshake before server-side peer certificate verification finishes. The rejected connection can report a TLS alert or a write failure to the client. Candidate40 AlmaLinux correctly rejected an invalid delegated responder certificate but the fixture required a particular alert string.",
+  "fix": "Use the existing TLS-budget-aware connection helper and require both the invalid-delegation warning for the exact presented certificate subject and the exact OCSP rejection decision. A generic network/TLS error cannot satisfy the test. Keep certificate inputs, production policy and normal timeouts unchanged.",
+  "controls": [
+    "40 race-enabled repetitions per target cover the bad-delegate connection and three observer/handshake regressions.",
+    "The OCSP-disabled negative control accepts the connection and therefore fails the rejection assertion on every target. No unrelated test fails.",
+    "All 126 broader OCSP results pass with race detection on each target.",
+    "Observer unit tests reject a wrong certificate subject, wrong argument type/count, wrong message, and unrelated TLS failure; duplicate notifications never block the logger."
+  ],
+  "limits": [
+    "The initial focused harness mounted the source read-only and failed while writing its OCSP cache. Those attempts are excluded; all recorded qualification uses isolated writable source copies.",
+    "This is a test-only correction. It does not change certificate verification, suppress server decisions or make all connection errors acceptable.",
+    "The entire RPM test matrix remains a publication gate."
+  ],
+  "results": {
+    "fedora": {
+      "fixed-writable": {
+        "exit_code": 0,
+        "reported_passes": 200
+      },
+      "negative-writable": {
+        "exit_code": 1,
+        "reported_passes": 3
+      },
+      "integration": {
+        "exit_code": 0,
+        "reported_passes": 126
+      }
+    },
+    "leap": {
+      "fixed-writable": {
+        "exit_code": 0,
+        "reported_passes": 200
+      },
+      "negative-writable": {
+        "exit_code": 1,
+        "reported_passes": 3
+      },
+      "integration": {
+        "exit_code": 0,
+        "reported_passes": 126
+      }
+    },
+    "el10": {
+      "fixed-writable": {
+        "exit_code": 0,
+        "reported_passes": 200
+      },
+      "negative-writable": {
+        "exit_code": 1,
+        "reported_passes": 3
+      },
+      "integration": {
+        "exit_code": 0,
+        "reported_passes": 126
+      }
+    }
+  },
+  "files_sha256": {
+    "evidence/controls/nats-ocsp-delegate-20261007/config-integration.json": "7d726838cf565137fef88fac7e5e6e949870273d9d89f157c23b5f62c25db09a",
+    "evidence/controls/nats-ocsp-delegate-20261007/config-writable.json": "6e0d20e83b1e93a2bb6cef14c2d647b0529a2988df2a14959da33ab981d80930",
+    "evidence/controls/nats-ocsp-delegate-20261007/el10-fixed-writable-status.json": "99b3322747110fa421834e01bdc5f7aa4c7df46c91f00b03ba0ec8fbf5aba56c",
+    "evidence/controls/nats-ocsp-delegate-20261007/el10-fixed-writable.log.gz": "73b11f025303fe3542cdba8963b737eb70de8a36c130c7a7d4204d63a1c74ff6",
+    "evidence/controls/nats-ocsp-delegate-20261007/el10-integration-status.json": "3b61341528af70fd5ab4f1511dc1b411fd8b17c86b3a4e4523b4db20ca705e50",
+    "evidence/controls/nats-ocsp-delegate-20261007/el10-integration.log.gz": "c67f24bacb5d81e8dfcd3443ea000cbd48786626e7dc148357c41765f652b04f",
+    "evidence/controls/nats-ocsp-delegate-20261007/el10-negative-writable-status.json": "cab27d11bc0a497efa739bb65ddf07d62b76d3a46f61dc47da97fb91943eb65c",
+    "evidence/controls/nats-ocsp-delegate-20261007/el10-negative-writable.log.gz": "f82f14e6281f4c6202b77fba87a502d580b2a5bf0c1e67458bb7dd46756e6c86",
+    "evidence/controls/nats-ocsp-delegate-20261007/fedora-fixed-writable-status.json": "be680a713ff3544965c77b07653bf7105f4b25cf3f4478d4d10d3680c12cce96",
+    "evidence/controls/nats-ocsp-delegate-20261007/fedora-fixed-writable.log.gz": "d5012471314330c2b4b26049152d3774bc40011d25105de4f6f2518e412ac72b",
+    "evidence/controls/nats-ocsp-delegate-20261007/fedora-integration-status.json": "9c2369a4e5822b27f4c557f20682dd6bc082e3b4acee65ef39f0101c10fc2671",
+    "evidence/controls/nats-ocsp-delegate-20261007/fedora-integration.log.gz": "c5978765eec65bf3140784c954a8795a4c1b9db8dbcd281ce532bead18ff2879",
+    "evidence/controls/nats-ocsp-delegate-20261007/fedora-negative-writable-status.json": "8047e53e6461d474558a3f18694f499054567030f84b2b99eef1daa4266baddb",
+    "evidence/controls/nats-ocsp-delegate-20261007/fedora-negative-writable.log.gz": "e099770bc99d6dd22f745d74e4d6d6cd07455f5b5107368cefc0fc26111f1f9f",
+    "evidence/controls/nats-ocsp-delegate-20261007/leap-fixed-writable-status.json": "1b1f6bb0b59aa3e92fe834f8f5727c09d9c2b850dcdfe1bf672fe62e41550cba",
+    "evidence/controls/nats-ocsp-delegate-20261007/leap-fixed-writable.log.gz": "8450839686218be9e1835e485d1d3f176679e4cbe706baa0cbc664edf9eecd11",
+    "evidence/controls/nats-ocsp-delegate-20261007/leap-integration-status.json": "b7be0c78048a55df25488cf205f9054ff2de7ffadaa3cbafb41483e38250e7a4",
+    "evidence/controls/nats-ocsp-delegate-20261007/leap-integration.log.gz": "da8a002d63e8d9fb064ad5e3641ea5bf9e10c7250f9f77075ec0577ec91a0cfb",
+    "evidence/controls/nats-ocsp-delegate-20261007/leap-negative-writable-status.json": "f2dc47287ba87e314a88969de5f4265c6ae78fe51968c15bb51b186d8a1e97aa",
+    "evidence/controls/nats-ocsp-delegate-20261007/leap-negative-writable.log.gz": "bae9775ca00b9e7138493bdc2c6a8c0b46beb8729c08e213fdc9a190e1cded1e",
+    "evidence/controls/nats-ocsp-delegate-20261007/nats-server-ocsp-delegate-rejection-tests.patch": "120e4102059aa46da4ff0736f28ccd2438a15cc67816ddc94ff22af00a54e3d1",
+    "evidence/controls/nats-ocsp-delegate-20261007/prepare-nats-ocsp-delegate-224.py": "811131d3af48a9895e9aa3e88867fdbc4c89336a781916b346fc0521a2141c56"
+  }
+}

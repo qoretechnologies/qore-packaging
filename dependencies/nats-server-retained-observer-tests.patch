@@ -1,0 +1,188 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Keep retained-message observation nonblocking, count duplicate payloads, and capture migration failures.
+--- a/server/mqtt_test.go
++++ b/server/mqtt_test.go
+@@ -3775,6 +3775,7 @@
+ 		c, r := testMQTTConnect(t, &mqttConnInfo{clientID: "pub", cleanSess: true}, o.MQTT.Host, o.MQTT.Port)
+ 		defer c.Close()
+ 		testMQTTCheckConnAck(t, r, mqttConnAckRCConnectionAccepted, false)
++		awaitRetained := testMQTTObserveRetained(t, testMQTTGetAccountSessionManager(t, s, "pub"), nil)
+ 		testMQTTPublish(t, c, r, 0, false, true, "foo/bar", 0, []byte("retained 1"))
+ 		testMQTTFlush(t, c, nil, r)
+ 
+@@ -3787,6 +3788,7 @@
+ 			testMQTTCheckPubMsg(t, c, r, "foo/bar", mqttPubFlagRetain, []byte(msg))
+ 		}
+ 		// Subscribe to make it load into the cache.
++		awaitRetained("retained 1")
+ 		checkRetained("retained 1")
+ 
+ 		// Now send another one.
+@@ -3794,6 +3796,7 @@
+ 		testMQTTFlush(t, c, nil, r)
+ 
+ 		// Check it is updated
++		awaitRetained("retained 2")
+ 		checkRetained("retained 2")
+ 
+ 		// Now we will simulate an update coming from another server
+@@ -3806,17 +3809,30 @@
+ 		msg.Header.Set(mqttNatsRetainedMessageTopic, "foo/bar")
+ 		msg.Header.Set(mqttNatsRetainedMessageFlags, "1")
+ 		msg.Data = []byte("retained 3")
+-		nc.PublishMsg(msg)
++		require_NoError(t, nc.PublishMsg(msg))
+ 		natsFlush(t, nc)
+ 
+ 		// Have a continuous flow of updates coming in
+ 		wg := sync.WaitGroup{}
+ 		wg.Add(1)
+ 		ch := make(chan struct{})
++		publishErrors := make(chan error, 1)
++		defer func() {
++			close(ch)
++			wg.Wait()
++			select {
++			case err := <-publishErrors:
++				t.Errorf("continuous retained publisher: %v", err)
++			default:
++			}
++		}()
+ 		go func() {
+ 			defer wg.Done()
+ 			for {
+-				nc.PublishMsg(msg)
++				if err := nc.PublishMsg(msg); err != nil {
++					publishErrors <- err
++					return
++				}
+ 				select {
+ 				case <-ch:
+ 					return
+@@ -3831,18 +3847,11 @@
+ 		cache := as.rmsCache
+ 		as.mu.RUnlock()
+ 
+-		// Wait to make sure at least the first update occurs
+-		checkFor(t, 5*time.Second, 10*time.Millisecond, func() error {
+-			v, ok := cache.Load("foo.bar")
+-			if !ok {
+-				return errors.New("not in the cache")
+-			}
+-			rm := v.(*mqttRetainedMsg)
+-			if !bytes.Equal(rm.Msg, []byte("retained 3")) {
+-				return fmt.Errorf("Retained message not updated, got %q", rm.Msg)
+-			}
+-			return nil
+-		})
++		// Join the retained callback before inspecting the updated cache.
++		awaitRetained("retained 3")
++		value, found := cache.Load("foo.bar")
++		require_True(t, found)
++		require_True(t, bytes.Equal(value.(*mqttRetainedMsg).Msg, []byte("retained 3")))
+ 		// Repeat starting a subscription to check the retained message and
+ 		// make sure it is not corrupted. With the bug, the payload will at
+ 		// the very least contain trailing "\r\n" and possibly be corrupted
+@@ -3850,8 +3859,6 @@
+ 		for range 50 {
+ 			checkRetained("retained 3")
+ 		}
+-		close(ch)
+-		wg.Wait()
+ 	}
+ 	for range 5 {
+ 		f()
+@@ -7144,6 +7151,22 @@
+ func TestMQTTTransferSessionStreamsToMuxed(t *testing.T) {
+ 	cl := createJetStreamClusterWithTemplate(t, testMQTTGetClusterTemplaceNoLeaf(), "MQTT", 3)
+ 	defer cl.shutdown()
++	log := &captureErrorLogger{errCh: make(chan string, 64)}
++	for _, srv := range cl.servers {
++		srv.SetLogger(log, false, false)
++	}
++	defer func() {
++		if t.Failed() {
++			for {
++				select {
++				case message := <-log.errCh:
++					t.Log(message)
++				default:
++					return
++				}
++			}
++		}
++	}()
+ 
+ 	nc, js := jsClientConnect(t, cl.randomServer())
+ 	defer nc.Close()
+@@ -10638,7 +10661,9 @@
+ 	}
+ 	ic.mu.Unlock()
+ 	require_NotNil(t, original)
+-	events := make(chan string, 16)
++	events := make(chan struct{}, 1)
++	var observedMu sync.Mutex
++	observed := make(map[string]uint64)
+ 	require_NoError(t, ic.processUnsub(original.sid))
+ 	_, err := ic.processSub(original.subject, nil, original.sid,
+ 		func(sub *subscription, producer *client, acc *Account, subject, reply string, msg []byte) {
+@@ -10649,7 +10674,13 @@
+ 			}
+ 			original.icb(sub, producer, acc, subject, reply, msg)
+ 			if err == nil {
+-				events <- string(rm.Msg)
++				observedMu.Lock()
++				observed[string(rm.Msg)]++
++				observedMu.Unlock()
++				select {
++				case events <- struct{}{}:
++				default:
++				}
+ 			}
+ 		}, false)
+ 	require_NoError(t, err)
+@@ -10658,11 +10689,15 @@
+ 		timer := time.NewTimer(2 * time.Second)
+ 		defer timer.Stop()
+ 		for {
++			observedMu.Lock()
++			if observed[expected] > 0 {
++				observed[expected]--
++				observedMu.Unlock()
++				return
++			}
++			observedMu.Unlock()
+ 			select {
+-			case value := <-events:
+-				if value == expected {
+-					return
+-				}
++			case <-events:
+ 			case <-timer.C:
+ 				t.Fatalf("retained consumer did not apply %q", expected)
+ 			}
+@@ -10712,3 +10747,24 @@
+ 	applied("msg2")
+ 	require_Equal(t, sequence(), uint64(2))
+ }
++
++// A retained observer must not block a continuous producer after its caller
++// stops consuming intermediate values. Repeated equal values remain countable.
++func TestMQTTRetainedObserverCompletion(t *testing.T) {
++	o := testMQTTDefaultOptions()
++	s := testMQTTRunServer(t, o)
++	defer testMQTTShutdownServer(s)
++	c, r := testMQTTConnect(t, &mqttConnInfo{clientID: "pub", cleanSess: true}, o.MQTT.Host, o.MQTT.Port)
++	defer c.Close()
++	testMQTTCheckConnAck(t, r, mqttConnAckRCConnectionAccepted, false)
++	await := testMQTTObserveRetained(t, testMQTTGetAccountSessionManager(t, s, "pub"), nil)
++	for i := 0; i < 1000; i++ {
++		testMQTTPublish(t, c, r, 0, false, true, fmt.Sprintf("foo/%d", i), 0, []byte("repeat"))
++	}
++	testMQTTPublish(t, c, r, 0, false, true, "foo", 0, []byte("done"))
++	testMQTTFlush(t, c, nil, r)
++	await("done")
++	for i := 0; i < 1000; i++ {
++		await("repeat")
++	}
++}

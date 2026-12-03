@@ -1,0 +1,100 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Synchronize history-one KV mutations with both watcher deliveries.
+--- a/server/jetstream_test.go
++++ b/server/jetstream_test.go
+@@ -11535,36 +11535,66 @@
+ 	w2, err := kv.WatchAll(nats.MetaOnly())
+ 	require_NoError(t, err)
+ 
+-	kv.Put("key1", []byte("aaa"))
+-	kv.Put("key1", []byte("aab"))
+-	kv.Put("key2", []byte("zza"))
+-	kv.Put("key2", []byte("zzb"))
+-	kv.Delete("key1")
+-	kv.Delete("key2")
+-	kv.Put("key1", []byte("aac"))
+-	kv.Put("key2", []byte("zzc"))
+-	kv.Delete("key1")
+-	kv.Delete("key2")
+-	kv.Purge("key1")
+-	kv.Purge("key2")
+-
+-	checkUpdates := func(updates <-chan nats.KeyValueEntry) {
++	// A history-one bucket can replace an update before a watcher consumes it.
++	// Keep both watchers active together, but observe each mutation on both
++	// streams before replacing or purging the previous revision. This also
++	// verifies that metadata-only delivery does not corrupt the full payload.
++	readUpdate := func(watcher nats.KeyWatcher) nats.KeyValueEntry {
+ 		t.Helper()
+-		count := 0
+-		for {
+-			select {
+-			case <-updates:
+-				count++
+-				if count == 13 {
+-					return
+-				}
+-			case <-time.After(time.Second):
+-				t.Fatal("Did not receive all updates")
+-			}
+-		}
+-	}
+-	checkUpdates(w1.Updates())
+-	checkUpdates(w2.Updates())
++		select {
++		case entry := <-watcher.Updates():
++			return entry
++		case err := <-errCh:
++			t.Fatalf("watch delivery failed: %v", err)
++		case <-time.After(time.Second):
++			t.Fatal("Did not receive the expected update")
++		}
++		return nil
++	}
++	require_True(t, readUpdate(w1) == nil)
++	require_True(t, readUpdate(w2) == nil)
++	updates := []struct {
++		key   string
++		value string
++		op    nats.KeyValueOp
++	}{
++		{"key1", "aaa", nats.KeyValuePut},
++		{"key1", "aab", nats.KeyValuePut},
++		{"key2", "zza", nats.KeyValuePut},
++		{"key2", "zzb", nats.KeyValuePut},
++		{"key1", "", nats.KeyValueDelete},
++		{"key2", "", nats.KeyValueDelete},
++		{"key1", "aac", nats.KeyValuePut},
++		{"key2", "zzc", nats.KeyValuePut},
++		{"key1", "", nats.KeyValueDelete},
++		{"key2", "", nats.KeyValueDelete},
++		{"key1", "", nats.KeyValuePurge},
++		{"key2", "", nats.KeyValuePurge},
++	}
++	for index, update := range updates {
++		switch update.op {
++		case nats.KeyValuePut:
++			revision, err := kv.Put(update.key, []byte(update.value))
++			require_NoError(t, err)
++			require_Equal(t, revision, uint64(index+1))
++		case nats.KeyValueDelete:
++			require_NoError(t, kv.Delete(update.key))
++		case nats.KeyValuePurge:
++			require_NoError(t, kv.Purge(update.key))
++		}
++		for i, watcher := range []nats.KeyWatcher{w1, w2} {
++			entry := readUpdate(watcher)
++			require_NotNil(t, entry)
++			require_Equal(t, entry.Revision(), uint64(index+1))
++			require_Equal(t, entry.Key(), update.key)
++			require_Equal(t, entry.Operation(), update.op)
++			if i == 0 {
++				require_Equal(t, string(entry.Value()), update.value)
++			} else {
++				require_Len(t, len(entry.Value()), 0)
++			}
++		}
++	}
+ 
+ 	select {
+ 	case e := <-errCh:

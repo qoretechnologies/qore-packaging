@@ -1,0 +1,126 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Serialize initial interest notification with subscription changes.
+--- a/server/sublist.go
++++ b/server/sublist.go
+@@ -174,8 +174,12 @@
+ 		return ErrNilChan
+ 	}
+ 
++	// Matching, registration and the initial notification form one state change.
++	// Otherwise a concurrent insert/remove can be missed or reordered.
++	s.Lock()
++	defer s.Unlock()
+ 	var hasInterest bool
+-	r := s.Match(subject)
++	r := s.matchNoLock(subject)
+ 
+ 	if len(r.psubs)+len(r.qsubs) > 0 {
+ 		if queue == _EMPTY_ {
+@@ -199,7 +203,6 @@
+ 	key := keyFromSubjectAndQueue(subject, queue)
+ 	var err error
+ 
+-	s.Lock()
+ 	if s.notify == nil {
+ 		s.notify = &notifyMaps{
+ 			insert: make(map[string][]chan<- bool),
+@@ -212,7 +215,6 @@
+ 	} else {
+ 		err = s.addInsertNotify(key, notify)
+ 	}
+-	s.Unlock()
+ 
+ 	if err == nil {
+ 		sendNotification(notify, hasInterest)
+--- /dev/null
++++ b/server/rpm_sublist_notification_test.go
+@@ -0,0 +1,89 @@
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++package server
++
++import (
++	"fmt"
++	"sync"
++	"testing"
++)
++
++func TestSublistConcurrentRegistration(t *testing.T) {
++	for _, cached := range []bool{false, true} {
++		for _, queued := range []bool{false, true} {
++			for _, removing := range []bool{false, true} {
++				t.Run(fmt.Sprintf("cache=%t/queue=%t/remove=%t", cached, queued, removing), func(t *testing.T) {
++					for iteration := 0; iteration < 5000; iteration++ {
++						list := NewSublistNoCache()
++						if cached {
++							list = NewSublistWithCache()
++						}
++						sub := newSub("notification.concurrent")
++						if queued {
++							sub.queue = []byte("workers")
++						}
++						if removing {
++							require_NoError(t, list.Insert(sub))
++						}
++						notify := make(chan bool, 4)
++						start := make(chan struct{})
++						results := make(chan error, 2)
++						var ready sync.WaitGroup
++						ready.Add(2)
++						go func() {
++							ready.Done()
++							<-start
++							if queued {
++								results <- list.RegisterQueueNotification("notification.concurrent", "workers", notify)
++							} else {
++								results <- list.RegisterNotification("notification.concurrent", notify)
++							}
++						}()
++						go func() {
++							ready.Done()
++							<-start
++							if removing {
++								results <- list.Remove(sub)
++							} else {
++								results <- list.Insert(sub)
++							}
++						}()
++						ready.Wait()
++						close(start)
++						require_NoError(t, <-results)
++						require_NoError(t, <-results)
++						// A linearized registration has one initial event, optionally
++						// followed by the concurrent transition. The last event must
++						// match the final state; duplicate/reversed events are invalid.
++						count := len(notify)
++						if count < 1 || count > 2 {
++							t.Fatalf("iteration %d: unexpected event count %d", iteration, count)
++						}
++						first := <-notify
++						last := first
++						if count == 2 {
++							last = <-notify
++							require_NotEqual(t, first, last)
++						}
++						if last != !removing {
++							t.Fatalf("iteration %d: stale final event %t after remove=%t (count=%d)", iteration, last, removing, count)
++						}
++						// The registration must also be on the correct list for the
++						// next transition, even when the concurrent event came first.
++						if removing {
++							require_NoError(t, list.Insert(sub))
++						} else {
++							require_NoError(t, list.Remove(sub))
++						}
++						require_Len(t, len(notify), 1)
++						require_Equal(t, <-notify, removing)
++						if queued {
++							require_True(t, list.ClearQueueNotification("notification.concurrent", "workers", notify))
++						} else {
++							require_True(t, list.ClearNotification("notification.concurrent", notify))
++						}
++					}
++				})
++			}
++		}
++	}
++}

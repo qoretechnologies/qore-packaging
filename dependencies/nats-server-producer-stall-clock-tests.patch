@@ -1,0 +1,130 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Measure exact producer stall budgets with a virtual clock; retain real network delivery and counter checks.
+--- a/server/client_test.go
++++ b/server/client_test.go
+@@ -32,6 +32,7 @@
+ 	"sync"
+ 	"sync/atomic"
+ 	"testing"
++	"testing/synctest"
+ 	"time"
+ 
+ 	"github.com/klauspost/compress/s2"
+@@ -5201,3 +5202,74 @@
+ 		})
+ 	}
+ }
++
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++// Exercise the actual wait path on virtual time: network and scheduler latency
++// are not part of the producer's chosen per-client or per-read-loop budget.
++func TestClientProducerStallBudgets(t *testing.T) {
++	for _, test := range []struct {
++		name                string
++		pending             int64
++		used, release, want time.Duration
++		closed              bool
++		stalls              int64
++	}{
++		{name: "minimum", pending: 99, want: stallClientMinDuration, stalls: 1},
++		{name: "maximum-boundary", pending: 100, want: stallClientMaxDuration, stalls: 1},
++		{name: "above-maximum", pending: 101, want: stallClientMaxDuration, stalls: 1},
++		{name: "remaining-budget", pending: 100, used: stallTotalAllowed - time.Millisecond, want: time.Millisecond, stalls: 1},
++		{name: "exhausted-budget", pending: 100, used: stallTotalAllowed, stalls: 1},
++		{name: "overshot-budget", pending: 100, used: stallTotalAllowed + time.Nanosecond},
++		{name: "released", pending: 100, closed: true, stalls: 1},
++		{name: "released-before-deadline", pending: 100, release: time.Nanosecond, want: time.Nanosecond, stalls: 1},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			synctest.Test(t, func(t *testing.T) {
++				server := &Server{}
++				producer := &client{srv: server}
++				producer.in.tst = test.used
++				consumer := &client{srv: server}
++				consumer.out.mp = 100
++				consumer.out.pb = test.pending
++				consumer.out.stc = make(chan struct{})
++				if test.closed {
++					close(consumer.out.stc)
++				}
++				if test.release > 0 {
++					go func() {
++						<-time.After(test.release)
++						close(consumer.out.stc)
++					}()
++				}
++				consumer.mu.Lock()
++				start := time.Now()
++				consumer.stalledWait(producer)
++				elapsed := time.Since(start)
++				consumer.mu.Unlock()
++				require_Equal(t, elapsed, test.want)
++				require_Equal(t, producer.in.tst, test.used+test.want)
++				require_Equal(t, atomic.LoadInt64(&consumer.stalls), test.stalls)
++				require_Equal(t, atomic.LoadInt64(&server.stalls), test.stalls)
++			})
++		})
++	}
++	t.Run("read-loop-total", func(t *testing.T) {
++		synctest.Test(t, func(t *testing.T) {
++			server := &Server{}
++			producer := &client{srv: server}
++			consumer := &client{srv: server}
++			consumer.out.mp = 100
++			consumer.out.pb = 99
++			consumer.out.stc = make(chan struct{})
++			start := time.Now()
++			for i := 0; i < 10; i++ {
++				consumer.mu.Lock()
++				consumer.stalledWait(producer)
++				consumer.mu.Unlock()
++				require_True(t, producer.in.tst <= stallTotalAllowed)
++			}
++			require_Equal(t, time.Since(start), stallTotalAllowed)
++			require_Equal(t, producer.in.tst, stallTotalAllowed)
++		})
++	})
++}
+--- a/server/norace_2_test.go
++++ b/server/norace_2_test.go
+@@ -3244,16 +3244,14 @@
+ 	c.out.stc = make(chan struct{})
+ 	c.mu.Unlock()
+ 
+-	start := time.Now()
+ 	_, err = ncProd.Request("foo", []byte("HELLO"), time.Second)
+-	elapsed := time.Since(start)
+-	require_NoError(t, err)
+-
+-	// This should have not cleared on its own but should have between min and max pause.
+-	require_True(t, elapsed >= stallClientMinDuration)
+-	require_LessThan(t, elapsed, stallClientMaxDuration+5*time.Millisecond)
+-
+-	// Now test total maximum by loading up a bunch of requests and measuring the last one.
++	require_NoError(t, err)
++
++	// The request deadline checks eventual delivery. Exact stall durations and
++	// total budgets are checked by TestClientProducerStallBudgets, independent
++	// of network round trips and scheduling latency.
++
++	// Exercise multiple requests through the real read loop and inspect counters.
+ 	// Artificially set a stall channel again on the subscriber.
+ 	c.mu.Lock()
+ 	c.out.stc = make(chan struct{})
+@@ -3265,15 +3263,8 @@
+ 		err = ncProd.PublishRequest("foo", "bar", []byte("HELLO"))
+ 		require_NoError(t, err)
+ 	}
+-	start = time.Now()
+ 	_, err = ncProd.Request("foo", []byte("HELLO"), time.Second)
+-	elapsed = time.Since(start)
+-	require_NoError(t, err)
+-
+-	require_True(t, elapsed >= stallTotalAllowed)
+-	// Should always be close to totalAllowed (e.g. 10ms), but if you run a lot of them in one go can bump up
+-	// just past it, hence the Max setting below to avoid a flapper.
+-	require_LessThan(t, elapsed, stallTotalAllowed+20*time.Millisecond)
++	require_NoError(t, err)
+ 
+ 	var tc *client
+ 	s.mu.Lock()

@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "base": "evidence/nats-candidate21-qualification-20261005.json",
+  "controls": {
+    "storage-before-fix.patch": {
+      "sha256": "f4ab10a0ff342441b9ca48efb27a5d6ab56ba02e73efebe51b9a682e15da0b73",
+      "result_files": {
+        "server/filestore.go": "8b484f5b5403c8610834d9b43435f5e52b46f6ef724826f7118bf5e135b4ac32",
+        "server/filestore_test.go": "d50c7d431f56857d759b81eb1f481a376ce838e4f2006c3756e0599d1c4b4079"
+      }
+    },
+    "consumer-move-original.patch": {
+      "sha256": "e0acb613d5502c65f1b0db2df550ce6a2bc3d191304d8dbc3ceff355759b1579",
+      "result_files": {
+        "server/jetstream_cluster.go": "2aef72e692d91ad1b98a63a0be56bb8f099378884b29b018a409809fe083f6b7",
+        "server/jetstream_cluster_4_test.go": "17002857ab88e253c0c98cbb960b512e70b3a65cefd2a03bb7eaea3aef2d4ba9"
+      }
+    },
+    "consumer-move-completion.patch": {
+      "sha256": "a1c26d4cefd319ccce8fd827b87d0c835cfafa02a03f22a339b23b64d700e71d",
+      "result_files": {
+        "server/jetstream_cluster.go": "2aef72e692d91ad1b98a63a0be56bb8f099378884b29b018a409809fe083f6b7",
+        "server/jetstream_cluster_4_test.go": "ee6f655125a0bf68c1aade368c8c1a970dd5bfa77a782ed11edae2baa9c14e9b"
+      }
+    },
+    "delete-slow-algorithm.patch": {
+      "sha256": "d8a800bdb2d6bb274777d526d0681a554d926346e5d21b03dbff7ce18a87cd84",
+      "result_files": {
+        "server/consumer.go": "046d7503800d358417db0ace7a297ab20a2602c4af9fa91f4024e3bd213a340a"
+      }
+    },
+    "reverse-slow-algorithm.patch": {
+      "sha256": "3ad74c07d436bc15c4dee387d18ac54de527a31f3605dbbb6322f1ca0d4014ad",
+      "result_files": {
+        "server/norace_2_test.go": "cc2d12646ddf6307414fb604304d0ca2a53d6cc2b26598af1cf7fb3a1e6bce90"
+      }
+    },
+    "benchmark-error.patch": {
+      "sha256": "3f40e7ace02293a4fb39672603b65ddba356327b48f1e11916285c68c1ca4561",
+      "result_files": {
+        "server/norace_1_test.go": "94924b7528ad29932ec850a87ec492da12322ab4ab18d22cd69cb0ee58278d75"
+      }
+    },
+    "fixture-lifetime-before-fix.patch": {
+      "sha256": "fbac8db700dbb92b9b35dcc179832c35ac81343ef1984aad518cf64ebeba6df2",
+      "result_files": {
+        "server/leafnode_test.go": "504753c410636e37334e8d74800ba053cc15f4ea7a032b7bd2a15c6a9e9d404f",
+        "server/gateway_test.go": "b96fd8671911a0e49c166bff29969fa2f6e7206eb2fa5e2a8b05eccab0326790"
+      }
+    },
+    "fixture-lifetime-fixed.patch": {
+      "sha256": "0cca1080de63e48df2249893b374d64871ae7ae2f02d384d450c54db03a9ae11",
+      "result_files": {
+        "server/gateway_test.go": "b96fd8671911a0e49c166bff29969fa2f6e7206eb2fa5e2a8b05eccab0326790"
+      }
+    }
+  }
+}

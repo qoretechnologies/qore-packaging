@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-03",
+  "status": "Focused production and fixture regressions qualified; full RPM suite pending",
+  "root_causes": {
+    "catchup": "The remote-error callback logged before closing remoteQuitCh. A custom logger can block, leaving runCatchup active after the remote rejected the stream. Closing the existing once-guarded cancellation channel before the logger fixes the ordering.",
+    "consumer_fixture": "The leader-stepdown API acknowledges the request before the requested election completes. The test helper read the old leader during this interval. It now subscribes locally to the preferred consumer election event, validates readiness/API success and checks the elected leader after the event.",
+    "interior_nil_fixture": "During R1-to-R3 scaling the assignment/current check can briefly return before the follower installs its snapshot. The diagnostic reproduced the original assertion with zero stored messages; observing the final storage notification immediately yielded all 500 messages, including the empty payloads. The fixture now waits for that actual storage event before retaining its original exact message-count assertion."
+  },
+  "regressions": {
+    "deterministic_before": "The blocked-logger control failed: Catchup loaded sequence 3 while its abort logger was blocked.",
+    "fixed_race_run": {
+      "path": "results/nats-cluster-fixed-11",
+      "repetitions_per_test": 25,
+      "tests": 2,
+      "exit_code": 0,
+      "duration_seconds": 540.579
+    },
+    "test_cleanup": "Cancellation channel assertion is made after releasing the stream read lock; a final focused rerun covers this cleanup improvement before the full RPM build.",
+    "interior_nil_before": {
+      "path": "results/nats-interior-baseline-1",
+      "observed_messages": 0,
+      "messages_after_storage_notification": 500,
+      "elapsed_seconds": 82.927,
+      "exit_code": 1
+    }
+  },
+  "discarded_stress_runs": {
+    "results/nats-cluster-fixed-10": "The 20-minute aggregate harness budget expired after 46 catchup and 47 consumer cases passed. The running case had only 9 seconds elapsed. This run is not counted as qualification; the bounded count=25 run completed normally.",
+    "results/nats-cluster-baseline-10": "Aggregate stress-run deadline expired; not used as a baseline correctness result."
+  },
+  "sha256": {
+    "dependencies/nats-server-catchup-abort.patch": "8b5b69674379bde0b996999227ad2356a5e08a186d7ad994730a6eca5a50ad78",
+    "results/nats-blocked-logger-baseline-1/tests.log": "c2f810728ec495198ca0d0edf66b846249b09581094033975458b18246213567",
+    "results/nats-cluster-fixed-11/tests.log": "4fea099f753a9e77e9203830a5edd9f7b49df04f11ca3b81244dbe9f9b262240",
+    "results/nats-cluster-fixed-11/status.json": "7ab01078be04c06c51bef4a945bc05b3e243c9cd2377e6ac190e9a59ac058748",
+    "results/nats-interior-baseline-1/tests.log": "4fea3f94b36e2c6ff227efd32ccab55c93d47f649799de250e97ebbd5a655881",
+    "results/nats-interior-baseline-1/status.json": "41d5f9974acf29d6e1cbbc08ffe4620392b326c856120715e3c284a04b16069d",
+    "results/nats-cluster-fixed-12/tests.log": "afac3d22c838a3feccbecf71459cf49bbcc10cacca92728d0add0ca3db878674",
+    "results/nats-cluster-fixed-12/status.json": "675725f8437ecafa1257c5ad075c1b59c45f39a2395d6aa96345ec266b606042",
+    "results/nats-health-fixed-1/tests.log": "1e7de33a2fd4f0acb398e7a78a18988ede64b97f20b894940c5c0de3b459cb08"
+  },
+  "health_check_fixture": {
+    "failure": "Candidate 11 full TestJetStreamCluster-1 group failed TestJetStreamClusterStreamHealthCheckMustNotRecreate at the final node assertion.",
+    "root_cause": "processStreamRemoval removes the assignment before processClusterDeleteStream finishes stop(). The test restored the old group node before teardown cleared it; isStreamHealthy only reads.",
+    "fix": "A StreamStore wrapper signals completion of Delete after stop() clears the group node. Restore the closed-node snapshot after that event. Validate lookupStream error with require_NoError.",
+    "race_test": "200 passes: 100 repetitions each of MustNotRecreate and MustNotDeleteEarly, Go race detector, 437.691 seconds.",
+    "patch_sha256": "de2d3b6ab4fd150f2dfafb61c8462c229cc06413bee815dea07ff1100ebf9104",
+    "status": "Focused fix qualified; candidate 12 complete RPM checks running."
+  },
+  "purge_acknowledgement": {
+    "root_cause": "Test uses fire-and-forget msg.Respond(nil), then assumes subsequent deliveries prove acknowledgement processing completed. Separate server queues invalidate that assumption. Explicit request/reply acknowledgment provides the completion event.",
+    "baseline": "1,000 Go-race repetitions, one FileStore assertion failure (ack floor 42 instead of 50)",
+    "fixed": "1,000 Go-race repetitions; all 2,000 storage subcases and 1,000 parent cases pass",
+    "full_suite": "Pending; candidate 13 reproduced ack floor 19/50; no assertion or timeout relaxed",
+    "logs": {
+      "results/nats-purge-baseline-fedora-1/tests.log": "f5345167842099e407640b6726b0095b0b91b256e2c0af0df89610688d58c940",
+      "results/nats-purge-baseline-fedora-1/status.json": "d2d34041ae1b62aa8740b680723243c87a3b38a8e1a584fea017807a77eadb84",
+      "results/nats-purge-fixed-fedora-1/tests.log": "df34499f24cc27c20dadea05052068ab49bf048cce7b0a1fad13cecd6d2a6011",
+      "results/nats-purge-fixed-fedora-1/status.json": "749ceb5b299453532f6db67927ef739659ed9150dfa09c054f4759f4e8fd7e28",
+      "dependencies/nats-server-purge-tests.patch": "e000633d00136bcbacb74f7a8307253ab0dfbe0102fe95676ff23236fe47e54d",
+      "results/nats-complete-report-tests-1.log": "c601091861f54e0d83d76500db4b67f9011421467388dc31ecab6edf3f86493b",
+      "results/nats-complete-report-baseline-1.log": "c4234bfb91a39a6fb0f9762726629f44d457bf478be5170cabf96339fe456758"
+    }
+  },
+  "remaining_candidates": "Candidate 12 had Fedora scale/first-sequence and Leap get-last timing failures. Focused controls passed 30 repetitions of both Fedora tests; instrumented scale control passed 300. These are not claimed resolved; full suites and root-cause investigation continue."
+}

@@ -1,0 +1,178 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Revalidate startup info assignments after releasing the cluster lock.
+--- a/server/jetstream_api.go
++++ b/server/jetstream_api.go
+@@ -5682,17 +5682,10 @@
+ 				// Return config and defaults without claiming live consumer state
+ 				// or a cluster leader before initialization has completed.
+ 				if isMember {
+-					// Since we access consumerAssignment, need js lock.
+-					js.mu.RLock()
+-					resp.ConsumerInfo = &ConsumerInfo{
+-						Stream:    ca.Stream,
+-						Name:      ca.Name,
+-						Created:   ca.Created,
+-						Config:    setDynamicConsumerMetadata(ca.Config),
+-						TimeStamp: time.Now().UTC(),
++					b := js.consumerAssignmentInfo(acc.Name, streamName, consumerName, ca)
++					if b == _EMPTY_ {
++						return
+ 					}
+-					b := s.jsonResponse(resp)
+-					js.mu.RUnlock()
+ 					s.sendAPIResponse(ci, acc, subject, reply, string(msg), b)
+ 				}
+ 				return
+@@ -6031,3 +6024,24 @@
+ 		Domain:   s.getOpts().JetStreamDomain,
+ 	})
+ }
++
++// consumerAssignmentInfo returns startup information only while the captured
++// assignment still belongs to this name. A removal/replacement can complete
++// while the caller releases the JS lock to examine the consumer's Raft group.
++func (js *jetStream) consumerAssignmentInfo(account, stream, consumer string, ca *consumerAssignment) string {
++	js.mu.RLock()
++	defer js.mu.RUnlock()
++	if ca == nil || js.consumerAssignmentOrInflight(account, stream, consumer) != ca {
++		return _EMPTY_
++	}
++	resp := JSApiConsumerInfoResponse{ApiResponse: ApiResponse{Type: JSApiConsumerInfoResponseType}}
++	resp.ConsumerInfo = &ConsumerInfo{
++		Stream:    ca.Stream,
++		Name:      ca.Name,
++		Created:   ca.Created,
++		Config:    setDynamicConsumerMetadata(ca.Config),
++		TimeStamp: time.Now().UTC(),
++	}
++	// Config contains reference fields; serialize while its assignment is locked.
++	return js.srv.jsonResponse(resp)
++}
+--- a/server/jetstream_cluster_1_test.go
++++ b/server/jetstream_cluster_1_test.go
+@@ -17453,3 +17453,84 @@
+ 	_, err = js.ConsumerInfo("TEST", "MISSING")
+ 	require_Error(t, err, nats.ErrConsumerNotFound)
+ }
++
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++func TestJetStreamConsumerAssignmentInfoLifetime(t *testing.T) {
++	c := createJetStreamClusterExplicit(t, "R3S", 3)
++	defer c.shutdown()
++	nc, clientJS := jsClientConnect(t, c.randomServer())
++	defer nc.Close()
++	_, err := clientJS.AddStream(&nats.StreamConfig{Name: "TEST", Subjects: []string{"foo"}, Replicas: 3})
++	require_NoError(t, err)
++	_, err = clientJS.AddConsumer("TEST", &nats.ConsumerConfig{Durable: "C", AckPolicy: nats.AckExplicitPolicy, Replicas: 3})
++	require_NoError(t, err)
++	consumerLeader := c.consumerLeader(globalAccountName, "TEST", "C")
++	require_NotNil(t, consumerLeader)
++	metaLeader := c.leader()
++	require_NotNil(t, metaLeader)
++	var target *Server
++	for _, srv := range c.servers {
++		if srv != consumerLeader && srv != metaLeader {
++			target = srv
++			break
++		}
++	}
++	require_NotNil(t, target)
++	meta := metaLeader.getJetStream().getMetaGroup().(*raft)
++	meta.RLock()
++	committed := meta.commit
++	meta.RUnlock()
++	js := target.getJetStream()
++	awaitRaftProgress(t, js.getMetaGroup().(*raft), committed, 0, false)
++	js.mu.RLock()
++	ca := js.consumerAssignment(globalAccountName, "TEST", "C")
++	js.mu.RUnlock()
++	require_NotNil(t, ca)
++	lookup := func(account, stream, consumer string, assignment *consumerAssignment) *ConsumerInfo {
++		data := js.consumerAssignmentInfo(account, stream, consumer, assignment)
++		if data == _EMPTY_ {
++			return nil
++		}
++		var response JSApiConsumerInfoResponse
++		require_NoError(t, json.Unmarshal([]byte(data), &response))
++		require_Equal(t, response.Type, JSApiConsumerInfoResponseType)
++		require_True(t, response.Error == nil)
++		return response.ConsumerInfo
++	}
++	info := lookup(globalAccountName, "TEST", "C", ca)
++	require_NotNil(t, info)
++	require_Equal(t, info.Name, "C")
++	require_Equal(t, info.Stream, "TEST")
++	require_True(t, info.Created.Equal(ca.Created))
++	require_Equal(t, info.Config.Durable, "C")
++	require_True(t, lookup(globalAccountName, "TEST", "C", nil) == nil)
++	require_True(t, lookup(globalAccountName, "MISSING", "C", ca) == nil)
++	require_True(t, lookup(globalAccountName, "TEST", "MISSING", ca) == nil)
++	// A replacement under the same name invalidates the prior snapshot too.
++	js.mu.Lock()
++	replacement := ca.clone()
++	replacement.Created = ca.Created.Add(time.Second)
++	sa := js.streamAssignment(globalAccountName, "TEST")
++	sa.consumers["C"] = replacement
++	js.mu.Unlock()
++	restore := func() { js.mu.Lock(); sa.consumers["C"] = ca; js.mu.Unlock() }
++	func() {
++		defer restore()
++		require_True(t, lookup(globalAccountName, "TEST", "C", ca) == nil)
++		current := lookup(globalAccountName, "TEST", "C", replacement)
++		require_NotNil(t, current)
++		require_True(t, current.Created.Equal(replacement.Created))
++	}()
++	// Complete the actual deletion path; its detached object remains valid
++	// Go memory, but must no longer be reported as an initializing consumer.
++	js.mu.RLock()
++	removal := ca.clone()
++	js.mu.RUnlock()
++	removal.Reply = _EMPTY_
++	js.processConsumerRemoval(removal)
++	require_True(t, lookup(globalAccountName, "TEST", "C", ca) == nil)
++	live, err := clientJS.ConsumerInfo("TEST", "C")
++	require_NoError(t, err)
++	require_Equal(t, live.Name, "C")
++	require_NoError(t, clientJS.DeleteConsumer("TEST", "C"))
++}
+--- a/server/jetstream_cluster_2_test.go
++++ b/server/jetstream_cluster_2_test.go
+@@ -8216,7 +8216,8 @@
+ 	msg := []byte("test alskdjalksdjalskdjaksdjlaksjdlkajsdlakjsdlakjsdlakjdlakjsdlaksjdlj")
+ 	for _, subj := range []string{"2", "5", "7", "9"} {
+ 		for i := 0; i < 10; i++ {
+-			js.Publish(subj, msg)
++			_, err := js.Publish(subj, msg)
++			require_NoError(t, err)
+ 		}
+ 	}
+ 
+@@ -8229,14 +8230,21 @@
+ 		MaxAckPending:  1,
+ 	}
+ 
+-	_, err = nc.SubscribeSync("bob")
+-	require_NoError(t, err)
+-
++	delivery, err := nc.SubscribeSync("bob")
++	require_NoError(t, err)
++
++	var previous time.Time
+ 	for i := 0; i < 5; i++ {
+-		_, err = js.AddConsumer("TEST", cfg)
+-		require_NoError(t, err)
+-		time.Sleep(time.Second)
+-		js.DeleteConsumer("TEST", "test")
++		created, err := js.AddConsumer("TEST", cfg)
++		require_NoError(t, err)
++		require_False(t, created.Created.Equal(previous))
++		previous = created.Created
++		// Observe the unacknowledged delivery that deletion must preserve.
++		// A sleep does not prove the consumer has delivered its first message.
++		delivered, err := delivery.NextMsg(time.Second)
++		require_NoError(t, err)
++		require_Equal(t, string(delivered.Data), string(msg))
++		require_NoError(t, js.DeleteConsumer("TEST", "test"))
+ 	}
+ 
+ 	si, err := js.StreamInfo("TEST")

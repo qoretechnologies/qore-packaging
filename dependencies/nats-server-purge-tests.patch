@@ -1,0 +1,17 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Wait for acknowledged completion before checking the consumer ack floor.
+--- a/server/jetstream_test.go
++++ b/server/jetstream_test.go
+@@ -4495,8 +4495,10 @@
+ 				if err != nil {
+ 					t.Fatalf("Unexpected error: %v", err)
+ 				}
+-				// Ack.
+-				msg.Respond(nil)
++				// Wait for the consumer to process the acknowledgement before
++				// reading its state; delivery and ack work use separate queues.
++				_, err = nc.Request(msg.Reply, nil, time.Second)
++				require_NoError(t, err)
+ 			}
+ 			// Now grab next 25 without ack.
+ 			for i := 0; i < 25; i++ {

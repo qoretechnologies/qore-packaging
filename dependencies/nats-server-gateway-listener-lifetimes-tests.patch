@@ -1,0 +1,90 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Give authentication cases fresh listeners and reset unused ephemeral ports on restart.
+--- a/server/gateway_test.go
++++ b/server/gateway_test.go
+@@ -1000,47 +1000,33 @@
+ }
+ 
+ func TestGatewayAuth(t *testing.T) {
+-	o2 := testDefaultOptionsForGateway("B")
+-	o2.Gateway.Username = "me"
+-	o2.Gateway.Password = "pwd"
+-	s2 := runGatewayServer(o2)
+-	defer s2.Shutdown()
+-
+-	o1 := testGatewayOptionsFromToWithURLs(t, "A", "B", []string{fmt.Sprintf("nats://me:pwd@127.0.0.1:%d", s2.GatewayAddr().Port)})
+-	s1 := runGatewayServer(o1)
+-	defer s1.Shutdown()
+-
+-	// s1 should have an outbound gateway to s2.
+-	waitForOutboundGateways(t, s1, 1, time.Second)
+-	// s2 should have an inbound gateway
+-	waitForInboundGateways(t, s2, 1, time.Second)
+-
+-	s2.Shutdown()
+-	s1.Shutdown()
+-
+-	o2.Gateway.Username = "me"
+-	o2.Gateway.Password = "wrong"
+-	s2 = runGatewayServer(o2)
+-	defer s2.Shutdown()
+-
+-	s1 = runGatewayServer(o1)
+-	defer s1.Shutdown()
+-
+-	// Connection should fail...
+-	waitForGatewayFailedConnect(t, s1, "B", true, 2*time.Second)
+-
+-	s2.Shutdown()
+-	s1.Shutdown()
+-	o2.Gateway.Username = "wrong"
+-	o2.Gateway.Password = "pwd"
+-	s2 = runGatewayServer(o2)
+-	defer s2.Shutdown()
+-
+-	s1 = runGatewayServer(o1)
+-	defer s1.Shutdown()
+-
+-	// Connection should fail...
+-	waitForGatewayFailedConnect(t, s1, "B", true, 2*time.Second)
++	for _, test := range []struct {
++		name, username, password string
++		accepted                 bool
++	}{
++		{"accepted", "me", "pwd", true},
++		{"wrong_password", "me", "wrong", false},
++		{"wrong_username", "wrong", "pwd", false},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			// Each authentication case owns fresh listeners. RunServer writes
++			// allocated ports back to Options; stopped ports are not reserved.
++			o2 := testDefaultOptionsForGateway("B")
++			o2.Gateway.Username = test.username
++			o2.Gateway.Password = test.password
++			s2 := runGatewayServer(o2)
++			defer s2.Shutdown()
++			o1 := testGatewayOptionsFromToWithURLs(t, "A", "B", []string{fmt.Sprintf("nats://me:pwd@127.0.0.1:%d", s2.GatewayAddr().Port)})
++			s1 := runGatewayServer(o1)
++			defer s1.Shutdown()
++			if test.accepted {
++				waitForOutboundGateways(t, s1, 1, time.Second)
++				waitForInboundGateways(t, s2, 1, time.Second)
++			} else {
++				waitForGatewayFailedConnect(t, s1, "B", true, 2*time.Second)
++			}
++		})
++	}
+ }
+ 
+ func TestGatewayTLS(t *testing.T) {
+@@ -1808,6 +1794,10 @@
+ 
+ 	// Restart s1
+ 	s1.Shutdown()
++	// Gateway identity must survive this restart, but no route or client
++	// reconnect uses their old ephemeral ports. Allocate new listeners.
++	o1.Port = RANDOM_PORT
++	o1.Cluster.Port = RANDOM_PORT
+ 	s1 = runGatewayServer(o1)
+ 	defer s1.Shutdown()
+ 	waitForOutboundGateways(t, s1, 1, time.Second)

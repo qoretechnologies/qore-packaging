@@ -1,0 +1,121 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Skip purged sequence ranges using existing conservative subject bounds.
+--- a/server/memstore.go
++++ b/server/memstore.go
+@@ -2148,6 +2148,25 @@
+ 			}
+ 			sm.copy(smp)
+ 			return smp, seq, nil
++		} else if !ok && seq == start && start-ms.state.FirstSeq > uint64(ms.fss.Size()) {
++			// A purged subject can leave a large sequence gap. Subject bounds
++			// conservatively enclose its live messages even when stale after
++			// deletes. Read them without recalculation under the read lock,
++			// and only if visiting subjects costs less than walking the gap.
++			upper := uint64(0)
++			ms.fss.MatchUntil(stringToBytes(filter), func(_ []byte, ss *SimpleState) bool {
++				if ss.First <= start {
++					upper = max(upper, min(start, ss.Last))
++				}
++				return upper < start
++			})
++			if upper < ms.state.FirstSeq {
++				return nil, ms.state.FirstSeq, ErrStoreEOF
++			}
++			if upper < seq {
++				// The loop decrement advances to the reduced upper bound.
++				seq = upper + 1
++			}
+ 		}
+ 	}
+ 	return nil, ms.state.FirstSeq, ErrStoreEOF
+--- a/server/memstore_test.go
++++ b/server/memstore_test.go
+@@ -1835,3 +1835,88 @@
+ 	// ORIGIN2 is newly seeded and has nothing to recover.
+ 	require_Equal(t, state[iName2].Seq, 0)
+ }
++
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++// Compare every reverse lookup to the individual-message API after dense,
++// sparse, whole-subject purge, and stale first/last subject-bound mutations.
++func TestMemStoreReverseBoundsReference(t *testing.T) {
++	for _, initial := range []uint64{1, 8193} {
++		ms, err := newMemStore(&StreamConfig{Name: "BOUNDS", Storage: MemoryStorage, FirstSeq: initial})
++		require_NoError(t, err)
++		defer ms.Stop()
++		for i := 0; i < 257; i++ {
++			_, _, err := ms.StoreMsg(fmt.Sprintf("foo.%d", i%7), nil, []byte{byte(i)}, 0)
++			require_NoError(t, err)
++		}
++		filters := []struct {
++			subject  string
++			wildcard bool
++		}{
++			{_EMPTY_, false}, {fwcs, true}, {"foo.*", true}, {"foo.0", false},
++			{"foo.3", false}, {"absent", false}, {"absent.*", true},
++		}
++		verify := func() {
++			t.Helper()
++			var state StreamState
++			ms.FastState(&state)
++			for start := initial - 1; start <= initial+259; start++ {
++				for _, filter := range filters {
++					var expected *StoreMsg
++					for seq := min(start, state.LastSeq); seq >= state.FirstSeq && seq > 0; seq-- {
++						m, e := ms.LoadMsg(seq, nil)
++						if e != nil {
++							continue
++						}
++						match := filter.subject == _EMPTY_ || filter.subject == fwcs || m.subj == filter.subject
++						if filter.wildcard {
++							match = matchLiteral(m.subj, filter.subject)
++						}
++						if match {
++							expected = m
++							break
++						}
++					}
++					for _, reuse := range []bool{false, true} {
++						var buffer StoreMsg
++						var target *StoreMsg
++						if reuse {
++							target = &buffer
++						}
++						got, skip, e := ms.LoadPrevMsg(filter.subject, filter.wildcard, start, target)
++						if expected == nil {
++							require_Error(t, e, ErrStoreEOF)
++							require_True(t, got == nil)
++							require_Equal(t, skip, state.FirstSeq)
++						} else {
++							require_NoError(t, e)
++							require_Equal(t, skip, expected.seq)
++							require_Equal(t, got.seq, expected.seq)
++							require_Equal(t, got.subj, expected.subj)
++							require_Equal(t, string(got.msg), string(expected.msg))
++							if reuse {
++								require_True(t, got == &buffer)
++							}
++						}
++					}
++				}
++			}
++		}
++		verify()
++		random := rand.New(rand.NewPCG(2026, 1007))
++		for _, offset := range random.Perm(257)[:190] {
++			removed, e := ms.RemoveMsg(initial + uint64(offset))
++			require_NoError(t, e)
++			require_True(t, removed)
++		}
++		verify()
++		_, err = ms.PurgeEx("foo.3", 0, 0)
++		require_NoError(t, err)
++		verify()
++		_, err = ms.Purge()
++		require_NoError(t, err)
++		verify()
++		require_NoError(t, ms.Stop())
++		_, _, err = ms.LoadPrevMsg(_EMPTY_, false, initial, nil)
++		require_Error(t, err, ErrStoreClosed)
++	}
++}

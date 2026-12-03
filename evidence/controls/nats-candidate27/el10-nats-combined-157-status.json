@@ -1,0 +1,98 @@
+{
+  "exit_code": 0,
+  "command": [
+    "docker",
+    "run",
+    "--rm",
+    "--init",
+    "--network",
+    "1f8c05bf7ecb45eb6e2ab1bc305c8077f8e9409f98d79d5d6d1ad8a540b95782",
+    "--tmpfs",
+    "/tmp:rw,exec,size=4g,mode=1777",
+    "--user",
+    "1019:100",
+    "-e",
+    "GOMAXPROCS=2",
+    "-e",
+    "GOTOOLCHAIN=local",
+    "-e",
+    "GOPROXY=off",
+    "-e",
+    "GOSUMDB=off",
+    "-e",
+    "GOFLAGS=-mod=vendor",
+    "-e",
+    "GOCACHE=/cache",
+    "-e",
+    "GOPATH=/gopath",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-prepared-26/nats-server-2.15.0:/source:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-go-cache:/cache",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-go-path:/gopath",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-prepared-26/nats-server-2.15.0/server/sublist.go:/source/server/sublist.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-combined-157/jetstream_cluster_1_test.go:/source/server/jetstream_cluster_1_test.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-combined-157/jetstream_batching_test.go:/source/server/jetstream_batching_test.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-combined-157/norace_2_test.go:/source/server/norace_2_test.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-combined-157/client_test.go:/source/server/client_test.go:ro",
+    "-w",
+    "/source",
+    "sha256:0bc68ce99e4cd1340c79149a0601d7496351acd655a537ddae23116f036370c5",
+    "go",
+    "test",
+    "-v",
+    "-short",
+    "-count=30",
+    "-timeout=20m",
+    "-run",
+    "^Test(JetStreamClusterConsumerState|JetStreamAtomicBatchPublishCleanup|JetStreamAtomicBatchPublishCommitEob|ClientProducerStallBudgets|NoRaceProducerStallLimits)$",
+    "./server"
+  ],
+  "network": {
+    "Name": "qore-rpm-isolated-0153fd8c308047f1a11ea284feefc3f7",
+    "Id": "1f8c05bf7ecb45eb6e2ab1bc305c8077f8e9409f98d79d5d6d1ad8a540b95782",
+    "Created": "2026-10-06T11:43:44.007136805+02:00",
+    "Scope": "local",
+    "Driver": "bridge",
+    "EnableIPv4": true,
+    "EnableIPv6": false,
+    "IPAM": {
+      "Driver": "default",
+      "Options": {},
+      "Config": [
+        {
+          "Subnet": "192.168.48.0/20"
+        }
+      ]
+    },
+    "Internal": true,
+    "Attachable": false,
+    "Ingress": false,
+    "ConfigFrom": {
+      "Network": ""
+    },
+    "ConfigOnly": false,
+    "Options": {
+      "com.docker.network.bridge.gateway_mode_ipv4": "isolated",
+      "com.docker.network.bridge.gateway_mode_ipv6": "isolated"
+    },
+    "Labels": {},
+    "Containers": {},
+    "Status": {
+      "IPAM": {
+        "Subnets": {
+          "192.168.48.0/20": {
+            "IPsInUse": 2,
+            "DynamicIPsAvailable": 4094
+          }
+        }
+      }
+    }
+  }
+}

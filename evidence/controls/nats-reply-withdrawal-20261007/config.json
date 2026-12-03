@@ -1,0 +1,72 @@
+{
+  "source": "work/nats-prepared-41/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "name": "fedora-nats-reply-ownership-225-candidate41",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {},
+      "package": "./server",
+      "race": true,
+      "count": 3,
+      "pattern": "^(TestJetStreamClusterNoRestartAdvisories|TestJetStreamClusterConsumerPauseAdvisories|TestJetStreamClusterSourcingConsumerMoveDoesNotReset|TestJetStreamClusterRollupWithDiscardNewPerSubject)$"
+    },
+    {
+      "name": "fedora-nats-reply-ownership-225-restored",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-reply-ownership-225/restored-jetstream_cluster.go": "server/jetstream_cluster.go"
+      },
+      "package": "./server",
+      "race": true,
+      "count": 3,
+      "pattern": "^(TestJetStreamClusterNoRestartAdvisories|TestJetStreamClusterConsumerPauseAdvisories|TestJetStreamClusterSourcingConsumerMoveDoesNotReset|TestJetStreamClusterRollupWithDiscardNewPerSubject)$"
+    },
+    {
+      "name": "leap-nats-reply-ownership-225-candidate41",
+      "target": "leap",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {},
+      "package": "./server",
+      "race": true,
+      "count": 3,
+      "pattern": "^(TestJetStreamClusterNoRestartAdvisories|TestJetStreamClusterConsumerPauseAdvisories|TestJetStreamClusterSourcingConsumerMoveDoesNotReset|TestJetStreamClusterRollupWithDiscardNewPerSubject)$"
+    },
+    {
+      "name": "leap-nats-reply-ownership-225-restored",
+      "target": "leap",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-reply-ownership-225/restored-jetstream_cluster.go": "server/jetstream_cluster.go"
+      },
+      "package": "./server",
+      "race": true,
+      "count": 3,
+      "pattern": "^(TestJetStreamClusterNoRestartAdvisories|TestJetStreamClusterConsumerPauseAdvisories|TestJetStreamClusterSourcingConsumerMoveDoesNotReset|TestJetStreamClusterRollupWithDiscardNewPerSubject)$"
+    },
+    {
+      "name": "el10-nats-reply-ownership-225-candidate41",
+      "target": "el10",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {},
+      "package": "./server",
+      "race": true,
+      "count": 3,
+      "pattern": "^(TestJetStreamClusterNoRestartAdvisories|TestJetStreamClusterConsumerPauseAdvisories|TestJetStreamClusterSourcingConsumerMoveDoesNotReset|TestJetStreamClusterRollupWithDiscardNewPerSubject)$"
+    },
+    {
+      "name": "el10-nats-reply-ownership-225-restored",
+      "target": "el10",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-reply-ownership-225/restored-jetstream_cluster.go": "server/jetstream_cluster.go"
+      },
+      "package": "./server",
+      "race": true,
+      "count": 3,
+      "pattern": "^(TestJetStreamClusterNoRestartAdvisories|TestJetStreamClusterConsumerPauseAdvisories|TestJetStreamClusterSourcingConsumerMoveDoesNotReset|TestJetStreamClusterRollupWithDiscardNewPerSubject)$"
+    }
+  ]
+}

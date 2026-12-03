@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-04",
+  "status": "All six candidate19 fixture failures have focused corrections. Three-distribution race checks and rescale scheduling controls pass; composed full RPM qualification remains.",
+  "root_causes": {
+    "revocation": "NATS asynchronously dispatches the authentication error before the connection reader completes closure; ErrorHandler does not guarantee IsConnected is false. The test now observes the closed callback too and protects its callback-shared JWT map.",
+    "websocket_restart": "RunServer writes assigned ephemeral ports back into Options. Reusing those numeric ports after Shutdown races other local socket allocations; the test asserts advertised URLs rather than actual listen ports, so restart requests fresh ephemeral ports.",
+    "slow_route": "A rate-limited proxy plus 800 ms of repetitive/compressible publication does not guarantee a partial route write timeout. The replacement injects exactly one partial timeout on the real route and gates retry until the flag/counter are checked; both the full payload and a later message must be delivered over the same route. The wrapper forwards empty writes without consuming the injected failure, which the real-route regression explicitly verifies.",
+    "leaf_drain": "Publishing the entire workload can finish before asynchronous Drain operations reduce queue weights. The fixture now issues drains at fixed intervals, observes all 18 closures, then observes each remaining request before sending the next. It retains 1000 messages, the 99% delivery bound and the original directional-weight assertion."
+  },
+  "tests": {
+    "nats-fixtures-fedora-20-a": {
+      "exit_code": 0,
+      "passing_cases": 90,
+      "race_detector": true
+    },
+    "nats-leaf-fedora-20-c": {
+      "exit_code": 0,
+      "passing_cases": 20,
+      "race_detector": true
+    },
+    "nats-fixtures-leap-20-a": {
+      "exit_code": 0,
+      "passing_cases": 90,
+      "race_detector": true
+    },
+    "nats-leaf-leap-20-c": {
+      "exit_code": 0,
+      "passing_cases": 20,
+      "race_detector": true
+    },
+    "nats-fixtures-el10-20-a": {
+      "exit_code": 0,
+      "passing_cases": 90,
+      "race_detector": true
+    },
+    "nats-leaf-el10-20-c": {
+      "exit_code": 0,
+      "passing_cases": 20,
+      "race_detector": true
+    },
+    "nats-route-empty-fedora-23": {
+      "exit_code": 0,
+      "passing_cases": 3,
+      "race_detector": true
+    },
+    "nats-route-empty-leap-23": {
+      "exit_code": 0,
+      "passing_cases": 3,
+      "race_detector": true
+    },
+    "nats-route-empty-el10-23": {
+      "exit_code": 0,
+      "passing_cases": 3,
+      "race_detector": true
+    }
+  },
+  "sha256": {
+    "results/nats-fixtures-fedora-20-a/status.json": "d7c1b5c4913a97959095ec33211f564be4b7908c193a9ead48c4bb31e02b49ca",
+    "results/nats-fixtures-fedora-20-a/tests.log": "fc167ff9c0648b988b1e67160ea0fc14a56d00088874112a4617fc94108d3e3d",
+    "results/nats-leaf-fedora-20-c/status.json": "4c663c8edebb4f8f180f095f5f917a8f00cde7f3b5a513586655fd33a0eb11c6",
+    "results/nats-leaf-fedora-20-c/tests.log": "02f3ecffc9567bb07453b8b11e4e3e6bb1bc7f13467d9cdca3e6254c0e247e56",
+    "results/nats-fixtures-leap-20-a/status.json": "d0cfb1ef8f2067f2864cae73497d39242d6cef31fc736e0a8703a1a1f07c9a7b",
+    "results/nats-fixtures-leap-20-a/tests.log": "8cf7f579c055c8e350951a1e24535823010fcede2af177f9ae0600ae145d497f",
+    "results/nats-leaf-leap-20-c/status.json": "cf50cf0117920b42b09f9246b1f836dda15c41b137e9f3ce097043f11d56fa07",
+    "results/nats-leaf-leap-20-c/tests.log": "fa7f9fa5f0d1d67e4abdfa9c45af090c1810b3f7d9815d457a4483aeb1c84db9",
+    "results/nats-fixtures-el10-20-a/status.json": "33eaaa79bce2994dee7d295e3c09101822a6dcdc9bb623ae3a8c72f6f080b917",
+    "results/nats-fixtures-el10-20-a/tests.log": "8eb0c6a3fce576676fb951c627cb0cd78d0628e91316c1e8d1203d62f4482c2f",
+    "results/nats-leaf-el10-20-c/status.json": "e853e73174853c8aa34ca47ea6aab08114c6bd42415fc8d56bcfe70c12c0016b",
+    "results/nats-leaf-el10-20-c/tests.log": "5ccaf7e4a96999ac5638e5289d97e7fcb6d7b66058b609601a8b24d818c04df7",
+    "dependencies/nats-server-slow-route-recovery-tests.patch": "5151ff966692b377dc3577fbf5df5a10bb5c22bc49ed02c603fdc792a3d5bb19",
+    "dependencies/nats-server-revocation-completion-tests.patch": "e18de58f9bea96d4089514752b944f21fd0fc229e3972b65b7e42d154882f960",
+    "dependencies/nats-server-leaf-drain-completion-tests.patch": "dfccb9d805b1a0a436f480762dd44f05a01a743bc5182b70315b9a20c36e57b2",
+    "dependencies/nats-server-websocket-restart-tests.patch": "a813b0df7802689091ef9a5973ea46ce20d32e35c2c26e1548242a51da93d73b",
+    "results/nats-route-recovery-missing-mark-20/status.json": "e7049d48e28ca968d2db3cd183ad412dd0c5770481455225a28fcbc57235ba01",
+    "results/nats-route-recovery-missing-mark-20/tests.log": "427152395041afb5ed8ea64021af511cd80f57f1717caa51453658e68b1eeea4",
+    "results/nats-route-recovery-missing-clear-20/status.json": "a96f85859f5eea321e298fd5d26f5776a5c9513fa119662bd8640e3b7e1ddbf8",
+    "results/nats-route-recovery-missing-clear-20/tests.log": "20c380e73896761df116dea69d5126045c45cf15291cd470727cd6c6b86dd0ef",
+    "results/nats-route-empty-fedora-23/status.json": "3e680649204f77b659a1e078fb43aeaf01d9d37b322c5ae4407c092f079c5c21",
+    "results/nats-route-empty-fedora-23/tests.log": "da8000e3257ba9f0043eaae4bf54db66e698384d13439ef543061a1842eb377a",
+    "results/nats-route-empty-leap-23/status.json": "38030280672d548016ea16f958520fbf508134280608229a65ce116c812933b5",
+    "results/nats-route-empty-leap-23/tests.log": "3e258253cf61c482984e4d1f257a868e3720318d75d593f3a14cd73e5c5a5c8a",
+    "results/nats-route-empty-el10-23/status.json": "3fb971af4c6b4193ed36e1ecb9d05814c8eaa83386f2a477a35d9c2026a583fe",
+    "results/nats-route-empty-el10-23/tests.log": "29665db69d4dcc427e978f217b73f435ae361ab51499b281efa719557fe3bb85",
+    "results/nats-route-empty-missing-mark-23/tests.log": "d1fcf43ac0bff55ad8e0a1450f3d81471d6a87512893979b4c6e220be568860d",
+    "results/nats-route-empty-missing-mark-23/status.json": "ce6b46a3c7cf156254c9bd60b2f22d67653a2e2637e09471ebd630a055632e7a",
+    "results/nats-route-empty-missing-clear-23/tests.log": "a18adab143155122600c582045e721ee06ea89f49b291758517e8385884efe70",
+    "results/nats-route-empty-missing-clear-23/status.json": "a36c2217ff8bd555cbfcfd210a0ff42868f239c049b9c8641084a43d5bae6fc2"
+  },
+  "negative_controls": {
+    "missing-mark": {
+      "exit_code": 1,
+      "expected_failure": true,
+      "purpose": "Verify the real route recovery test rejects an omitted mark slow-consumer transition",
+      "log": "results/nats-route-recovery-missing-mark-20/tests.log"
+    },
+    "missing-clear": {
+      "exit_code": 1,
+      "expected_failure": true,
+      "purpose": "Verify the real route recovery test rejects an omitted clear slow-consumer transition",
+      "log": "results/nats-route-recovery-missing-clear-20/tests.log"
+    },
+    "missing-mark-final": {
+      "exit_code": 1,
+      "expected_failure": true,
+      "log": "results/nats-route-empty-missing-mark-23/tests.log"
+    },
+    "missing-clear-final": {
+      "exit_code": 1,
+      "expected_failure": true,
+      "log": "results/nats-route-empty-missing-clear-23/tests.log"
+    }
+  },
+  "related_evidence": [
+    "evidence/nats-retained-completion-20261004.json",
+    "evidence/nats-rescale-recovery-20261004.json"
+  ]
+}

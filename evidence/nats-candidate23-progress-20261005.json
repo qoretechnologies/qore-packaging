@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Full candidate23 matrix failed on all three targets with 14 distinct failure families. All now have passing focused corrections and combined125 race checks; candidate24 full matrix is running and remains unqualified.",
+  "failures": [
+    {
+      "test": "TestJetStreamFastBatchPublishFlowControl",
+      "root_cause": "R1 API creation reply precedes data-subscription propagation to the randomly selected ingress.",
+      "candidate": "work/nats-combined-125/jetstream_batching_test.go",
+      "validation": "20 race-enabled runs per distribution pass, both R1 and R3 unchanged."
+    },
+    {
+      "test": "TestJetStreamClusterDesiredOriginRetentionBackToLimits",
+      "root_cause": "Trace proves captured metadata leader is still the leader, but it has not applied the committed Interest update that the stream leader already acknowledged.",
+      "candidate": "work/nats-combined-125/jetstream_cluster_3_test.go",
+      "validation": "50 race-enabled final111 runs per distribution and combined125 pass; original metadata-leader inspection retained."
+    },
+    {
+      "test": "TestJetStreamClusterEncryptedDoubleSnapshotBug",
+      "root_cause": "First snapshot sometimes sees follower applied=0; second can see the same applied index as the first snapshot because SNAP2/deletes are not yet applied.",
+      "candidate": "work/nats-combined-125/jetstream_cluster_2_test.go",
+      "validation": "100 race-enabled final110 runs plus 50 final111 runs per target pass; all async acknowledgements and deletes checked."
+    },
+    {
+      "test": "TestJetStreamClusterMetaCompactThreshold",
+      "root_cause": "Async checkpoint compacts through index N while next assignment N+1 is already present; traces show exactly that remaining stream-creation entry.",
+      "candidate": "work/nats-combined-125/jetstream_cluster_4_test.go",
+      "validation": "50 entry-threshold runs and three complete byte-threshold runs per target pass with race detection. Deliberately omitted compaction fails every entry-threshold negative control."
+    },
+    {
+      "test": "TestJetStreamSuperClusterLegacyMoveRejectsReconfigure",
+      "root_cause": "Initial stream creation API reply precedes application on the metadata leader; peer count is still zero.",
+      "candidate": "work/nats-combined-125/jetstream_super_cluster_test.go",
+      "validation": "50 race-enabled final111 runs per target and combined125 pass."
+    },
+    {
+      "test": "TestMQTTPublishRetain",
+      "root_cause": "Producer PING precedes independent retained-consumer callback. Next subscriber receives previous 128 KiB value instead of newly published retained value.",
+      "candidate": "work/nats-combined-125/mqtt_test.go",
+      "validation": "30 race-enabled runs per target and combined125 pass, including consumer-callback plus producer completion."
+    },
+    {
+      "test": "TestMQTTSubRetainedRace",
+      "root_cause": "Test observes retained stream storage but not completion of retained index callback before creating new top-level subscription.",
+      "candidate": "work/nats-combined-125/mqtt_test.go",
+      "validation": "30 race-enabled runs per target and combined125 pass; fresh per-subtest ports and producer completion also correct previously exposed fixture failures."
+    },
+    {
+      "test": "TestSystemAccountConnectionLimitsServersStaggered",
+      "root_cause": "Account lookup returns before remote server connection counts arrive; the next client can authenticate under an incomplete count.",
+      "candidate": "work/nats-combined-125/events_test.go",
+      "validation": "100 race-enabled connection-count120 runs per target plus combined125 pass; coalesced accounting observer unit tests included."
+    },
+    {
+      "test": "TestAuthCalloutMultiAccounts",
+      "root_cause": "Service Subscribe is asynchronous and a client can authenticate before the callout handler is registered.",
+      "candidate": "work/nats-combined-125/auth_callout_test.go",
+      "validation": "100 targeted race runs per target plus the complete AuthCallout group three times in combined125 pass. Original targeted control did not reproduce the full-matrix failure."
+    },
+    {
+      "test": "TestAuthCalloutExpiredUser",
+      "root_cause": "The service and error-event subscriptions were not joined before starting the negative authentication request.",
+      "candidate": "work/nats-combined-125/auth_callout_test.go",
+      "validation": "100 targeted race runs per target and the broader AuthCallout group in combined125 pass; expected expiration diagnostic retained."
+    },
+    {
+      "test": "TestLeafNodeQueueGroupWithLateLNJoin",
+      "root_cause": "Local client flushes do not join queue-weight propagation across cluster/leaf hops; removed recipients remain selectable remotely.",
+      "candidate": "work/nats-combined-125/leafnode_test.go",
+      "validation": "100 race runs per target plus combined125 pass. A deliberately retained subscription fails the weight=1 assertion on every target. Initial negative124 compilation failure is excluded; negative125 is the valid control."
+    },
+    {
+      "test": "TestRouteSaveTLSName",
+      "root_cause": "Closing registered routes races incoming and in-flight handshakes that already captured the old TLS name; the test did not guarantee a new outbound handshake using the cleared name.",
+      "candidate": "work/nats-combined-125/routes_test.go",
+      "validation": "Original network116 traces reproduce the failure on all three targets. 100 race-enabled corrected runs per target and combined125 pass; explicit missing/restored-name verification retained."
+    },
+    {
+      "test": "TestAccountTrackLatencyRemoteLeaks",
+      "root_cause": "The five-millisecond expiry can prune requests before test inspection; global subscription counts and arbitrary client selection also failed to identify the intended responder.",
+      "candidate": "work/nats-combined-125/accounts_test.go",
+      "validation": "100 race runs per target and combined125 pass. Real prune/close callbacks are tested with logical ages; a separate boundary test retains the original five-millisecond threshold. Deferred timer cleanup is unconditional in combined125."
+    },
+    {
+      "test": "TestLeafNodeHttpProxyConnectionToTCP",
+      "root_cause": "HTTP response parsing buffers initial tunnel INFO bytes with CONNECT headers, then discards its reader. Closing a body inferred from Content-Length can also consume tunnel bytes.",
+      "candidate": "work/nats-combined-125/leafnode.go",
+      "validation": "30 race runs per target cover the existing network case and deterministic 0/1/32/8192-byte tunnel controls, with/without Content-Length and malformed/truncated/407 responses. Buffer-discard negative controls fail only nonempty payload assertions; combined125 passes."
+    }
+  ],
+  "limits": [
+    "No candidate23 qualification or upload claimed.",
+    "No source files mounted in an active focused build were edited.",
+    "Optional Raft observer is nil in production, protected by its lock and nonblocking; dedicated duplicate/out-of-range/coalescing/unobserved tests added.",
+    "Older blanket compaction stress settings were stopped and replaced with distinct fast-case and 1 MiB-case budgets; partial logs retained."
+  ],
+  "evidence": {
+    "results/fedora-nats-flow-control-102/tests.log": {
+      "sha256_at_recording": "9fa3d5fa4468c48604b0d03f496451701e55f3a3f2d57dc7e156b09180afd4b3",
+      "complete": true
+    },
+    "results/fedora-nats-snapshot-retention-trace-103/tests.log": {
+      "sha256_at_recording": "51ea4218d1dfe6f55e7e4e5e7d3f130c19e60e68229967c22a20c3d7277046a4",
+      "complete": true
+    },
+    "results/fedora-nats-retention-responder-104/tests.log": {
+      "sha256_at_recording": "0d1467ca29e2381eb43c2bbaaa217c59f5c3ed5a9e3ec4e7e3291452c4b97e83",
+      "complete": true
+    },
+    "results/leap-nats-flow-control-102/tests.log": {
+      "sha256_at_recording": "8398caf54fdf9fa27f8825d182d4c52af00ad76fcaad251bffacdec29ba1f73a",
+      "complete": true
+    },
+    "results/leap-nats-snapshot-retention-trace-103/tests.log": {
+      "sha256_at_recording": "6aed8dfbec280401b3b1059e170c3d8e18698c3ddb9e258c122ece11c4a7b781",
+      "complete": true
+    },
+    "results/leap-nats-retention-responder-104/tests.log": {
+      "sha256_at_recording": "0fc1d182317ffefb0d872aec6f10a0be9675dfe7c0d335f33a883df5c75f2933",
+      "complete": true
+    },
+    "results/el10-nats-flow-control-102/tests.log": {
+      "sha256_at_recording": "64b3474a024388a44558a52f988e93d06ff8c48b12357b6783aaa3737127b4d7",
+      "complete": true
+    },
+    "results/el10-nats-snapshot-retention-trace-103/tests.log": {
+      "sha256_at_recording": "cfa20a6a41d3a2c6a1431875ddfb7bd6643635a24068489805bff8a4bd399182",
+      "complete": true
+    },
+    "results/el10-nats-retention-responder-104/tests.log": {
+      "sha256_at_recording": "61a4c433344f3d934c1751f86a4ccc05a9144d5f495c3a847aa29e7fbe943ad2",
+      "complete": true
+    }
+  },
+  "next_candidate": "evidence/nats-candidate24-qualification-20261005.json"
+}

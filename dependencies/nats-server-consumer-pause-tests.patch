@@ -1,0 +1,75 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Preserve pause deadlines while consuming complete requested batches.
+--- a/server/jetstream_cluster_4_test.go
++++ b/server/jetstream_cluster_4_test.go
+@@ -360,6 +360,20 @@
+ 	}
+ }
+ 
++// Fetch is permitted to return a partial batch before its deadline. Pause
++// assertions need every requested message, so use the streaming batch API.
++func fetchConsumerPauseMessages(t *testing.T, sub *nats.Subscription, count int, opts ...nats.PullOpt) []*nats.Msg {
++	t.Helper()
++	batch, err := sub.FetchBatch(count, opts...)
++	require_NoError(t, err)
++	var messages []*nats.Msg
++	for message := range batch.Messages() {
++		messages = append(messages, message)
++	}
++	require_NoError(t, batch.Error())
++	return messages
++}
++
+ func TestJetStreamClusterConsumerPauseViaConfig(t *testing.T) {
+ 	c := createJetStreamClusterExplicit(t, "R3S", 3)
+ 	defer c.shutdown()
+@@ -395,8 +409,7 @@
+ 			_, err = js.Publish("foo", []byte("OK"))
+ 			require_NoError(t, err)
+ 		}
+-		msgs, err := sub.Fetch(5, nats.MaxWait(wait))
+-		require_NoError(t, err)
++		msgs := fetchConsumerPauseMessages(t, sub, 5, nats.MaxWait(wait))
+ 		require_Equal(t, len(msgs), 5)
+ 	}
+ 
+@@ -459,8 +472,7 @@
+ 			_, err = js.Publish("pull", []byte("OK"))
+ 			require_NoError(t, err)
+ 		}
+-		msgs, err := sub.Fetch(10, nats.MaxWait(time.Second))
+-		require_NoError(t, err)
++		msgs := fetchConsumerPauseMessages(t, sub, 10, nats.MaxWait(time.Second))
+ 		require_Equal(t, len(msgs), 10)
+ 
+ 		// Now we'll pause the consumer for 3 seconds.
+@@ -478,8 +490,7 @@
+ 
+ 		// This should succeed after a short wait, and when we're done,
+ 		// we should be after the deadline.
+-		msgs, err = sub.Fetch(10)
+-		require_NoError(t, err)
++		msgs = fetchConsumerPauseMessages(t, sub, 10)
+ 		require_Equal(t, len(msgs), 10)
+ 		require_True(t, time.Now().After(deadline))
+ 
+@@ -489,8 +500,7 @@
+ 			_, err = js.Publish("pull", []byte("OK"))
+ 			require_NoError(t, err)
+ 		}
+-		msgs, err = sub.Fetch(10, nats.MaxWait(time.Second))
+-		require_NoError(t, err)
++		msgs = fetchConsumerPauseMessages(t, sub, 10, nats.MaxWait(time.Second))
+ 		require_Equal(t, len(msgs), 10)
+ 
+ 		require_True(t, jsTestPause_PauseConsumer(t, nc, "TEST", "pull_consumer", time.Time{}).Equal(time.Time{}))
+@@ -502,8 +512,7 @@
+ 			_, err = js.Publish("pull", []byte("OK"))
+ 			require_NoError(t, err)
+ 		}
+-		msgs, err = sub.Fetch(10, nats.MaxWait(time.Second))
+-		require_NoError(t, err)
++		msgs = fetchConsumerPauseMessages(t, sub, 10, nats.MaxWait(time.Second))
+ 		require_Equal(t, len(msgs), 10)
+ 	})
+ 

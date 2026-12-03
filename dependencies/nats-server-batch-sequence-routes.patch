@@ -1,0 +1,67 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe stream and pull-consumer route interest before requests; verify conflicts.
+--- a/server/jetstream_test.go
++++ b/server/jetstream_test.go
+@@ -16349,12 +16349,17 @@
+ 				t.Fatalf("StreamInfo is not correct %+v", si)
+ 			}
+ 
++			awaitStreamRouteInterest(t, c, nc0, "KV")
++			awaitStreamRouteInterest(t, c, nc1, "KV")
++
++			publishErrors := make(chan error, 6)
+ 			pub := func(js nats.JetStreamContext, subj, data, seq string) {
+ 				t.Helper()
+ 				m := nats.NewMsg(subj)
+ 				m.Data = []byte(data)
+ 				m.Header.Set(JSExpectedLastSubjSeq, seq)
+-				js.PublishMsg(m)
++				_, err := js.PublishMsg(m)
++				publishErrors <- err
+ 			}
+ 
+ 			ready := make(chan struct{})
+@@ -16377,13 +16382,32 @@
+ 				wg.Done()
+ 			}()
+ 
+-			time.Sleep(50 * time.Millisecond)
+ 			close(ready)
+ 			wg.Wait()
++			close(publishErrors)
++			successful, conflicts := 0, 0
++			for err := range publishErrors {
++				if err == nil {
++					successful++
++				} else {
++					var apiErr *nats.APIError
++					if !errors.As(err, &apiErr) || (apiErr.ErrorCode != nats.ErrorCode(JSStreamWrongLastSequenceErrF) && apiErr.ErrorCode != nats.ErrorCode(JSStreamWrongLastSequenceConstantErr)) {
++						t.Fatalf("Unexpected concurrent publish error: %v", err)
++					}
++					conflicts++
++				}
++			}
++			require_Equal(t, successful, 3)
++			require_Equal(t, conflicts, 3)
+ 
+ 			// Read the messages.
+ 			sub, err := js0.PullSubscribe(_EMPTY_, _EMPTY_, nats.BindStream("KV"))
+ 			require_NoError(t, err)
++			ci, err := sub.ConsumerInfo()
++			require_NoError(t, err)
++			leader := c.consumerLeader(globalAccountName, "KV", ci.Name)
++			require_NotNil(t, leader)
++			awaitConsumerRouteInterest(t, c, nc0, leader)
+ 			msgs, err := sub.Fetch(10)
+ 			require_NoError(t, err)
+ 			if len(msgs) != 3 {
+--- a/server/jetstream_batching_test.go
++++ b/server/jetstream_batching_test.go
+@@ -57,6 +57,7 @@
+ 
+ 		_, err := jsStreamCreate(t, nc, cfg)
+ 		require_NoError(t, err)
++		awaitStreamRouteInterest(t, c, nc, "TEST")
+ 
+ 		m := nats.NewMsg("foo.0")
+ 		m.Data = []byte("foo.0")

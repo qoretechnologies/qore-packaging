@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "date": "2026-10-08",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Fixture changes tested and audited; ordinary branch CI and exact Arrow diagnostic acceptance remain pending. Not committed.",
+  "root_causes": [
+    "Both CI images provide Python but no pip3. Fallback pip invocations and || true swallowed installation errors.",
+    "Alpine requires an explicit py3-protobuf runtime for generated stubs.",
+    "Ubuntu UID999 is a system identity; useradd must request a system account to avoid its UID-range warning."
+  ],
+  "tests": {
+    "unit_methods": 4,
+    "injected_failure_cases": 9,
+    "missing_command_cases": 4,
+    "invalid_argument_cases": 3,
+    "distributions": [
+      "Ubuntu26.04",
+      "Alpine3.23"
+    ],
+    "actual": "Each distro installs native peers, generates both .proto fixtures and imports their generated gRPC stubs plus PyArrow Flight."
+  },
+  "preparation": "An initial smoke check imported independent peers in a single process. Alpine grpc+pyarrow co-import reports conflicting grpc_experiments flag registrations; each peer and protocol compiler independently succeeds. The final checks match the real separate-process architecture. Combined Python embedding is outside this module fixture qualification, and the limitation is retained in the guide.",
+  "arrow_diagnostic": {
+    "approval": "Pending",
+    "scope": "Ubuntu23.0.1 Arrow Findre2Alt.cmake find_package(re2) warning about absent re2Config.cmake/re2-config.cmake.",
+    "root_cause": "Ubuntu libre2-dev ships re2.pc and real headers/libraries, without CMake package metadata. Arrow first probes CMake config without QUIET, then correctly resolves its required library through pkg-config.",
+    "control": "A standalone required Arrow CMake project reproduces the warning and verifies re2::re2 actual library/include files plus Arrow::arrow_shared. Disabling required re2Alt fails configuration. No build flags, resolver replacement or suppression is proposed."
+  },
+  "audit": {
+    "pass": 10,
+    "na": 52,
+    "fail": 0
+  },
+  "qualified_files_sha256": {
+    "test/docker_test/test-ubuntu.sh": "6cb16a8731c69221a0268ad5da1412638f523bd0e302d8d5a73838baf08341ca",
+    "test/docker_test/test-alpine.sh": "e534de57ed30575ca8cf6a3e978394af9f452062dfa5afa56bd2440b20e7e087",
+    "test/docker_test/install-interop-fixtures.sh": "68db7496eb8eca31e8034cc85d6261340334cd86fb09b2b2343c99db75d348c0",
+    "test/test-ci-fixtures.py": "665500b68af33d97e5ea7d8b56883f62ec4df3a6b41f700146e2e4d07cac5926",
+    "test/docker_test/README.rst": "9d25d3078022b7e8756763c649aa4e93f259ef5f5453b28699feb7b26ad76dd2",
+    "test/audits/ci-fixtures.rst": "ba7d46cb812745ab2308daf266101b0c2ca0a305e743194542fd88a57f41102b"
+  },
+  "files_sha256": {
+    "evidence/controls/grpc-ci-fixtures-20261008/CMakeLists.txt": "c037d5211362c51b20fcecb5d5b3f6a9bcee17c708c64cca1abd021ee53b4025",
+    "evidence/controls/grpc-ci-fixtures-20261008/grpc-arrow-cmake-missing-20261008.log.gz": "045e773484b41a50dea2bab95a6e911d2e5aed2ce7fc6c1bacf0919ebe8c7e75",
+    "evidence/controls/grpc-ci-fixtures-20261008/grpc-alpine-import-controls-20261008.log.gz": "f34c245f4742c24666539719405e18d21cd87e6341ef267f4e03201c6e59cd0a",
+    "evidence/controls/grpc-ci-fixtures-20261008/grpc-ubuntu-fixture-packages-20261008.log.gz": "4e7f7605650b6744b602c2f9b76aaae012fa38148ef9aaecbe9db94649641780",
+    "evidence/controls/grpc-ci-fixtures-20261008/ubuntu.log.gz": "8b767229d5e5bab1ac221342446eb18caff5a5455ad5a8507c9c3cee8c464146",
+    "evidence/controls/grpc-ci-fixtures-20261008/test-grpc-ci-fixtures-final2-20261008.py": "77c84907dd4d30fa006fdadf6941a755e5e2a02c7ed333557a15b793ca2713de",
+    "evidence/controls/grpc-ci-fixtures-20261008/alpine.log.gz": "31a595066b8988fc8df0039fad25703328910bd89dd6720b54fb1eb76c297e45",
+    "evidence/controls/grpc-ci-fixtures-20261008/grpc-ci-fixture-unit-20261008.log.gz": "377e23c788884db3cb1c5fb345f0dbf5d76eb4c5259c74612db0deb3dbb4be31",
+    "evidence/controls/grpc-ci-fixtures-20261008/test-grpc-ci-fixtures-final-20261008.py": "aa72f40f435b7e3f94774d703cd206705bf8c7736619943c44d0c34bcc6097e1",
+    "evidence/controls/grpc-ci-fixtures-20261008/grpc-arrow-cmake-found-20261008.log.gz": "000c25e92d4b0a5263c7b4da7959eb8c2194277d2777a0fa40575acaed587393",
+    "evidence/controls/grpc-ci-fixtures-20261008/grpc-alpine-fixture-packages-20261008.log.gz": "1a41269c527a45a184b4e70605eef035cdd453ff33dc51669c8668f00568deb9"
+  }
+}

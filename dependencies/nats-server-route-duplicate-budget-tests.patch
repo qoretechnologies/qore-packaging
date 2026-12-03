@@ -1,0 +1,111 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# User-approved test budget: account for one round of crossed dedicated-route connections.
+--- a/server/routes_test.go
++++ b/server/routes_test.go
+@@ -4931,12 +4931,17 @@
+ 			dl.Mutex.Lock()
+ 			count := dl.count
+ 			dl.Mutex.Unlock()
+-			// Getting duplicates should not be considered fatal, it is an optimization
+-			// to reduce the occurrences of those. But to make sure we don't have a
+-			// regression, we will fail the test if we get say more than 20 or so (
+-			// without the code change, we would get more than 500 of duplicates).
+-			if count > 20 {
+-				t.Fatalf("Got more duplicates than anticipated: %v", count)
++			// Dedicated routes can legitimately cross in both directions: each
++			// endpoint registers its outgoing half first and rejects the incoming
++			// half. Allow one such round per unordered pair of non-seed peers.
++			// This remains a storm-regression budget, not a protocol upper bound;
++			// the original broken gossip propagation produced over 500 closes.
++			// TestRoutePinnedCrossedRegistrationCount exercises the valid order
++			// deterministically (30 rejections with only six peers).
++			budget := len(servers) * (len(servers) - 1)
++			t.Logf("duplicate closes=%d, topology budget=%d", count, budget)
++			if count > budget {
++				t.Fatalf("Got more duplicates than anticipated: %v (budget %v)", count, budget)
+ 			}
+ 		})
+ 	}
+@@ -6134,3 +6139,82 @@
+ 		})
+ 	}
+ }
++
++// Both endpoints may register their solicited half before processing the peer's
++// half of two crossed dedicated-account connections. Exercise that valid order
++// synchronously, without DNS, timing assumptions or gossip propagation.
++func TestRoutePinnedCrossedRegistrationCount(t *testing.T) {
++	const nodes = 6
++	servers := make([]*Server, nodes)
++	for i := range servers {
++		opts := DefaultOptions()
++		opts.ServerName = fmt.Sprintf("crossed-%d", i)
++		opts.Cluster.PoolSize = 1
++		servers[i] = RunServer(opts)
++		defer servers[i].Shutdown()
++	}
++	type edge struct {
++		from, to int
++		client   *client
++	}
++	var outgoing []edge
++	create := func(from, to int, solicited bool) *client {
++		local, peer := net.Pipe()
++		t.Cleanup(func() { peer.Close() })
++		var u *url.URL
++		if solicited {
++			u = &url.URL{Scheme: "nats", Host: "route.test:6222"}
++		}
++		c := servers[from].createRoute(local, u, Implicit, gossipDisabled, "$SYS")
++		require_NotNil(t, c)
++		c.setNoReconnect()
++		c.mu.Lock()
++		c.route.remoteID = servers[to].ID()
++		c.route.remoteName = servers[to].Name()
++		c.route.idHash = string(getGWHash(c.route.remoteID))
++		c.route.hash = getHash(c.route.remoteName)
++		c.route.accName = []byte("$SYS")
++		c.mu.Unlock()
++		return c
++	}
++	// First deliver the INFO completing each outgoing connection. This order
++	// is observed in the real socket trace at both ends of a crossed pair.
++	for from := range servers {
++		for to := range servers {
++			if from == to {
++				continue
++			}
++			c := create(from, to, true)
++			info := &Info{ID: servers[to].ID(), Name: servers[to].Name(), RoutePoolSize: 1, RouteAccount: "$SYS", GossipMode: gossipDisabled}
++			if !servers[from].addRoute(c, true, false, gossipDisabled, info, "$SYS") {
++				t.Fatal("first dedicated route was rejected")
++			}
++			outgoing = append(outgoing, edge{from: from, to: to, client: c})
++		}
++	}
++	duplicates := 0
++	for _, e := range outgoing {
++		c := create(e.to, e.from, false)
++		info := &Info{ID: servers[e.from].ID(), Name: servers[e.from].Name(), RoutePoolSize: 1, RouteAccount: "$SYS", GossipMode: gossipDisabled}
++		if servers[e.to].addRoute(c, false, false, gossipDisabled, info, "$SYS") {
++			t.Fatal("second dedicated route for one peer/account was accepted")
++		}
++		duplicates++
++		c.closeConnection(DuplicateRoute)
++	}
++	if duplicates != nodes*(nodes-1) {
++		t.Fatalf("crossed route rejections: got %d, want %d", duplicates, nodes*(nodes-1))
++	}
++	for _, s := range servers {
++		s.mu.RLock()
++		count := len(s.accRoutes["$SYS"])
++		s.mu.RUnlock()
++		if count != nodes-1 {
++			t.Fatalf("registered dedicated peers: got %d, want %d", count, nodes-1)
++		}
++	}
++	for _, e := range outgoing {
++		e.client.closeConnection(ClientClosed)
++	}
++	t.Logf("%d legitimate dedicated-route rejections from %d crossed peer pairs; the aggregate upstream limit is 20", duplicates, nodes*(nodes-1)/2)
++}

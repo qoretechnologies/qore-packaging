@@ -1,0 +1,319 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe actual applied and compacted Raft prefixes before snapshot, retention and migration assertions.
+--- a/server/raft.go
++++ b/server/raft.go
+@@ -206,6 +206,10 @@
+ 	applied   uint64 // Index of the most recently applied commit
+ 	papplied  uint64 // First sequence of our log, matches when we last installed a snapshot.
+ 
++	// Optional coalescing observer for applied/compacted progress. Protected by
++	// the Raft lock; notification must never block the state machine.
++	progressC chan struct{}
++
+ 	membChange *membChange // Uncommitted membership change entry at a specific log index.
+ 
+ 	aflr uint64 // Index when to signal initial messages have been applied after becoming leader. 0 means signaling is disabled.
+@@ -1535,6 +1539,7 @@
+ 	}
+ 	if applied > n.applied {
+ 		n.applied = applied
++		n.notifyProgressLocked()
+ 	}
+ 
+ 	// If it was set, and we reached the minimum processed index, reset and send signal to upper layer.
+@@ -1569,6 +1574,17 @@
+ 		bytes = entries * n.bytes / msgs
+ 	}
+ 	return entries, bytes
++}
++
++// notifyProgressLocked reports completed progress without adding backpressure.
++// Lock should be held. A nil observer is the normal production configuration.
++func (n *raft) notifyProgressLocked() {
++	if n.progressC != nil {
++		select {
++		case n.progressC <- struct{}{}:
++		default:
++		}
++	}
+ }
+ 
+ // For capturing data needed by snapshot.
+@@ -1686,6 +1702,7 @@
+ 	n.wal.FastState(&state)
+ 	n.papplied = snap.lastIndex
+ 	n.bytes = state.Bytes
++	n.notifyProgressLocked()
+ 	return nil
+ }
+ 
+@@ -1908,6 +1925,7 @@
+ 	n.wal.FastState(&state)
+ 	n.papplied = snap.lastIndex
+ 	n.bytes = state.Bytes
++	n.notifyProgressLocked()
+ 
+ 	// Expose compacted size.
+ 	if n.bytes > compacted {
+--- a/server/jetstream_replica_fixture_test.go
++++ b/server/jetstream_replica_fixture_test.go
+@@ -61,3 +61,68 @@
+ 		}
+ 	}
+ }
++
++// awaitRaftProgress observes completion inside the Raft state transition. Client
++// replies and storage callbacks can both precede Applied(). The observer is
++// installed and checked under the same lock, so progress cannot be missed.
++func awaitRaftProgress(t testing.TB, node *raft, applied, compactedAfter uint64, compact bool) {
++	t.Helper()
++	progress := make(chan struct{}, 1)
++	node.Lock()
++	if node.progressC != nil {
++		node.Unlock()
++		t.Fatal("Raft progress already has an observer")
++	}
++	node.progressC = progress
++	node.Unlock()
++	defer func() { node.Lock(); node.progressC = nil; node.Unlock() }()
++	timeout := 10 * time.Second
++	if compact {
++		// Retain the original compaction test's completion budget.
++		timeout = time.Second
++	}
++	deadline := time.NewTimer(timeout)
++	defer deadline.Stop()
++	for {
++		node.RLock()
++		ready := node.applied >= applied && (!compact || node.papplied > compactedAfter)
++		node.RUnlock()
++		if ready {
++			return
++		}
++		select {
++		case <-progress:
++		case <-node.QuitC():
++			t.Fatal("Raft node stopped before required progress")
++		case <-deadline.C:
++			t.Fatalf("Raft progress did not reach applied=%d compacted-after=%d compact=%v", applied, compactedAfter, compact)
++		}
++	}
++}
++
++func TestRaftProgressNotification(t *testing.T) {
++	n := &raft{commit: 5, progressC: make(chan struct{}, 1)}
++	check := func(expected bool) {
++		t.Helper()
++		select {
++		case <-n.progressC:
++			require_True(t, expected)
++		default:
++			require_False(t, expected)
++		}
++	}
++	n.Applied(3)
++	check(true)
++	n.Applied(3)
++	check(false)
++	n.Applied(6) // Beyond commit: rejected, so no completed-progress notification.
++	check(false)
++	n.Applied(4)
++	n.Applied(5) // A full notification channel must not block application.
++	check(true)
++	require_Equal(t, n.applied, uint64(5))
++	n.progressC = nil
++	n.commit = 6
++	n.Applied(6) // Unobserved production path.
++	require_Equal(t, n.applied, uint64(6))
++}
+--- a/server/jetstream_cluster_2_test.go
++++ b/server/jetstream_cluster_2_test.go
+@@ -7035,9 +7035,13 @@
+ 	})
+ 	require_NoError(t, err)
+ 
++	awaitStreamRouteInterest(t, c, nc, "TEST")
+ 	numMsgs := 50
++	futures := make([]nats.PubAckFuture, 0, numMsgs)
+ 	for i := 0; i < numMsgs; i++ {
+-		js.PublishAsync("foo", []byte("SNAP"))
++		future, err := js.PublishAsync("foo", []byte("SNAP"))
++		require_NoError(t, err)
++		futures = append(futures, future)
+ 	}
+ 	select {
+ 	case <-js.PublishAsyncComplete():
+@@ -7045,10 +7049,27 @@
+ 		t.Fatalf("Did not receive completion signal")
+ 	}
+ 
++	for i, future := range futures {
++		select {
++		case ack := <-future.Ok():
++			require_Equal(t, ack.Sequence, uint64(i+1))
++		case err := <-future.Err():
++			t.Fatalf("async publish %d failed: %v", i+1, err)
++		default:
++			t.Fatalf("async publish %d did not complete", i+1)
++		}
++	}
++
+ 	// Perform a snapshot on a follower.
+ 	nl := c.randomNonStreamLeader("$G", "TEST")
+ 	mset, err := nl.GlobalAccount().lookupStream("TEST")
+ 	require_NoError(t, err)
++	// The PubAck only joins the leader. Join this follower's application of
++	// that committed prefix before snapshotting its state.
++	leaderStream, lookupErr := c.streamLeader(globalAccountName, "TEST").GlobalAccount().lookupStream("TEST")
++	require_NoError(t, lookupErr)
++	_, committed, _ := leaderStream.raftNode().Progress()
++	awaitRaftProgress(t, mset.raftNode().(*raft), committed, 0, false)
+ 	err = mset.raftNode().InstallSnapshot(mset.stateSnapshot(), false)
+ 	require_NoError(t, err)
+ 
+@@ -7056,9 +7077,15 @@
+ 	require_NoError(t, err)
+ 
+ 	for _, seq := range []uint64{1, 11, 22, 51} {
+-		js.DeleteMsg("TEST", seq)
+-	}
+-
++		require_NoError(t, js.DeleteMsg("TEST", seq))
++	}
++
++	// The PubAck only joins the leader. Join this follower's application of
++	// that committed prefix before snapshotting its state.
++	leaderStream, lookupErr = c.streamLeader(globalAccountName, "TEST").GlobalAccount().lookupStream("TEST")
++	require_NoError(t, lookupErr)
++	_, committed, _ = leaderStream.raftNode().Progress()
++	awaitRaftProgress(t, mset.raftNode().(*raft), committed, 0, false)
+ 	err = mset.raftNode().InstallSnapshot(mset.stateSnapshot(), false)
+ 	require_NoError(t, err)
+ 
+--- a/server/jetstream_cluster_3_test.go
++++ b/server/jetstream_cluster_3_test.go
+@@ -12116,6 +12116,11 @@
+ 	})
+ 	require_NoError(t, err)
+ 
++	// The stream leader's API reply does not join the metadata leader's
++	// independent apply queue. Observe the committed prefix before inspecting it.
++	meta := ml.getJetStream().getMetaGroup().(*raft)
++	_, committed, _ := meta.Progress()
++	awaitRaftProgress(t, meta, committed, 0, false)
+ 	mjs := ml.getJetStream()
+ 	// Snapshot the state, we must not assert while holding the lock.
+ 	snapshot := func() (retention, effective RetentionPolicy, origin *RetentionPolicy, pending bool) {
+@@ -12152,6 +12157,8 @@
+ 		Replicas:  3,
+ 	})
+ 	require_NoError(t, err)
++	_, committed, _ = meta.Progress()
++	awaitRaftProgress(t, meta, committed, 0, false)
+ 
+ 	// The effective retention must be Limits regardless of the desired state still being
+ 	// pending. The origin is kept, it remains what a cancel would revert to.
+--- a/server/jetstream_cluster_4_test.go
++++ b/server/jetstream_cluster_4_test.go
+@@ -7647,11 +7647,12 @@
+ 				papplied := rg.papplied
+ 				rg.RUnlock()
+ 
+-				jsStreamCreate(t, nc, &StreamConfig{
++				_, err := jsStreamCreate(t, nc, &StreamConfig{
+ 					Name:     fmt.Sprintf("test_%d", i),
+ 					Subjects: []string{fmt.Sprintf("test.%d", i)},
+ 					Storage:  MemoryStorage,
+ 				})
++				require_NoError(t, err)
+ 
+ 				// Kicking the leader change channel is the easiest way to
+ 				// trick monitorCluster() into calling doSnapshot().
+@@ -7660,17 +7661,14 @@
+ 
+ 				// Should we have compacted on this iteration?
+ 				if entries > thresh {
+-					checkFor(t, time.Second, 5*time.Millisecond, func() error {
+-						rg.RLock()
+-						npapplied := rg.papplied
+-						rg.RUnlock()
+-						if npapplied <= papplied {
+-							return fmt.Errorf("haven't snapshotted yet (%d <= %d)", npapplied, papplied)
+-						}
+-						return nil
+-					})
+-					entries, _ = cc.meta.Size()
+-					require_Equal(t, entries, 0)
++					awaitRaftProgress(t, rg, 0, papplied, true)
++					// Async snapshots compact their captured applied prefix. A newer
++					// stream assignment can already be in the WAL when they finish.
++					rg.RLock()
++					compacted := rg.papplied
++					state := rg.wal.State()
++					rg.RUnlock()
++					require_True(t, state.FirstSeq > compacted)
+ 					return
+ 				}
+ 			}
+@@ -7707,11 +7705,12 @@
+ 				papplied := rg.papplied
+ 				rg.RUnlock()
+ 
+-				jsStreamCreate(t, nc, &StreamConfig{
++				_, err := jsStreamCreate(t, nc, &StreamConfig{
+ 					Name:     fmt.Sprintf("test_%d", i),
+ 					Subjects: []string{fmt.Sprintf("test.%d", i)},
+ 					Storage:  MemoryStorage,
+ 				})
++				require_NoError(t, err)
+ 
+ 				// Kicking the leader change channel is the easiest way to
+ 				// trick monitorCluster() into calling doSnapshot().
+@@ -7720,17 +7719,14 @@
+ 
+ 				// Should we have compacted on this iteration?
+ 				if size > thresh {
+-					checkFor(t, time.Second, 5*time.Millisecond, func() error {
+-						rg.RLock()
+-						npapplied := rg.papplied
+-						rg.RUnlock()
+-						if npapplied <= papplied {
+-							return fmt.Errorf("haven't snapshotted yet (%d <= %d)", npapplied, papplied)
+-						}
+-						return nil
+-					})
+-					_, size = cc.meta.Size()
+-					require_Equal(t, size, 0)
++					awaitRaftProgress(t, rg, 0, papplied, true)
++					// The snapshot removes its captured prefix, while entries added
++					// after that checkpoint remain available for the next snapshot.
++					rg.RLock()
++					compacted := rg.papplied
++					state := rg.wal.State()
++					rg.RUnlock()
++					require_True(t, state.FirstSeq > compacted)
+ 					return
+ 				}
+ 			}
+--- a/server/jetstream_super_cluster_test.go
++++ b/server/jetstream_super_cluster_test.go
+@@ -4427,6 +4427,9 @@
+ 
+ 	// Stall the move before injecting it, so it stays a legacy move without desired state.
+ 	ml := sc.leader()
++	meta := ml.getJetStream().getMetaGroup().(*raft)
++	_, committed, _ := meta.Progress()
++	awaitRaftProgress(t, meta, committed, 0, false)
+ 	originPeers, _, _ := moveTestStreamGroup(t, ml, globalAccountName, "TEST")
+ 	require_Equal(t, len(originPeers), 1)
+ 	var host *Server
+--- a/server/jetstream_batching_test.go
++++ b/server/jetstream_batching_test.go
+@@ -4240,6 +4240,7 @@
+ 			AllowBatchPublish: true,
+ 		})
+ 		require_NoError(t, err)
++		awaitStreamRouteInterest(t, c, nc, "TEST")
+ 
+ 		inbox := nats.NewInbox()
+ 		sub, err := nc.SubscribeSync(fmt.Sprintf("%s.>", inbox))

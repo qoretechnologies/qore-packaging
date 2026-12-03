@@ -1,0 +1,75 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe preferred election, local initialization and consumer route interest.
+--- a/server/jetstream_cluster_1_test.go
++++ b/server/jetstream_cluster_1_test.go
+@@ -12519,11 +12519,22 @@
+ 			o := mset.lookupConsumer("DURABLE")
+ 			require_NotNil(t, o)
+ 			n := o.raftNode()
++			elected := observePreferredElection(t, rs,
++				JSAdvisoryConsumerLeaderElectedPre+".TEST.DURABLE", globalAccountName, "TEST", 30*time.Second)
++			awaitPreferredPeer(t, n.(*raft), rs.NodeName())
+ 			require_NoError(t, n.StepDown(rs.NodeName()))
+-			c.waitOnConsumerLeader(globalAccountName, "TEST", "DURABLE")
++			elected()
+ 			cl = c.consumerLeader(globalAccountName, "TEST", "DURABLE")
+ 			require_Equal(t, cl, rs)
+ 		}
++
++		// The election advisory precedes local consumer initialization. A
++		// successful info response synchronizes with that initialization; a
++		// fresh account-route marker then orders its subscription announcements.
++		ci, err := js.ConsumerInfo("TEST", "DURABLE")
++		require_NoError(t, err)
++		require_Equal(t, ci.Cluster.Leader, rs.Name())
++		awaitConsumerRouteInterest(t, c, nc, rs)
+ 
+ 		// Since the consumer leader is the same as the server that didn't store the first message,
+ 		// it can only receive and ack the second message.
+--- a/server/rpm_route_interest_test.go
++++ b/server/rpm_route_interest_test.go
+@@ -53,3 +53,44 @@
+ 		}
+ 	}
+ }
++
++// awaitConsumerRouteInterest orders subscriptions from an initialized consumer leader.
++func awaitConsumerRouteInterest(t testing.TB, c *cluster, publisher *nats.Conn, leader *Server) {
++	t.Helper()
++	var ingress *Server
++	for _, srv := range c.servers {
++		if srv.ID() == publisher.ConnectedServerId() {
++			ingress = srv
++			break
++		}
++	}
++	require_NotNil(t, ingress)
++	require_NotNil(t, leader)
++	if ingress == leader {
++		return
++	}
++	marker := nats.NewInbox()
++	interest := make(chan bool, 2)
++	list := ingress.GlobalAccount().sl
++	require_NoError(t, list.RegisterNotification(marker, interest))
++	defer list.ClearNotification(marker, interest)
++
++	nc, _ := jsClientConnect(t, leader)
++	defer nc.Close()
++	sub, err := nc.SubscribeSync(marker)
++	require_NoError(t, err)
++	defer sub.Unsubscribe()
++	require_NoError(t, nc.FlushTimeout(time.Second))
++	deadline := time.NewTimer(3 * time.Second)
++	defer deadline.Stop()
++	for {
++		select {
++		case ready := <-interest:
++			if ready {
++				return
++			}
++		case <-deadline.C:
++			t.Fatalf("consumer leader %q interest did not reach server %q", leader.Name(), ingress.Name())
++		}
++	}
++}

@@ -1,0 +1,289 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Cancel and join replay workers, and observe real metadata readiness after restart.
+--- a/server/jetstream_helpers_test.go
++++ b/server/jetstream_helpers_test.go
+@@ -2589,3 +2589,92 @@
+ 		require_Error(t, err, nats.ErrTooManyStalledMsgs)
+ 	}
+ }
++
++// ghostConsumerReplay owns the concurrent replay operations in the restart
++// fixture. Start calls finish before Stop; Stop can be called more than once.
++// Cleanup cancels in-flight requests and joins every worker even after Fatal.
++type ghostConsumerReplay struct {
++	ctx     context.Context
++	cancel  context.CancelFunc
++	workers sync.WaitGroup
++}
++
++func newGhostConsumerReplay(t testing.TB) *ghostConsumerReplay {
++	ctx, cancel := context.WithCancel(context.Background())
++	replay := &ghostConsumerReplay{ctx: ctx, cancel: cancel}
++	t.Cleanup(replay.stop)
++	return replay
++}
++
++func (replay *ghostConsumerReplay) start(id int, fetch func(context.Context, int)) {
++	replay.workers.Add(1)
++	go func() {
++		defer replay.workers.Done()
++		for replay.ctx.Err() == nil {
++			fetch(replay.ctx, id)
++		}
++	}()
++}
++
++func (replay *ghostConsumerReplay) stop() {
++	replay.cancel()
++	replay.workers.Wait()
++}
++
++// awaitGhostMetaHealth observes actual Raft traffic while a restarted member
++// discovers its leader and catches up. The old one-second polling budget was
++// shorter than even the minimum election delay used by this test suite.
++func awaitGhostMetaHealth(ctx context.Context, srv *Server) error {
++	if err := ctx.Err(); err != nil {
++		return err
++	}
++	js := srv.getJetStream()
++	if js == nil {
++		return errors.New("JetStream is unavailable")
++	}
++	node, ok := js.getMetaGroup().(*raft)
++	if !ok {
++		return errors.New("meta Raft group is unavailable")
++	}
++	progress := make(chan struct{}, 1)
++	observe := func(_ *subscription, _ *client, _ *Account, _, _ string, _ []byte) {
++		select {
++		case progress <- struct{}{}:
++		default:
++		}
++	}
++	node.Lock()
++	appends, err := node.subscribe(node.asubj, observe)
++	if err != nil {
++		node.Unlock()
++		return err
++	}
++	replies, err := node.subscribe(node.areply, observe)
++	if err != nil {
++		node.unsubscribe(appends)
++		node.Unlock()
++		return err
++	}
++	node.Unlock()
++	defer func() {
++		node.Lock()
++		node.unsubscribe(appends)
++		node.unsubscribe(replies)
++		node.Unlock()
++	}()
++	for {
++		health := srv.healthz(&HealthzOptions{JSMetaOnly: true})
++		if health.Error == _EMPTY_ {
++			return nil
++		}
++		select {
++		case <-progress:
++			// The observer may run before the Raft queue. A subsequent real
++			// heartbeat confirms processing of the previous notification.
++		case <-node.QuitC():
++			return errors.New("meta Raft stopped before healthy")
++		case <-ctx.Done():
++			return fmt.Errorf("%s: %w", health.Error, ctx.Err())
++		}
++	}
++}
+--- a/server/norace_1_test.go
++++ b/server/norace_1_test.go
+@@ -6699,9 +6699,14 @@
+ 		}
+ 	}
+ 
+-	fetch := func(id int) {
++	replay := newGhostConsumerReplay(t)
++	defer replay.stop() // Join before the client and servers are closed.
++	replayJS, err := nc.JetStream(nats.Context(replay.ctx))
++	require_NoError(t, err)
++
++	fetch := func(ctx context.Context, id int) {
+ 		subject := fmt.Sprintf("events.%d.*", id)
+-		subscription, err := js.PullSubscribe(subject,
++		subscription, err := replayJS.PullSubscribe(subject,
+ 			_EMPTY_, // ephemeral consumer
+ 			nats.DeliverAll(),
+ 			nats.ReplayInstant(),
+@@ -6719,58 +6724,35 @@
+ 			return
+ 		}
+ 
+-		subscription.Fetch(int(info.NumPending))
+-	}
+-
+-	replay := func(ctx context.Context, id int) {
+-		for {
+-			select {
+-			case <-ctx.Done():
+-				return
+-			default:
+-				fetch(id)
+-			}
+-		}
+-	}
+-
+-	ctx, cancel := context.WithCancel(context.Background())
+-
+-	go replay(ctx, 0)
+-	go replay(ctx, 1)
+-	go replay(ctx, 2)
+-	go replay(ctx, 3)
+-	go replay(ctx, 4)
+-	go replay(ctx, 5)
+-	go replay(ctx, 6)
+-	go replay(ctx, 7)
+-	go replay(ctx, 8)
+-	go replay(ctx, 9)
++		subscription.Fetch(int(info.NumPending), nats.Context(ctx))
++	}
++
++	for id := 0; id < 10; id++ {
++		replay.start(id, fetch)
++	}
+ 
+ 	time.Sleep(5 * time.Second)
+ 
+ 	for _, server := range c.servers {
+ 		server.Shutdown()
+ 		restarted := c.restartServer(server)
+-		checkFor(t, time.Second, 200*time.Millisecond, func() error {
+-			hs := restarted.healthz(&HealthzOptions{
+-				JSMetaOnly: true,
+-			})
+-			if hs.Error != _EMPTY_ {
+-				return errors.New(hs.Error)
+-			}
+-			return nil
+-		})
++		// Allow an election and one retry; completion is driven by real
++		// AppendEntries traffic, not a sleep or repeated timer check.
++		ready, cancelReady := context.WithTimeout(context.Background(), 2*maxElectionTimeout+time.Second)
++		err := awaitGhostMetaHealth(ready, restarted)
++		cancelReady()
++		require_NoError(t, err)
+ 		c.waitOnStreamLeader(globalAccountName, "TEST")
+ 		time.Sleep(time.Second * 2)
+-		go replay(ctx, 5)
+-		go replay(ctx, 6)
+-		go replay(ctx, 7)
+-		go replay(ctx, 8)
+-		go replay(ctx, 9)
++		replay.start(5, fetch)
++		replay.start(6, fetch)
++		replay.start(7, fetch)
++		replay.start(8, fetch)
++		replay.start(9, fetch)
+ 	}
+ 
+ 	time.Sleep(5 * time.Second)
+-	cancel()
++	replay.stop()
+ 
+ 	// Check we don't report missing consumers.
+ 	subj := fmt.Sprintf(JSApiConsumerListT, "TEST")
+--- a/server/jetstream_cluster_4_test.go
++++ b/server/jetstream_cluster_4_test.go
+@@ -10307,3 +10307,93 @@
+ 		})
+ 	}
+ }
++
++// The subtest boundary models both ordinary fixture return and an early Fatal:
++// testing runs registered cleanup in either case. Every worker is known to be
++// inside its cancellable operation before that boundary is crossed.
++func TestRPMGhostReplayCleanup(t *testing.T) {
++	for _, workers := range []int{0, 1, 10, 25} {
++		t.Run(fmt.Sprint(workers), func(t *testing.T) {
++			var replay *ghostConsumerReplay
++			var active atomic.Int64
++			entered := make(chan int, workers)
++			t.Run("owner", func(t *testing.T) {
++				replay = newGhostConsumerReplay(t)
++				for id := 0; id < workers; id++ {
++					replay.start(id, func(ctx context.Context, id int) {
++						active.Add(1)
++						entered <- id
++						<-ctx.Done()
++						active.Add(-1)
++					})
++				}
++				seen := make(map[int]bool)
++				for id := 0; id < workers; id++ {
++					worker := <-entered
++					require_False(t, seen[worker])
++					seen[worker] = true
++				}
++			})
++			// Emergency cleanup also keeps the deliberately broken baseline
++			// control from leaking workers into any later test.
++			defer replay.stop()
++			require_Equal(t, active.Load(), int64(0))
++			require_Equal(t, replay.ctx.Err(), context.Canceled)
++			replay.stop() // Explicit completion followed by cleanup is safe.
++		})
++	}
++}
++
++func TestRPMGhostReplayJoinAndCancellation(t *testing.T) {
++	replay := newGhostConsumerReplay(t)
++	defer replay.stop()
++	entered, release, exited := make(chan struct{}), make(chan struct{}), make(chan struct{})
++	replay.start(7, func(ctx context.Context, id int) {
++		if id != 7 {
++			panic("wrong replay ID")
++		}
++		close(entered)
++		<-ctx.Done()
++		<-release // Model request cleanup that finishes after cancellation.
++		close(exited)
++	})
++	<-entered
++	stopped := make(chan struct{})
++	go func() { replay.stop(); close(stopped) }()
++	<-replay.ctx.Done()
++	select {
++	case <-stopped:
++		t.Fatal("Stop returned before worker cleanup finished")
++	default:
++	}
++	close(release)
++	<-stopped
++	select {
++	case <-exited:
++	default:
++		t.Fatal("worker was not joined")
++	}
++	// Starting after cancellation cannot execute another operation.
++	replay.start(8, func(context.Context, int) { panic("replay after cancellation") })
++	replay.stop()
++}
++
++func TestRPMGhostMetaRestartReadiness(t *testing.T) {
++	c := createJetStreamClusterExplicit(t, "GHOST-READY", 3)
++	defer c.shutdown()
++	for iteration := 0; iteration < 3; iteration++ {
++		leader := c.leader()
++		leader.Shutdown()
++		restarted := c.restartServer(leader)
++		ctx, cancel := context.WithTimeout(context.Background(), 2*maxElectionTimeout+time.Second)
++		err := awaitGhostMetaHealth(ctx, restarted)
++		cancel()
++		require_NoError(t, err)
++		require_Equal(t, restarted.healthz(&HealthzOptions{JSMetaOnly: true}).Error, _EMPTY_)
++		// Pre-cancelled operations must not register observers or block.
++		require_True(t, errors.Is(awaitGhostMetaHealth(ctx, restarted), context.Canceled))
++	}
++	standalone := RunBasicJetStreamServer(t)
++	defer standalone.Shutdown()
++	require_Error(t, awaitGhostMetaHealth(context.Background(), standalone))
++}

@@ -1,0 +1,634 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-04",
+  "status": "Both debugger proposals approved on 2026-10-04 and applied. Complete RPM format and installed debugger/runtime proposals pass all three distributions. Final full RPM functional qualification remains required.",
+  "root_causes": {
+    "compression": "Go enables DWARF compression before RPM debugedit/dwz processing. Leap debugedit 5.0 misreads the compressed header as DWARF version zero; dwz rejects compressed sections on every target. Uncompressed linker output lets normal RPM postprocessing run.",
+    "source_paths": "Go build -trimpath replaces source roots with logical import paths. debugedit cannot collect the actual files: the candidate has no usable source inventory. Keeping original paths until RPM debugedit rewrites them restores source collection.",
+    "dwarf5": "Go DWARF5 line tables use inline DW_FORM_string directory/file paths, unsupported by debugedit 5.0 and the already packaged 5.1. Leap dwz 0.15 also rejects .debug_addr. Fedora and Enterprise Linux Go already emit DWARF4; Leap defaults to DWARF5.",
+    "example_configuration": "The pinned upstream source no longer contains doc/example.conf. Ship a separately licensed loopback-only JetStream sample and syntax-check it in %check.",
+    "cache_cleanup": "AlmaLinux Go copies its bundled FIPS runtime module to the private GOPATH with read-only module directories; RPM 4.19 unprivileged rmbuild cannot remove them. The standard -modcacherw flag preserves writable cache directories without changing dependency selection or compiler checks.",
+    "fedora_index": "GDB emits one-byte index ranges for zero-size Go globals sharing runtime.zerobase across compilation units. Its reader rejects those overlapping entries. A three-file standalone Go/C control reproduces the warning; NATS before RPM/DWZ processing also reproduces it. The simple earlier control with no cross-package zero-size globals does not reproduce it."
+  },
+  "proposal": {
+    "spec": "work/nats-debug-proposal-1/nats-server.spec",
+    "common_changes": "Remove Go -trimpath; set -compressdwarf=false so RPM tools perform source remapping and debug processing. Preserve external PIE linking and distribution C/link flags.",
+    "exception": "For Leap only, set GOEXPERIMENT=nodwarf5 in build and check, retaining full DWARF4 symbols and source. Other targets keep distribution defaults.",
+    "tradeoff": "Leap does not receive DWARF5-specific encoding/size improvements. Symbols, line mappings, variable inspection and ordinary runtime functionality are retained.",
+    "approval": {
+      "date": "2026-10-04",
+      "decision": "I accept the debugger proposals; what's next?",
+      "scope": "Use DWARF4 for Leap NATS build/check and omit only Fedora NATS optional GDB index, retaining full DWARF, packaged source and DWZ."
+    },
+    "applied_common_changes": true
+  },
+  "references": [
+    "https://github.com/golang/go/issues/76630",
+    "https://sourceware.org/bugzilla/show_bug.cgi?id=33204",
+    "https://discussion.fedoraproject.org/t/why-does-the-go-compiler-uses-x-nodwarf5-by-default/179804",
+    "https://pkg.go.dev/cmd/link",
+    "https://lists.fedoraproject.org/archives/list/arch-excludes%40lists.fedoraproject.org/thread/766PCR75G3DEF6OSPDCC25XCX3OO7VBQ/",
+    "https://go.dev/ref/spec#Size_and_alignment_guarantees"
+  ],
+  "controls": {
+    "fedora": {
+      "baseline": {
+        "original": {
+          "debugedit": {
+            "exit_code": 0,
+            "diagnostics": []
+          },
+          "dwz": {
+            "exit_code": 1,
+            "diagnostics": [
+              "dwz: original: Found compressed .debug_aranges section, not attempting dwz compression"
+            ]
+          }
+        },
+        "uncompressed": {
+          "debugedit": {
+            "exit_code": 0,
+            "diagnostics": []
+          },
+          "dwz": {
+            "exit_code": 0,
+            "diagnostics": []
+          }
+        },
+        "source_paths": {
+          "debugedit": {
+            "exit_code": 0,
+            "diagnostics": []
+          },
+          "dwz": {
+            "exit_code": 0,
+            "diagnostics": []
+          }
+        }
+      },
+      "dwarf4": {
+        "source_paths": {
+          "debugedit": {
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          "dwz": {
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          "source_list": "control.go\ncontrol.go\n"
+        },
+        "gdb": {
+          "exit_code": 0,
+          "argument": 21,
+          "output": 43
+        }
+      }
+    },
+    "leap": {
+      "baseline": {
+        "original": {
+          "debugedit": {
+            "exit_code": 0,
+            "diagnostics": [
+              "/usr/bin/debugedit: original: DWARF version 0 unhandled"
+            ]
+          },
+          "dwz": {
+            "exit_code": 1,
+            "diagnostics": [
+              "dwz: original: Found compressed .debug_aranges section, not attempting dwz compression"
+            ]
+          }
+        },
+        "uncompressed": {
+          "debugedit": {
+            "exit_code": 0,
+            "diagnostics": [
+              "/usr/bin/debugedit: uncompressed: Unsupported .debug_line directory 0 path DW_FORM_0x8"
+            ]
+          },
+          "dwz": {
+            "exit_code": 1,
+            "diagnostics": [
+              "dwz: uncompressed: Unknown debugging section .debug_addr"
+            ]
+          }
+        },
+        "source_paths": {
+          "debugedit": {
+            "exit_code": 0,
+            "diagnostics": [
+              "/usr/bin/debugedit: source_paths: Unsupported .debug_line directory 0 path DW_FORM_0x8"
+            ]
+          },
+          "dwz": {
+            "exit_code": 1,
+            "diagnostics": [
+              "dwz: source_paths: Unknown debugging section .debug_addr"
+            ]
+          }
+        }
+      },
+      "dwarf4": {
+        "source_paths": {
+          "debugedit": {
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          "dwz": {
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          "source_list": "control.go\ncontrol.go\n"
+        },
+        "gdb": {
+          "exit_code": 0,
+          "argument": 21,
+          "output": 43
+        }
+      }
+    },
+    "el10": {
+      "baseline": {
+        "original": {
+          "debugedit": {
+            "exit_code": 0,
+            "diagnostics": []
+          },
+          "dwz": {
+            "exit_code": 1,
+            "diagnostics": [
+              "dwz: original: Found compressed .debug_aranges section, not attempting dwz compression"
+            ]
+          }
+        },
+        "uncompressed": {
+          "debugedit": {
+            "exit_code": 0,
+            "diagnostics": []
+          },
+          "dwz": {
+            "exit_code": 0,
+            "diagnostics": []
+          }
+        },
+        "source_paths": {
+          "debugedit": {
+            "exit_code": 0,
+            "diagnostics": []
+          },
+          "dwz": {
+            "exit_code": 0,
+            "diagnostics": []
+          }
+        }
+      },
+      "dwarf4": {
+        "source_paths": {
+          "debugedit": {
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          "dwz": {
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          "source_list": "control.go\ncontrol.go\n"
+        },
+        "gdb": {
+          "exit_code": 0,
+          "argument": 21,
+          "output": 43
+        }
+      }
+    }
+  },
+  "broker_proposal": {
+    "fedora": {
+      "exit_code": 0,
+      "source_files": 388,
+      "goexperiment": "nodwarf5",
+      "runtime_checks": "Four checks pass before and after debugedit/dwz",
+      "debugger": "Breakpoint, source and runtime version lookup pass"
+    },
+    "leap": {
+      "exit_code": 0,
+      "source_files": 386,
+      "goexperiment": "nodwarf5",
+      "runtime_checks": "Four checks pass before and after debugedit/dwz",
+      "debugger": "Breakpoint, source and runtime version lookup pass"
+    },
+    "el10": {
+      "exit_code": 0,
+      "source_files": 388,
+      "goexperiment": "",
+      "runtime_checks": "Four checks pass before and after debugedit/dwz",
+      "debugger": "Breakpoint, source and runtime version lookup pass"
+    }
+  },
+  "excluded_harness_attempts": [
+    "control-1: Fedora/Alma use /usr/bin/debugedit, not Leap compatibility symlink /usr/lib/rpm/debugedit. Corrected in control-2.",
+    "dwarf4-1: debugger startup informational text was incorrectly rejected as unexpected stderr. Corrected to accept that exact normal message in dwarf4-2.",
+    "proposal-1: editing a just-executed ELF can return ETXTBSY during final kernel thread cleanup. proposal-2 processes a separate, unexecuted copy. Qualified GDB global lookup uses the fully qualified quoted symbol, as required by its expression parser.",
+    "rpm-proposal-1 exposed the missing upstream example and a harness hostname warning; rpm-proposal-2 could not mount a new file into a read-only source directory; rpm-proposal-3 fixed those and exposed the AlmaLinux read-only Go FIPS cache cleanup error. rpm-proposal-4 qualifies all corrections. installed-1 incorrectly expected the documented syntax-only -t check to validate socket port bounds; installed-2 checks invalid syntax with -t and separately confirms out-of-range ports are rejected at startup."
+  ],
+  "sha256": {
+    "work/nats-debug-proposal-1/nats-server.spec": "3c6dacfccf0cfc686cd763faeb641712e2700b1a99b23d6495d9068b46190ba3",
+    "work/nats-debug-control-1/control.go": "30a3d31271fbc10fc0ec3152a00f270de4e5abff86ed62dc385b48ab8ea6aecd",
+    "work/nats-debug-control-1/run.py": "f06aa52c0cc713b1a9be5845a851d011068ba91ecbcd4eda949d3db0a80b18f9",
+    "work/nats-debug-control-1/run-dwarf4.py": "de4003a6302007a56a5cbe12c23739dbe4b3d6e514eecbe3f83b68830520d1f2",
+    "work/nats-debug-proposal-1/probe.py": "3f18840f68aa961dd84c4f072aee31a86a3e0818cb257feec674eb3d73fdf934",
+    "work/nats-debug-proposal-1/run.sh": "1a8f2297065d97cf7b86d23797df22473aadd0db8964ab87889dfe060439e8fd",
+    "results/nats-debug-fedora-control-2/tests.log": "9fdd7534a692d286cc22dbcd4e3ab3aa029c90da1fb86a107c38ca5b93ff7ddb",
+    "results/nats-debug-fedora-control-2/status.json": "1c8224615a7c610224aeb2cef3a627b6ae4d90eb693728f55dcc7bc9e0a547e0",
+    "results/nats-debug-fedora-dwarf4-2/tests.log": "332bac20481e56ba06fc8a23efc2b50481ce1a734f3f71b20b6316d7b22c0e08",
+    "results/nats-debug-fedora-dwarf4-2/status.json": "53d0eaa64a0e42f91e596a4db38c31904287961eed2c08ea6ed3ffc1d2471c14",
+    "results/nats-debug-fedora-dwarf4-2/gdb.log": "6ee96010e706c51c1ad2b99f37a219fc40909e2b914576cb0dcbd7b0c1288c04",
+    "results/nats-debug-fedora-proposal-2/tests.log": "45e531fcf8f07ed44620c48b5847e15a9a644544b60ace367c47042356097178",
+    "results/nats-debug-fedora-proposal-2/status.json": "6e22995f4decb924c0bbeed6a23073df445820d5cd9872984c4a25896a8580ec",
+    "results/nats-debug-fedora-proposal-2/gdb.log": "b6b7fc6e8f82f13880a6b81652f46a27397f44902e1b5466ee0f9665ef426161",
+    "results/nats-debug-fedora-proposal-2/debugedit.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-proposal-2/dwz.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-proposal-2/debugsources": "e9c4d759de4081de059bffaacc383c39b5e57e0002824b4d42b6062e333da4d2",
+    "results/nats-debug-fedora-proposal-2/broker.log": "0320875d0f20a137a30237148dff458564ccbf94c740c0cecf28cde8836dfab3",
+    "results/nats-debug-fedora-proposal-2/unprocessed": "0017c5b0ec2be75f422001b7c80f3efe7acc7f284f9ac221e821046a58dbb1e3",
+    "results/nats-debug-fedora-proposal-2/processed": "e6ae5f8fdc4dc05df9a46de3d35e0b009d18cca4ca8f069738ed3b3738b5e307",
+    "results/nats-debug-leap-control-2/tests.log": "db809a7b5e5cfe41fa9939b206c608257f9c1fa1a512e7556eccae9edde4ec02",
+    "results/nats-debug-leap-control-2/status.json": "c83c3dae370703e37f242711ab5968e7570f52bf69e7c44e501309db8b33458b",
+    "results/nats-debug-leap-dwarf4-2/tests.log": "332bac20481e56ba06fc8a23efc2b50481ce1a734f3f71b20b6316d7b22c0e08",
+    "results/nats-debug-leap-dwarf4-2/status.json": "53d0eaa64a0e42f91e596a4db38c31904287961eed2c08ea6ed3ffc1d2471c14",
+    "results/nats-debug-leap-dwarf4-2/gdb.log": "2ed1e1fe93482f896e6ef3c7e5cf2f7d86d6f897445be1fad508eec51e9ac50c",
+    "results/nats-debug-leap-proposal-2/tests.log": "45e531fcf8f07ed44620c48b5847e15a9a644544b60ace367c47042356097178",
+    "results/nats-debug-leap-proposal-2/status.json": "85a382055af4c65968c4cb1927b13aca3683d3a9d4d139e1216cc377ea2b558f",
+    "results/nats-debug-leap-proposal-2/gdb.log": "4ccf3909b40245d3c141b23ba467ae15a78ec6152d6079ce64c1c4fdeccb97ed",
+    "results/nats-debug-leap-proposal-2/debugedit.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-leap-proposal-2/dwz.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-leap-proposal-2/debugsources": "976db8016385db3f131c0a44e1a0d08c2e9127d48901ba55b187ea808fa4b9e1",
+    "results/nats-debug-leap-proposal-2/broker.log": "9f5323d9d42506a77e6e2b4e6400e7c860ed44772e1efd540743073b4d4b1902",
+    "results/nats-debug-leap-proposal-2/unprocessed": "5aae10a0882056f63b1a6d4dd4281c9842c679264bda92593b04d227a505c8d4",
+    "results/nats-debug-leap-proposal-2/processed": "51b7f8e75bfeec074fed5ff282ed26f5f5d5446989b46736b48cbca819c8902a",
+    "results/nats-debug-el10-control-2/tests.log": "9fdd7534a692d286cc22dbcd4e3ab3aa029c90da1fb86a107c38ca5b93ff7ddb",
+    "results/nats-debug-el10-control-2/status.json": "1c8224615a7c610224aeb2cef3a627b6ae4d90eb693728f55dcc7bc9e0a547e0",
+    "results/nats-debug-el10-dwarf4-2/tests.log": "332bac20481e56ba06fc8a23efc2b50481ce1a734f3f71b20b6316d7b22c0e08",
+    "results/nats-debug-el10-dwarf4-2/status.json": "53d0eaa64a0e42f91e596a4db38c31904287961eed2c08ea6ed3ffc1d2471c14",
+    "results/nats-debug-el10-dwarf4-2/gdb.log": "6fd42f8c7d166a06dc6b8438effdc2193048f9e3503978aed75aff0cb71a8b3d",
+    "results/nats-debug-el10-proposal-2/tests.log": "45e531fcf8f07ed44620c48b5847e15a9a644544b60ace367c47042356097178",
+    "results/nats-debug-el10-proposal-2/status.json": "c3da2a09309ca09c671e77f7a34a4451e280434bb046ee0e3a253900b69933e2",
+    "results/nats-debug-el10-proposal-2/gdb.log": "ae141679911970932b53011c939de336dd0447ed97ae56e53d7a663f8118a733",
+    "results/nats-debug-el10-proposal-2/debugedit.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-el10-proposal-2/dwz.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-el10-proposal-2/debugsources": "e9c4d759de4081de059bffaacc383c39b5e57e0002824b4d42b6062e333da4d2",
+    "results/nats-debug-el10-proposal-2/broker.log": "c656f262779159c0a99d9cd9e126388170f1368adc926c688874003cc99ee4e0",
+    "results/nats-debug-el10-proposal-2/unprocessed": "5fcedc72e93ea7aff61e5e67939d179ce6f54dc4934fef5c7d270f25a13845db",
+    "results/nats-debug-el10-proposal-2/processed": "2303ab79cdb46238131a392ea1f9a4db604dacdbb3de83fa270b29f7319d6bb8",
+    "evidence/controls/nats-debug.go": "30a3d31271fbc10fc0ec3152a00f270de4e5abff86ed62dc385b48ab8ea6aecd",
+    "results/nats-debug-fedora-rpm-proposal-5/build.log": "584fe54a97b5c18c2dfe2c52cd64c6800a4ee8891de9a96390d850a2402b4ebb",
+    "results/nats-debug-fedora-installed-3/invalid-port-type.log": "316a852fb43054bd292c8769c6226b2ae229041246aadb3028e139c8e90baa8d",
+    "results/nats-debug-fedora-installed-3/gdb.log": "6e621bee4b338d4d70e1e21f60fa84f2a3d4324907ab5c09b1b5eea297946b15",
+    "results/nats-debug-fedora-installed-3/runtime.log": "9c3e9449d8c54ad337293dd5683479a87605a3e741a5f9d41f493926b085bb06",
+    "results/nats-debug-fedora-installed-3/verify.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-installed-3/sources.log": "056b1b1c22d1902eb9cd576dc9cf20078568d5a253678f866f87f610ba703982",
+    "results/nats-debug-fedora-installed-3/unknown-field.log": "46c7dd275f82eeda57a54b19f589816e619a490d5cb19bd1af1806298ac0704e",
+    "results/nats-debug-fedora-installed-3/tests.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-installed-3/broker.log": "5f1d85c10e2d60b5b05579193c055d131c47d1bc13ae6328c123ae17aba02237",
+    "results/nats-debug-fedora-installed-3/out-of-range-port.log": "d3912e3fe746f5254b1dfe8f8a6b755826ea6f546ddb1cdc10d281b5a0cd29d2",
+    "results/nats-debug-fedora-installed-3/install.log": "f6b9acccba9adc98506d4d9625d84bd80c257873b1d6563edc967cbdf30ed568",
+    "results/nats-debug-fedora-installed-3/example-config.log": "51fd225950391ed58ea2784620c3a8f128d49971f5773ceb64e8583b57a58a97",
+    "results/nats-debug-fedora-installed-3/main-files.log": "788c1d90b5a13c72c0c2d8ef5e198a86fff22abf7af5e8454a80fa47a9e7875e",
+    "results/nats-debug-leap-rpm-proposal-4/build.log": "e19f089258a4433024bd7a0157735196d06714665c0f5171ba6e28b36f4a42bc",
+    "results/nats-debug-leap-installed-2/invalid-port-type.log": "316a852fb43054bd292c8769c6226b2ae229041246aadb3028e139c8e90baa8d",
+    "results/nats-debug-leap-installed-2/gdb.log": "3dc9a5265fa6048b0d9df88088452b818248890660b2858d8f46c59b31cf3410",
+    "results/nats-debug-leap-installed-2/runtime.log": "9c3e9449d8c54ad337293dd5683479a87605a3e741a5f9d41f493926b085bb06",
+    "results/nats-debug-leap-installed-2/verify.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-leap-installed-2/sources.log": "4cd680ff2b4e4ab1d2385ebecfd5d3e404f9bfa4d4b85dd7faf1490cf824c7f0",
+    "results/nats-debug-leap-installed-2/unknown-field.log": "46c7dd275f82eeda57a54b19f589816e619a490d5cb19bd1af1806298ac0704e",
+    "results/nats-debug-leap-installed-2/tests.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-leap-installed-2/broker.log": "0ac9e870be3cead00e9cbe58388246154d660fcaa96df79da758d61215fad790",
+    "results/nats-debug-leap-installed-2/out-of-range-port.log": "8f156a021ee0bb83fdd424d6c52eaa67eed1ef3fe029b178a8d72583ae5cd72f",
+    "results/nats-debug-leap-installed-2/install.log": "7d55f4e319b77b7c0dadd87afd266260cb414ff95c6f9f1d1f1798cf6fb781d8",
+    "results/nats-debug-leap-installed-2/example-config.log": "bb6dbb7bd04f553c2308ce2e757e8a485a1388b6ab8023a9f63b698d2c7d6ff7",
+    "results/nats-debug-leap-installed-2/main-files.log": "a39486c8bf71f8db1415a82f2efa58a1d4741145cb619d2fed72ebae297abd71",
+    "results/nats-debug-el10-rpm-proposal-4/build.log": "d7e5499e1f0080761e4af8e47215e6aee0038ee503628b1737bd18d3205a25d3",
+    "results/nats-debug-el10-installed-2/invalid-port-type.log": "316a852fb43054bd292c8769c6226b2ae229041246aadb3028e139c8e90baa8d",
+    "results/nats-debug-el10-installed-2/gdb.log": "bec16fdda8eedc3a4691e70b3de62305da186f30fde49325e9e8b7e42c9001a9",
+    "results/nats-debug-el10-installed-2/runtime.log": "9c3e9449d8c54ad337293dd5683479a87605a3e741a5f9d41f493926b085bb06",
+    "results/nats-debug-el10-installed-2/verify.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-el10-installed-2/sources.log": "79fc901e70d6fb509cdbd1933da11cfe7f9a81bab927b58702fa885f259172de",
+    "results/nats-debug-el10-installed-2/unknown-field.log": "46c7dd275f82eeda57a54b19f589816e619a490d5cb19bd1af1806298ac0704e",
+    "results/nats-debug-el10-installed-2/tests.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-el10-installed-2/broker.log": "f39af31e2bd0108810f64f2ba3a161fddb25192ef3ec5a432f795ef152f5fbae",
+    "results/nats-debug-el10-installed-2/out-of-range-port.log": "2f6db60fb32889b52187ede876aa8762432e62ca68b89f831cbb6f23407984ec",
+    "results/nats-debug-el10-installed-2/install.log": "7fb87b9a5fd6fa002835bc91aba2ff029bddf9f8166bce61fea1ea53885df0e1",
+    "results/nats-debug-el10-installed-2/example-config.log": "51fd225950391ed58ea2784620c3a8f128d49971f5773ceb64e8583b57a58a97",
+    "results/nats-debug-el10-installed-2/main-files.log": "f5411678b1c7711c80a0a6cee57f4b4abdff5c62c76ce8cfb6b40b32989d07f9",
+    "dependencies/nats-server-example.conf": "02ba7b3b4f20b901849afefd60fc49c005657c649062c643bcf6126329aa612a",
+    "work/nats-debug-proposal-3/nats-server.spec": "4e66b10a430148530ad75f764251cebeea4a1b5b2ae11e35e2cf636611c7817f",
+    "work/nats-debug-installed-2/check.py": "ddc75fda4e90ed1a5b68761b3bf8319fe95d2bd9199a354f379dd7d73ca3d24b",
+    "evidence/controls/nats-gdb-index/go.mod": "f05ff24167df117abe3a0f4c1d4df61c9b21b793ae16c9330cf984b5351beda9",
+    "evidence/controls/nats-gdb-index/main.go": "906e82d9e0af29dbd305d89a2c68ad27b76a436c3a26c47069d7a19b4fd9632c",
+    "evidence/controls/nats-gdb-index/a/a.go": "f86543365df43ee2ebb2836bbe821a9575616b84db7952f3448710d77ec263f7",
+    "evidence/controls/nats-gdb-index/b/b.go": "5731384c7135195b181f9b39c6398e251609ff5b87792cc29a5e616a3ff1800c",
+    "results/nats-debug-fedora-index-control-1/original.debug_gdb_scripts.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/noindex.debug_line_str.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/status.json": "954c2445151243a38fa920917c95c58deda7afdcec2994c17ff0002c5784b101",
+    "results/nats-debug-fedora-index-control-1/noindex.debug_loclists.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/index.txt": "f166da4604e0546a631a6e64c10f4d5393837841a465a68154393cbe3101e721",
+    "results/nats-debug-fedora-index-control-1/noindex.debug_info.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/noindex.debug_gdb_scripts.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/raw-broker-read.log": "9f3d9d861417888ebf2e6c905f3ea1a1e9e8d29209fdd551f60e95f7210e4f3f",
+    "results/nats-debug-fedora-index-control-1/original.debug_line.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/noindex.debug_rnglists.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/original.debug_abbrev.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/original.debug_loc.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/noindex.debug_line.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/original.debug_line_str.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/remove.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/original.debug_loclists.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/original.debug_rnglists.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/tests.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/original.debug_aranges.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/noindex.debug_abbrev.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/raw-broker-attach.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/noindex.debug_ranges.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/original.debug_ranges.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/control-read.log": "c70aec83c8c5b8882d032a89f7fc48a1420b4654c3ce2a5598b3de1a2aa3f592",
+    "results/nats-debug-fedora-index-control-1/raw-broker-generate.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/control-generate.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/install.log": "3dc80f23c83cc26ff9b6ef995765e6aa19f8ede37ee068075cdb71698a4bb478",
+    "results/nats-debug-fedora-index-control-1/original.debug_str.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/noindex.debug_str.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/noindex.debug_frame.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/original.debug_info.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/control-attach.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/noindex.debug_aranges.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/noindex.debug_loc.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-1/noindex-gdb.log": "a6aa6d3ba66d742757c07c8d7ea1887a4a386c90cbb84c335b86a248d3bc6b53",
+    "results/nats-debug-fedora-index-control-1/original.debug_frame.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-2/program.log": "82a7ceaea80ad26d0f3124c1197d22916b7d291f45eef980599e06e5e3c90147",
+    "results/nats-debug-fedora-index-control-2/index.txt": "d6d12736576f06932ae062f703255e82df5ef434f950319b445e56b7bd9d1e82",
+    "results/nats-debug-fedora-index-control-2/tests.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-2/generate.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-index-control-2/symbols.log": "8984c2287d7d11e9088d3548994c7ed28f1f598d366bb3c9567041b342688277",
+    "results/nats-debug-fedora-index-control-2/read.log": "e90d8fbffa0ff23d2b26e3d7877240d9d51368ab2462933cf6dd9662cf130a05",
+    "work/nats-debug-proposal-4/nats-server.spec": "09694afa943631395033cc0fb1bbc324d6cf2aba553d907c21c0f73a6fe2349a",
+    "work/nats-debug-index-control-1/check.py": "a5dbcf11ae34af9ec8ab664290ea7acacfa7a311dc22206b40c6c7c42a1ff954",
+    "work/nats-debug-index-control-2/run.sh": "189b2a718dfb7df34a69efb744fb7dd986585c544857aaafa20cde971ea4dfba",
+    "results/nats-debug-fedora-rpm-format-6/build.log": "f58f7317806775f3261b2c9021aba2457c09d39f467031fbe1ca551a41ed6bba",
+    "results/nats-debug-fedora-rpm-format-6/status.json": "ec3469cca83de34c5cb86d3b0ce4f7e797ff4755676fc40b7628d6e4a95992e7",
+    "results/nats-debug-fedora-rpm-format-6/rpmbuild/SRPMS/nats-server-2.14.7-1.qore.fc44.src.rpm": "8b0ed56fc6d3838b027e45d0e2a07be35a318ae67bb2be7a02f522f995b7e514",
+    "results/nats-debug-fedora-rpm-format-6/rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.14.7-1.qore.fc44.x86_64.rpm": "9abb59b8e86a506331c1f061ecb9acddfefeaf16f8002034f29a5cf2a12a66aa",
+    "results/nats-debug-fedora-rpm-format-6/rpmbuild/RPMS/x86_64/nats-server-debugsource-2.14.7-1.qore.fc44.x86_64.rpm": "abb006080510fea593f5e3058b5ac9e2a6bd2c58dd039e86c9b928dad4ed6440",
+    "results/nats-debug-fedora-rpm-format-6/rpmbuild/RPMS/x86_64/nats-server-2.14.7-1.qore.fc44.x86_64.rpm": "d77b725459ecd55e2e38cf7670dd200a18f344db5a7842686a9873cd2e021a0e",
+    "results/nats-debug-fedora-format-installed-6/invalid-port-type.log": "316a852fb43054bd292c8769c6226b2ae229041246aadb3028e139c8e90baa8d",
+    "results/nats-debug-fedora-format-installed-6/gdb.log": "b6cd789c724ff70a45b94918c7100fd7f3684e2c2c4ca3151b0024df91996491",
+    "results/nats-debug-fedora-format-installed-6/runtime.log": "9c3e9449d8c54ad337293dd5683479a87605a3e741a5f9d41f493926b085bb06",
+    "results/nats-debug-fedora-format-installed-6/verify.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-format-installed-6/sources.log": "056b1b1c22d1902eb9cd576dc9cf20078568d5a253678f866f87f610ba703982",
+    "results/nats-debug-fedora-format-installed-6/unknown-field.log": "46c7dd275f82eeda57a54b19f589816e619a490d5cb19bd1af1806298ac0704e",
+    "results/nats-debug-fedora-format-installed-6/tests.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-fedora-format-installed-6/broker.log": "35a4dbd0aebbd8781b60fe356524db160f44dd47f03f334e7aa811b65010b28a",
+    "results/nats-debug-fedora-format-installed-6/out-of-range-port.log": "21924992cebe0d253334f4f12580c97a35e9e83d231041f7b62cd8f3de1f078f",
+    "results/nats-debug-fedora-format-installed-6/install.log": "f6b9acccba9adc98506d4d9625d84bd80c257873b1d6563edc967cbdf30ed568",
+    "results/nats-debug-fedora-format-installed-6/example-config.log": "51fd225950391ed58ea2784620c3a8f128d49971f5773ceb64e8583b57a58a97",
+    "results/nats-debug-fedora-format-installed-6/main-files.log": "e4ec5d39743f68b3e201f02300804af4758e8b61ef68df1cb92e509349350bb2",
+    "results/nats-debug-fedora-format-installed-6/status.json": "78cab0f666066d650231d15891167afec24bf3d798ca20beced440733f1958a8",
+    "results/nats-debug-fedora-format-installed-6/content-checks.json": "916ecb572895bb698fdc32038b0f95e58214e84f751dd4d15007db58dd0df6a4",
+    "results/nats-debug-fedora-format-installed-6/driver.json": "abac0cb635ee114c5d926c8769d9f5c9fa568c89d15f9e0b89d0aefa31cd5190",
+    "results/nats-debug-leap-rpm-format-6/build.log": "dd3b65ed384565acfa6f2b9c1652bf3c51322e2d63aa83fa654c02b16a083367",
+    "results/nats-debug-leap-rpm-format-6/status.json": "795dff5040b80b96dc8f7a8ea6de2d124acae60403ec5c392546081be4713ee7",
+    "results/nats-debug-leap-rpm-format-6/rpmbuild/SRPMS/nats-server-2.14.7-1.qore.src.rpm": "58afd62ec3e1974bdf4d1fe95b48a2470da710857cb97a1405cc4d1b352b0429",
+    "results/nats-debug-leap-rpm-format-6/rpmbuild/RPMS/x86_64/nats-server-debugsource-2.14.7-1.qore.x86_64.rpm": "16030095677af8d70667aa70691b71e71f802db2bbf0e6df08a65431f3d3308f",
+    "results/nats-debug-leap-rpm-format-6/rpmbuild/RPMS/x86_64/nats-server-2.14.7-1.qore.x86_64.rpm": "1bd9f7f26fc796d8cc24e39f392e4f813c832cb5c43f4d8a2bff2dfa61b3dad6",
+    "results/nats-debug-leap-rpm-format-6/rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.14.7-1.qore.x86_64.rpm": "d727b440f20bf6c3abd036b5ebaede8ccfdb07e416031783131afd34b29131e4",
+    "results/nats-debug-leap-format-installed-6/invalid-port-type.log": "316a852fb43054bd292c8769c6226b2ae229041246aadb3028e139c8e90baa8d",
+    "results/nats-debug-leap-format-installed-6/gdb.log": "eb0887be490e28239a2c263285591ca74362b8394cf24cb6834a0b98887e8398",
+    "results/nats-debug-leap-format-installed-6/runtime.log": "9c3e9449d8c54ad337293dd5683479a87605a3e741a5f9d41f493926b085bb06",
+    "results/nats-debug-leap-format-installed-6/verify.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-leap-format-installed-6/sources.log": "4cd680ff2b4e4ab1d2385ebecfd5d3e404f9bfa4d4b85dd7faf1490cf824c7f0",
+    "results/nats-debug-leap-format-installed-6/unknown-field.log": "46c7dd275f82eeda57a54b19f589816e619a490d5cb19bd1af1806298ac0704e",
+    "results/nats-debug-leap-format-installed-6/tests.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-leap-format-installed-6/broker.log": "d153111b68a6d0df5e30f3266c0aa27b04403a75df44c4cd7c25192680313149",
+    "results/nats-debug-leap-format-installed-6/out-of-range-port.log": "44d3c2d9e4d46ef5fb87e9f6430a1adbe93f0be60cf25ddb278d976381f8b5b7",
+    "results/nats-debug-leap-format-installed-6/install.log": "7d55f4e319b77b7c0dadd87afd266260cb414ff95c6f9f1d1f1798cf6fb781d8",
+    "results/nats-debug-leap-format-installed-6/example-config.log": "bb6dbb7bd04f553c2308ce2e757e8a485a1388b6ab8023a9f63b698d2c7d6ff7",
+    "results/nats-debug-leap-format-installed-6/main-files.log": "7e701ee753101a7a32822cfc5645bd2e815da344f2b151dad6db22ad62b78384",
+    "results/nats-debug-leap-format-installed-6/status.json": "78f8e402befb0a7ddd093ad16ad90d5a50897de6d3d3719d716b41e7c492bb28",
+    "results/nats-debug-leap-format-installed-6/content-checks.json": "916ecb572895bb698fdc32038b0f95e58214e84f751dd4d15007db58dd0df6a4",
+    "results/nats-debug-leap-format-installed-6/driver.json": "0b7d4ae4ee459a1a68b7ef7a61985c4a76985895cea95efa7bae4070012fb53b",
+    "results/nats-debug-el10-rpm-format-6/build.log": "44cbda7254608d4829e50aef5c7f3da48ef6309041dd165608f717a9204f09c3",
+    "results/nats-debug-el10-rpm-format-6/status.json": "f7df07cf609178821a78bbaa894679c5f8c2bc7a7770320ecbfeaffafbefee6b",
+    "results/nats-debug-el10-rpm-format-6/rpmbuild/SRPMS/nats-server-2.14.7-1.qore.el10.src.rpm": "e6983f4015f6542985f3191396dd1091f5ba2531811f3af5f0f77f0235abd0ed",
+    "results/nats-debug-el10-rpm-format-6/rpmbuild/RPMS/x86_64/nats-server-2.14.7-1.qore.el10.x86_64.rpm": "5e758b3b703844979b34ead7b1a17c8d7b81e55eae8b68775e25616d90d505d4",
+    "results/nats-debug-el10-rpm-format-6/rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.14.7-1.qore.el10.x86_64.rpm": "13ad31a884f7d41f65b08d530ecf787e8504029cd3f5b6e135f8d29fd08fd8e6",
+    "results/nats-debug-el10-rpm-format-6/rpmbuild/RPMS/x86_64/nats-server-debugsource-2.14.7-1.qore.el10.x86_64.rpm": "1458831b563582c7d0f5bf5474a5069205daaa81980eb34948bbb6467bcda5b5",
+    "results/nats-debug-el10-format-installed-6/invalid-port-type.log": "316a852fb43054bd292c8769c6226b2ae229041246aadb3028e139c8e90baa8d",
+    "results/nats-debug-el10-format-installed-6/gdb.log": "15649969e95b0cecdb31a926c42b4198d505291387fde61985aef593f5fd5131",
+    "results/nats-debug-el10-format-installed-6/runtime.log": "9c3e9449d8c54ad337293dd5683479a87605a3e741a5f9d41f493926b085bb06",
+    "results/nats-debug-el10-format-installed-6/verify.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-el10-format-installed-6/sources.log": "79fc901e70d6fb509cdbd1933da11cfe7f9a81bab927b58702fa885f259172de",
+    "results/nats-debug-el10-format-installed-6/unknown-field.log": "46c7dd275f82eeda57a54b19f589816e619a490d5cb19bd1af1806298ac0704e",
+    "results/nats-debug-el10-format-installed-6/tests.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results/nats-debug-el10-format-installed-6/broker.log": "447e46e42f603ec736b3acd2c13ad0388bfadf8c4f50638d6aed708e0f5ff39e",
+    "results/nats-debug-el10-format-installed-6/out-of-range-port.log": "1acc5c65187504553775a76d5dce4d364eda5d772dbfb6a033ee8aec09c0f0e8",
+    "results/nats-debug-el10-format-installed-6/install.log": "7fb87b9a5fd6fa002835bc91aba2ff029bddf9f8166bce61fea1ea53885df0e1",
+    "results/nats-debug-el10-format-installed-6/example-config.log": "51fd225950391ed58ea2784620c3a8f128d49971f5773ceb64e8583b57a58a97",
+    "results/nats-debug-el10-format-installed-6/main-files.log": "ef561876bc22a87422ac0cefb354c4e00d5b7b6120859de9dccd791c0418a23c",
+    "results/nats-debug-el10-format-installed-6/status.json": "2020b44d528ce2dc0caff102242a10fa57d008a78f7735629970a480f49561d1",
+    "results/nats-debug-el10-format-installed-6/content-checks.json": "916ecb572895bb698fdc32038b0f95e58214e84f751dd4d15007db58dd0df6a4",
+    "results/nats-debug-el10-format-installed-6/driver.json": "1e30b4a410ae4264e549c5909860143c5aeaea9108d786ac39ca6e49c66fa1c9",
+    "dependencies/nats-server.1": "b45f31b3d236ccb8218e50b98cf4c551671d29e229961d0251c782dcfcde2975",
+    "results/nats-format-dependency-tests-20261004.log": "06903dcfede7a845dc24bb036aa7baaf1e13e62f97f57c0a17cbafb5852a015f",
+    "results/nats-format6-leap-rpmlint-obs-scope.log": "61553be5a7d09eb8cf488916f61d3e5603b5128fcf1a33a924a3fbd0a0c4c082",
+    "results/nats-format6-leap-rpmlint.log": "64dfe12d5953cc63d8f9238ed7c84cc58554f4ae70060522c98ed61d2ad9094b",
+    "results/nats-format6-fedora-rpmlint.log": "7ae8b26901456ccbfa78fda4643ca66d85891a6763c6ce8bd04b409074d49be2",
+    "work/nats-format-6/nats-server.spec": "ab0db11de926caca09afa003c750e3f0630511689dda5beabab7116dadd411dc"
+  },
+  "rpm_format_qualification": {
+    "scope": "Complete RPM debug processing and installed artifact checks. Both target debugger choices are now approved. --nocheck proposal builds do not replace final full upstream qualification.",
+    "targets": {
+      "fedora": {
+        "build_status": "results/nats-debug-fedora-rpm-proposal-5/status.json",
+        "installed_status": "results/nats-debug-fedora-installed-3/status.json",
+        "installed_checks": {
+          "exit_code": 0,
+          "packages": [
+            "/packages/rpmbuild/RPMS/x86_64/nats-server-2.14.7-1.qore.fc44.x86_64.rpm",
+            "/packages/rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.14.7-1.qore.fc44.x86_64.rpm",
+            "/packages/rpmbuild/RPMS/x86_64/nats-server-debugsource-2.14.7-1.qore.fc44.x86_64.rpm"
+          ],
+          "debugsource_entries": 271,
+          "checks": [
+            "package installation",
+            "rpm content verification",
+            "Go and vendor debug sources",
+            "installed example configuration",
+            "unknown option rejected",
+            "invalid port type rejected",
+            "out of range socket port rejected at startup",
+            "GDB breakpoint, packaged source, runtime variable and execution",
+            "version, config, messaging and JetStream"
+          ]
+        },
+        "rpms_sha256": {
+          "results/nats-debug-fedora-rpm-proposal-5/rpmbuild/RPMS/x86_64/nats-server-2.14.7-1.qore.fc44.x86_64.rpm": "b49c9ab85a925de342a916b14059b613601f41ce16790cd45dddc4a16cefe3f4",
+          "results/nats-debug-fedora-rpm-proposal-5/rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.14.7-1.qore.fc44.x86_64.rpm": "4051940244ee55686ae2bc8dcb2861a678852ad7001e93251c732978180c3930",
+          "results/nats-debug-fedora-rpm-proposal-5/rpmbuild/RPMS/x86_64/nats-server-debugsource-2.14.7-1.qore.fc44.x86_64.rpm": "6cdb718fa4477dd9bb88c73571d62e87d236ea8b0cbc1f01130ac760e1bc5bbf",
+          "results/nats-debug-fedora-rpm-proposal-5/rpmbuild/SRPMS/nats-server-2.14.7-1.qore.fc44.src.rpm": "d712e5fa932a79e54f22c70fdff5cfd1a66f5d091dd2a5681d3ce2240050b83b"
+        }
+      },
+      "leap": {
+        "build_status": "results/nats-debug-leap-rpm-proposal-4/status.json",
+        "installed_status": "results/nats-debug-leap-installed-2/status.json",
+        "installed_checks": {
+          "exit_code": 0,
+          "packages": [
+            "/packages/rpmbuild/RPMS/x86_64/nats-server-2.14.7-1.qore.x86_64.rpm",
+            "/packages/rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.14.7-1.qore.x86_64.rpm",
+            "/packages/rpmbuild/RPMS/x86_64/nats-server-debugsource-2.14.7-1.qore.x86_64.rpm"
+          ],
+          "debugsource_entries": 271,
+          "checks": [
+            "package installation",
+            "rpm content verification",
+            "Go and vendor debug sources",
+            "installed example configuration",
+            "unknown option rejected",
+            "invalid port type rejected",
+            "out of range socket port rejected at startup",
+            "GDB breakpoint, packaged source, runtime variable and execution",
+            "version, config, messaging and JetStream"
+          ]
+        },
+        "rpms_sha256": {
+          "results/nats-debug-leap-rpm-proposal-4/rpmbuild/RPMS/x86_64/nats-server-2.14.7-1.qore.x86_64.rpm": "d41fbffe2d511f24aee26057b6dca68f60e82ab37a5a7c948713c358fb9d2415",
+          "results/nats-debug-leap-rpm-proposal-4/rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.14.7-1.qore.x86_64.rpm": "db85d997e69287774dd59d82825955e76e4354670cae6dd0967b47cacba538db",
+          "results/nats-debug-leap-rpm-proposal-4/rpmbuild/RPMS/x86_64/nats-server-debugsource-2.14.7-1.qore.x86_64.rpm": "e54d7c5fe7ce14e3511b174b1e7450f6a1dcaa90897b474e991cb858512c6707",
+          "results/nats-debug-leap-rpm-proposal-4/rpmbuild/SRPMS/nats-server-2.14.7-1.qore.src.rpm": "2e1ee44bebbd0646767afb9ad83903afaa452f362d97109a392aef57e4c99728"
+        }
+      },
+      "el10": {
+        "build_status": "results/nats-debug-el10-rpm-proposal-4/status.json",
+        "installed_status": "results/nats-debug-el10-installed-2/status.json",
+        "installed_checks": {
+          "exit_code": 0,
+          "packages": [
+            "/packages/rpmbuild/RPMS/x86_64/nats-server-2.14.7-1.qore.el10.x86_64.rpm",
+            "/packages/rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.14.7-1.qore.el10.x86_64.rpm",
+            "/packages/rpmbuild/RPMS/x86_64/nats-server-debugsource-2.14.7-1.qore.el10.x86_64.rpm"
+          ],
+          "debugsource_entries": 411,
+          "checks": [
+            "package installation",
+            "rpm content verification",
+            "Go and vendor debug sources",
+            "installed example configuration",
+            "unknown option rejected",
+            "invalid port type rejected",
+            "out of range socket port rejected at startup",
+            "GDB breakpoint, packaged source, runtime variable and execution",
+            "version, config, messaging and JetStream"
+          ]
+        },
+        "rpms_sha256": {
+          "results/nats-debug-el10-rpm-proposal-4/rpmbuild/RPMS/x86_64/nats-server-2.14.7-1.qore.el10.x86_64.rpm": "526b3374f217d8b7f371acf569629d4a4a4860ed436c17900c0b91ad0906690a",
+          "results/nats-debug-el10-rpm-proposal-4/rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.14.7-1.qore.el10.x86_64.rpm": "947c7015774cf8ea84f9dcb04cde927a521eceb05f1890d600853d3131f940c5",
+          "results/nats-debug-el10-rpm-proposal-4/rpmbuild/RPMS/x86_64/nats-server-debugsource-2.14.7-1.qore.el10.x86_64.rpm": "9296e5582106a8a578ec813ecbe64103fc52aaf6f70e517aafde347ded01488e",
+          "results/nats-debug-el10-rpm-proposal-4/rpmbuild/SRPMS/nats-server-2.14.7-1.qore.el10.src.rpm": "f08c8a52c3d2d2b249795462dd0978eded371f9df8b588ab4a321ddafb9870ac"
+        }
+      }
+    }
+  },
+  "index_proposal": {
+    "approval": {
+      "date": "2026-10-04",
+      "decision": "I accept the debugger proposals; what's next?",
+      "scope": "Use DWARF4 for Leap NATS build/check and omit only Fedora NATS optional GDB index, retaining full DWARF, packaged source and DWZ."
+    },
+    "scope": "Fedora NATS only: undefine _include_gdb_index, retaining DWZ, full DWARF and debugsource. Other targets retain their index policy.",
+    "tradeoff": "GDB initially reads full DWARF instead of a precomputed index; first symbol loading can be slower.",
+    "spec": "work/nats-debug-proposal-4/nats-server.spec",
+    "control": "results/nats-debug-fedora-index-control-1/status.json",
+    "standalone": "results/nats-debug-fedora-index-control-2",
+    "installed": "results/nats-debug-fedora-installed-3/status.json",
+    "preserved_dwarf_sections": {
+      ".debug_aranges": "1f7098196ad61d7992f1c56daf9b6481da2a171f9f18ddbff527fb8dfd88fd79",
+      ".debug_info": "18a72509ec65c6f79a3bc8531428482e3886ece91be4691034b181dd685368ae",
+      ".debug_abbrev": "68691275b949fe255ecc8c8b81692f2ea1189e3efb09191ad510055a6ba51d3b",
+      ".debug_line": "841793232472784c37c9f8fae21ae55819954a5052fb1d7ba49c7a03d882009b",
+      ".debug_frame": "52c7573837c50d68e9a7a90fcfbe135b1eba8308b1e2a25cd6ce8af6235f7210",
+      ".debug_str": "0a6bc423b71c55417e6c742c9c2028fb20d2767287edc31a70955bde103d9db1",
+      ".debug_loc": "022344068a0f1dc8e89ab61f8f5df689362809ac6640784809da103d8a896ca9",
+      ".debug_ranges": "d15a3c90be63be69bfe516165dae22b6db2deb4f0bde82f5d4bea3a1537c5609",
+      ".debug_line_str": "f785961b65b745f7b5711632e807b80cddaa588906930b1fbe4d1430370f0a19",
+      ".debug_loclists": "0b34e4d24304969b3db6b6c1fa1242e9b529596b8ad83c741323b3623d5570b3",
+      ".debug_rnglists": "8cbe814a666086e19f59328716bc449d5497b563745f0dd7ca5c73f8bfb54904",
+      ".debug_gdb_scripts": "559edef1eb0a98ef9e332e227436d743dbe24a5c84cdb7b83782573315ee42ac"
+    }
+  },
+  "applied_recipe_matches_tested_proposal": "The approved debugger settings were applied and qualified with the frozen format6 recipe. Candidate20 carries them forward alongside the subsequently qualified functional/test patches; the complete candidate20 RPM checks failed; see evidence/nats-candidate20-review-20261005.json.",
+  "rpm_format6": {
+    "scope": "Full RPM build/debug postprocessing with --nocheck; installed artifact checks do not replace final full upstream qualification.",
+    "spec": "work/nats-format-6/nats-server.spec",
+    "spec_sha256": "ab0db11de926caca09afa003c750e3f0630511689dda5beabab7116dadd411dc",
+    "targets": {
+      "fedora": {
+        "build_status": "results/nats-debug-fedora-rpm-format-6/status.json",
+        "installed_status": "results/nats-debug-fedora-format-installed-6/status.json",
+        "content_checks": {
+          "vendor_notice_files": 12,
+          "all_license_files": 14,
+          "unique_license_data": 6,
+          "manual": "/usr/share/man/man1/nats-server.1.gz",
+          "manual_sha256": "b45f31b3d236ccb8218e50b98cf4c551671d29e229961d0251c782dcfcde2975"
+        }
+      },
+      "leap": {
+        "build_status": "results/nats-debug-leap-rpm-format-6/status.json",
+        "installed_status": "results/nats-debug-leap-format-installed-6/status.json",
+        "content_checks": {
+          "vendor_notice_files": 12,
+          "all_license_files": 14,
+          "unique_license_data": 6,
+          "manual": "/usr/share/man/man1/nats-server.1.gz",
+          "manual_sha256": "b45f31b3d236ccb8218e50b98cf4c551671d29e229961d0251c782dcfcde2975"
+        }
+      },
+      "el10": {
+        "build_status": "results/nats-debug-el10-rpm-format-6/status.json",
+        "installed_status": "results/nats-debug-el10-format-installed-6/status.json",
+        "content_checks": {
+          "vendor_notice_files": 12,
+          "all_license_files": 14,
+          "unique_license_data": 6,
+          "manual": "/usr/share/man/man1/nats-server.1.gz",
+          "manual_sha256": "b45f31b3d236ccb8218e50b98cf4c551671d29e229961d0251c782dcfcde2975"
+        }
+      }
+    },
+    "lint": {
+      "fedora": "All four RPMs: zero errors or warnings. results/nats-format6-fedora-rpmlint.log",
+      "leap": "Source and runtime RPMs under official OBS scope: zero errors or warnings. results/nats-format6-leap-rpmlint-obs-scope.log",
+      "leap_harness_correction": "The initial direct invocation also passed debug RPMs to generic binary checks, yielding no-binary and unstripped-binary-or-object. OBS recipe_run_rpmlint excludes debuginfo/debugsource RPMs. The corrected invocation matches that existing policy; no package filter was added. Installed GDB, RPM verification and source checks separately cover debug artifacts.",
+      "policy_source": "https://github.com/openSUSE/obs-build/blob/master/build-recipe-spec#L321-L346"
+    },
+    "source_url": "Source1 identifies the OBS-hosted generated source archive. The package has not yet been uploaded; verify the URL and pinned archive digest after upload before distribution."
+  },
+  "superseded_working_tree_recipe_sha256": {
+    "path_at_measurement": "dependencies/nats-server.spec",
+    "sha256": "85da7b893afa11c4644b5d243579f81872236dfb340ad884f81e5faed3d50192",
+    "scope": "Historical intermediate recipe digest; later format6 and candidate20 recipes supersede this working-tree file. It is not a claim about current file contents."
+  },
+  "current_recipe_candidate": {
+    "spec": "work/nats-server-candidate-20/nats-server.spec",
+    "sha256": "7873fc55cf3eced4a607e2be5a272f7bcc2c2231845a460519a9b99705391c24",
+    "status": "full RPM checks failed; no final installed/artifact qualification"
+  }
+}

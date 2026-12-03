@@ -1,0 +1,16 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/websocket_test.go
++++ b/server/websocket_test.go
+@@ -2951,6 +2951,12 @@
+ 	checkInfo([]string{"host1:1234"})
+ 
+ 	// Restart with another advertise and check that it gets updated
++	// The advertisement is independent of the listener ports. The previous
++	// ephemeral ports were released and may already belong to another socket.
++	o2.Port = -1
++	o2.Cluster.Port = -1
++	o2.HTTPPort = -1
++	o2.Websocket.Port = -1
+ 	o2.Websocket.Advertise = "host3:9012"
+ 	s2 = RunServer(o2)
+ 	defer s2.Shutdown()

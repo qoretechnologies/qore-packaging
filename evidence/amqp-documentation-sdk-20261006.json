@@ -1,0 +1,342 @@
+{
+  "schema": 1,
+  "date": "2026-10-06",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Candidate SDK documentation fixes and AMQP source/example tests pass. Canonical core release 22 RPM rebuild and connected AMQP qualification remain pending.",
+  "root_causes": [
+    "SDK 21 renders a final native documentation pass only; current AMQP user-module pages also reference their peers. Import tags must be complete and immutable during final passes.",
+    "AMQP cookbook tests replaced QORE_MODULE_DIR, losing the SDK dependency paths while QORE_MODULE_DIR_ONLY=1 remained active. Preserve inherited paths after the local checkout paths."
+  ],
+  "upstream_sdk_base": "d58eec0b2ab721ef5da0e2136c4cddb3579874e2",
+  "upstream_backport_inputs": [
+    "e5de13b84",
+    "434033d221934dd5bc90f40c2f08ebf1a7d9b914"
+  ],
+  "backport_scope": "CMake documentation helpers and templates, including atomic generated inputs, isolated module output paths, SDK-relative assets and peer final passes. Automatic external native tag installation is outside this backport; existing manifests remain compatible. Its staging-path regression calls the public tag-install helper explicitly.",
+  "amqp_base": "ed8196ee7109228ea4a6d8d2efc29f1e9fde7814",
+  "sdk_tests": {
+    "results/qore-doc-sdk-final-test_module_doc_navigation-20261006.log": {
+      "tests": 2,
+      "exit_code": 0
+    },
+    "results/qore-doc-sdk-final-test_dox_generation-20261006.log": {
+      "tests": 1,
+      "exit_code": 0
+    },
+    "results/qore-doc-sdk-final-test_two_phase_docs-20261006.log": {
+      "tests": 7,
+      "exit_code": 0
+    },
+    "results/qore-doc-sdk-final-test_module_doc_sdk-20261006.log": {
+      "tests": 11,
+      "exit_code": 0
+    },
+    "results/qore-doc-sdk-final-test_user_module_resources-20261006.log": {
+      "tests": 6,
+      "exit_code": 0
+    },
+    "results/leap-amqp-sdk-docs-candidate3-20261006.log": {
+      "tests": 27,
+      "exit_code": 0
+    },
+    "results/el10-amqp-sdk-docs-candidate3-20261006.log": {
+      "tests": 27,
+      "exit_code": 0
+    },
+    "results/fedora-amqp-sdk-docs-candidate3-20261006.log": {
+      "tests": 27,
+      "exit_code": 0
+    }
+  },
+  "amqp_builds": {
+    "fedora": {
+      "build": {
+        "schema": 1,
+        "image": "sha256:3fb1e8eed178a6ab926026b190c01e1e1068677b1fd5d5ef2caea79b3f675565",
+        "source": {
+          "schema": 1,
+          "commit": "ed8196ee7109228ea4a6d8d2efc29f1e9fde7814",
+          "source_date_epoch": 1791125882,
+          "name": "qore-amqp-module",
+          "version": "1.0.0",
+          "exclusions": [],
+          "sources": {
+            "qore-amqp-module-1.0.0.tar.xz": "4f30acfca33a923632cba38e01f517159cfe5d342996c6bf4f8c3c5c2bf1437a",
+            "qore-amqp-module.spec": "b067691cfde531d757994b2d39b7576e77b18739e74922a45d9974d36bd4da9a",
+            "qore-amqp-module.changes": "5f37592d45067c002d59600031ffbadd062dc7dd96d722034b2273d48c64eb16"
+          },
+          "candidate": true,
+          "packaging_overlay": {
+            "qore-amqp-module.spec": "b067691cfde531d757994b2d39b7576e77b18739e74922a45d9974d36bd4da9a",
+            "rpm/README.rst": "024baa44886557685f171f7122809bfaa6fbb94120d23c4e35b1285e48421e8f",
+            "rpm/tests-installed-runtime": "0c79f8688509d7c4f224a96f2755e183ff35adefc9e5eb34c5d446511085c500"
+          },
+          "spec": "qore-amqp-module.spec",
+          "qualification_source_overlay": {
+            "test/test_docs.py": "d1bc3be9f57c294bbde990d0c3ab3a9d1cd0fd94c97e157a3bfc9e07d02c426e",
+            "README.md": "c1a3435a20b762fee2c17e3013e0e497364cc8635d2d6fe12d20bb2420ac89c9"
+          }
+        },
+        "jobs": 2,
+        "network": "none",
+        "command": [
+          "docker",
+          "run",
+          "--rm",
+          "--init",
+          "--network",
+          "none",
+          "--hostname",
+          "qore-rpm-builder",
+          "--user",
+          "1019:100",
+          "-e",
+          "HOME=/work/home",
+          "-e",
+          "SOURCE_DATE_EPOCH=1791125882",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/work/amqp-metadata-candidate2-20261006:/sources:ro",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/results/fedora-amqp-metadata-sdk-docs3-20261006:/work",
+          "sha256:3fb1e8eed178a6ab926026b190c01e1e1068677b1fd5d5ef2caea79b3f675565",
+          "sh",
+          "-c",
+          "set -eu\nmkdir -p /work/home /work/rpmbuild\nrpm -qa --qf '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\\n' | sort > /work/installed-packages.txt\nexec rpmbuild \"$@\"\n",
+          "build-local",
+          "-ba",
+          "--define",
+          "_topdir /work/rpmbuild",
+          "--define",
+          "_sourcedir /sources",
+          "--define",
+          "_smp_build_ncpus 2",
+          "--define",
+          "_buildhost qore-rpm-builder",
+          "/sources/qore-amqp-module.spec"
+        ],
+        "source_only": false,
+        "tmpfs_mib": null,
+        "exit_code": 0,
+        "artifacts": {
+          "rpmbuild/RPMS/noarch/qore-amqp-module-doc-1.0.0-2.fc44.noarch.rpm": "f009c793233fa1ed9052b8a1b75018c634350b2d3212b59a1d7a6317e6448e97",
+          "rpmbuild/RPMS/x86_64/qore-amqp-module-1.0.0-2.fc44.x86_64.rpm": "e218c58e1126a38712d90fbb4a9a735b70092faab798e68b1451c4a51ab8e4b2",
+          "rpmbuild/RPMS/x86_64/qore-amqp-module-debuginfo-1.0.0-2.fc44.x86_64.rpm": "92b5eb1bdbdf88d83f5feba4ffaa0bda6afd16b172b9cf29808a119dcb419939",
+          "rpmbuild/RPMS/x86_64/qore-amqp-module-debugsource-1.0.0-2.fc44.x86_64.rpm": "203750f368af410383581aff0b3bf76485f4739f0e8c4d8827ccce3fcea9604a",
+          "rpmbuild/SRPMS/qore-amqp-module-1.0.0-2.fc44.src.rpm": "1c167e23d6d9b5f6e1f123f5994fb897b78a6aa3c56bf6caa505da37a9f6af0c"
+        }
+      },
+      "qunit_cases_including_explicit_skips": 74,
+      "assertions": 195,
+      "explicit_skips": 4,
+      "documentation_tests": 8
+    },
+    "leap": {
+      "build": {
+        "schema": 1,
+        "image": "sha256:130019beb0111064588a27892815f4017599f8cb95c937a24237e18f637348fa",
+        "source": {
+          "schema": 1,
+          "commit": "ed8196ee7109228ea4a6d8d2efc29f1e9fde7814",
+          "source_date_epoch": 1791125882,
+          "name": "qore-amqp-module",
+          "version": "1.0.0",
+          "exclusions": [],
+          "sources": {
+            "qore-amqp-module-1.0.0.tar.xz": "4f30acfca33a923632cba38e01f517159cfe5d342996c6bf4f8c3c5c2bf1437a",
+            "qore-amqp-module.spec": "b067691cfde531d757994b2d39b7576e77b18739e74922a45d9974d36bd4da9a",
+            "qore-amqp-module.changes": "5f37592d45067c002d59600031ffbadd062dc7dd96d722034b2273d48c64eb16"
+          },
+          "candidate": true,
+          "packaging_overlay": {
+            "qore-amqp-module.spec": "b067691cfde531d757994b2d39b7576e77b18739e74922a45d9974d36bd4da9a",
+            "rpm/README.rst": "024baa44886557685f171f7122809bfaa6fbb94120d23c4e35b1285e48421e8f",
+            "rpm/tests-installed-runtime": "0c79f8688509d7c4f224a96f2755e183ff35adefc9e5eb34c5d446511085c500"
+          },
+          "spec": "qore-amqp-module.spec",
+          "qualification_source_overlay": {
+            "test/test_docs.py": "d1bc3be9f57c294bbde990d0c3ab3a9d1cd0fd94c97e157a3bfc9e07d02c426e",
+            "README.md": "c1a3435a20b762fee2c17e3013e0e497364cc8635d2d6fe12d20bb2420ac89c9"
+          }
+        },
+        "jobs": 2,
+        "network": "none",
+        "command": [
+          "docker",
+          "run",
+          "--rm",
+          "--init",
+          "--network",
+          "none",
+          "--hostname",
+          "qore-rpm-builder",
+          "--user",
+          "1019:100",
+          "-e",
+          "HOME=/work/home",
+          "-e",
+          "SOURCE_DATE_EPOCH=1791125882",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/work/amqp-metadata-candidate2-20261006:/sources:ro",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/results/leap-amqp-metadata-sdk-docs3-20261006:/work",
+          "sha256:130019beb0111064588a27892815f4017599f8cb95c937a24237e18f637348fa",
+          "sh",
+          "-c",
+          "set -eu\nmkdir -p /work/home /work/rpmbuild\nrpm -qa --qf '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\\n' | sort > /work/installed-packages.txt\nexec rpmbuild \"$@\"\n",
+          "build-local",
+          "-ba",
+          "--define",
+          "_topdir /work/rpmbuild",
+          "--define",
+          "_sourcedir /sources",
+          "--define",
+          "_smp_build_ncpus 2",
+          "--define",
+          "_buildhost qore-rpm-builder",
+          "/sources/qore-amqp-module.spec"
+        ],
+        "source_only": false,
+        "tmpfs_mib": null,
+        "exit_code": 0,
+        "artifacts": {
+          "rpmbuild/RPMS/noarch/qore-amqp-module-doc-1.0.0-2.noarch.rpm": "559899f36fff50e26d9c7882f1f114787125073c84e7badb1f69c4575a8273c2",
+          "rpmbuild/RPMS/x86_64/qore-amqp-module-1.0.0-2.x86_64.rpm": "dfa1bb5cca53600764a944f693def7d8774de3abcc161dfe76eb8ae54a4e80da",
+          "rpmbuild/RPMS/x86_64/qore-amqp-module-debuginfo-1.0.0-2.x86_64.rpm": "5acd07a6182964016d06211b8c6ce269255d9e8c7b8c1ff4ba2f9af90947f18b",
+          "rpmbuild/RPMS/x86_64/qore-amqp-module-debugsource-1.0.0-2.x86_64.rpm": "7a696ada9f950c7c8a10a7213620203ec1ae1943e9061f1251ebf36571bc8859",
+          "rpmbuild/SRPMS/qore-amqp-module-1.0.0-2.src.rpm": "91dea3734407764e957014c22d1d66fd274e52dddd884b369282074ffb3e5333"
+        }
+      },
+      "qunit_cases_including_explicit_skips": 74,
+      "assertions": 195,
+      "explicit_skips": 4,
+      "documentation_tests": 8
+    },
+    "el10": {
+      "build": {
+        "schema": 1,
+        "image": "sha256:de378d676cc6e15cbc8299b834477987b4359a622008de59ca6b2f0e632ce2f6",
+        "source": {
+          "schema": 1,
+          "commit": "ed8196ee7109228ea4a6d8d2efc29f1e9fde7814",
+          "source_date_epoch": 1791125882,
+          "name": "qore-amqp-module",
+          "version": "1.0.0",
+          "exclusions": [],
+          "sources": {
+            "qore-amqp-module-1.0.0.tar.xz": "4f30acfca33a923632cba38e01f517159cfe5d342996c6bf4f8c3c5c2bf1437a",
+            "qore-amqp-module.spec": "b067691cfde531d757994b2d39b7576e77b18739e74922a45d9974d36bd4da9a",
+            "qore-amqp-module.changes": "5f37592d45067c002d59600031ffbadd062dc7dd96d722034b2273d48c64eb16"
+          },
+          "candidate": true,
+          "packaging_overlay": {
+            "qore-amqp-module.spec": "b067691cfde531d757994b2d39b7576e77b18739e74922a45d9974d36bd4da9a",
+            "rpm/README.rst": "024baa44886557685f171f7122809bfaa6fbb94120d23c4e35b1285e48421e8f",
+            "rpm/tests-installed-runtime": "0c79f8688509d7c4f224a96f2755e183ff35adefc9e5eb34c5d446511085c500"
+          },
+          "spec": "qore-amqp-module.spec",
+          "qualification_source_overlay": {
+            "test/test_docs.py": "d1bc3be9f57c294bbde990d0c3ab3a9d1cd0fd94c97e157a3bfc9e07d02c426e",
+            "README.md": "c1a3435a20b762fee2c17e3013e0e497364cc8635d2d6fe12d20bb2420ac89c9"
+          }
+        },
+        "jobs": 2,
+        "network": "none",
+        "command": [
+          "docker",
+          "run",
+          "--rm",
+          "--init",
+          "--network",
+          "none",
+          "--hostname",
+          "qore-rpm-builder",
+          "--user",
+          "1019:100",
+          "-e",
+          "HOME=/work/home",
+          "-e",
+          "SOURCE_DATE_EPOCH=1791125882",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/work/amqp-metadata-candidate2-20261006:/sources:ro",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/results/el10-amqp-metadata-sdk-docs3-20261006:/work",
+          "sha256:de378d676cc6e15cbc8299b834477987b4359a622008de59ca6b2f0e632ce2f6",
+          "sh",
+          "-c",
+          "set -eu\nmkdir -p /work/home /work/rpmbuild\nrpm -qa --qf '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\\n' | sort > /work/installed-packages.txt\nexec rpmbuild \"$@\"\n",
+          "build-local",
+          "-ba",
+          "--define",
+          "_topdir /work/rpmbuild",
+          "--define",
+          "_sourcedir /sources",
+          "--define",
+          "_smp_build_ncpus 2",
+          "--define",
+          "_buildhost qore-rpm-builder",
+          "/sources/qore-amqp-module.spec"
+        ],
+        "source_only": false,
+        "tmpfs_mib": null,
+        "exit_code": 0,
+        "artifacts": {
+          "rpmbuild/RPMS/noarch/qore-amqp-module-doc-1.0.0-2.el10.noarch.rpm": "1ce56ad62e89a8876e5cd329e16df4c23c2dd2416c37e5ec1004dac29b6e8a45",
+          "rpmbuild/RPMS/x86_64/qore-amqp-module-1.0.0-2.el10.x86_64.rpm": "adcf4bbd784b0723f9fc946e6e13b2b699765b5d213b919c93c0ec48c1ad9d24",
+          "rpmbuild/RPMS/x86_64/qore-amqp-module-debuginfo-1.0.0-2.el10.x86_64.rpm": "b98c564a9c15146c26cdc8979be0d4bc6fadacff5a2fd52d8c80f134dee16e86",
+          "rpmbuild/RPMS/x86_64/qore-amqp-module-debugsource-1.0.0-2.el10.x86_64.rpm": "1cc7442e269569ebdbe5b11cf78bbc55588350a7299cb630028c774aa6a5f906",
+          "rpmbuild/SRPMS/qore-amqp-module-1.0.0-2.el10.src.rpm": "571cddb958339a10b04ffd8b9b2c48f1a30f979a00b0df3cc0c708491d7326fa"
+        }
+      },
+      "qunit_cases_including_explicit_skips": 74,
+      "assertions": 195,
+      "explicit_skips": 4,
+      "documentation_tests": 8
+    }
+  },
+  "limitations": [
+    "Diagnostic images overlay the candidate SDK files; they are not qualified release 22 RPMs.",
+    "Broker and TLS integration tests explicitly skip because no broker is configured in offline source builds. Those checks and native/installed qualification remain release gates.",
+    "Current AMQP spec adds an explicit SDK capability; the capability-bearing canonical packages are still pending."
+  ],
+  "sha256": {
+    "results/qore-doc-sdk-final-test_module_doc_navigation-20261006.log": "1a6e37a623740bf9f8678373c558b6b2a57d894514cd3ac0d822b581aebe8fd4",
+    "results/qore-doc-sdk-final-test_dox_generation-20261006.log": "8c1a703bd26eae5fd425cdfa6d270b059befe3611d7a930acfcae59e231450a0",
+    "results/qore-doc-sdk-final-test_two_phase_docs-20261006.log": "0b33db3e162e78ee56d1c925e67a16ff9a5134e6f68bf38696e6bf4b947675d8",
+    "results/qore-doc-sdk-final-test_module_doc_sdk-20261006.log": "e9ad37be88fbe6d985290add0459e4c2736ee48d7059a18ba083a112d18cb2fa",
+    "results/qore-doc-sdk-final-test_user_module_resources-20261006.log": "e2fdc70d525dcc9588ed1d79ff9a4f1ff01c50a1d4a60f74322d9377a85fb53a",
+    "results/leap-amqp-sdk-docs-candidate3-20261006.log": "94626b17ab186515241dafcbc8763c1518ff2f90fdc18d329f0ea723e42cc7af",
+    "results/el10-amqp-sdk-docs-candidate3-20261006.log": "097d05ed5fb3cb35489c1cffc77e070572c2edd4a71911cd99d7caecd1048f5e",
+    "results/fedora-amqp-sdk-docs-candidate3-20261006.log": "da2299c79a8570fa64488324e533e3b3687cb35c854768ade09c2d5a78a31671",
+    "results/fedora-amqp-metadata-sdk-docs3-20261006/build.json": "58460178a761124544c8ec4258a63db0f4e4d0e85c223885f2e9b35c5608e5a7",
+    "results/fedora-amqp-metadata-sdk-docs3-20261006/build.log": "6b4a6ecd995e67ce5e08dffefad77720638fa572449c1dfb9a31d4d42a0c8bd9",
+    "results/leap-amqp-metadata-sdk-docs3-20261006/build.json": "b8677667107cce33332650f4cca64c54a444f248e4b7fb807880cf1119eb183b",
+    "results/leap-amqp-metadata-sdk-docs3-20261006/build.log": "0acaf1481dc8d297aa429ee8806f9717ff40944f81ed768e4de3cb51e930872d",
+    "results/el10-amqp-metadata-sdk-docs3-20261006/build.json": "e0342745554f16efba7a7dabea944ba03a265d0d98a4b01a713a537526768d8d",
+    "results/el10-amqp-metadata-sdk-docs3-20261006/build.log": "cecb6e5a392db2cec075bbcb13f3523246485202cfd73394427de5590d8c6d65"
+  },
+  "sdk_candidate_files": {
+    "cmake/QoreMacros.cmake": "aded37613429579339504760d61048b1e9dd5dc1da4159b10a2c300776cf1032",
+    "doxygen/Doxyfile.in": "e525f1c42a20fec67a08084b365335fc8de5a22e4c22eefde31f83e20e204c4f",
+    "doxygen/lang/Doxyfile.in": "82492094b288919799fecbbca46b37074f731571670ecbfefda55b99b896b070",
+    "doxygen/lang/Doxyfile.tmpl": "97e3e50c4558ffbab82b2860d9f62aa61ced71d99bd9ac5e2a958239fb4dea87",
+    "doxygen/lib/Doxyfile.in": "15466bc4faa1f7e099d7036fea9ba88501a51db0ad8a48e1192e6a147c9c9421",
+    "doxygen/lib/Doxyfile.tmpl": "878d61ab2f5c02b3597d856637ee9e034c6d2ff5b88b8501fe70d6310a6bf054",
+    "doxygen/modules/Doxyfile.cmake.in": "ce5f42a10b7f9f7ce6bdbaa691417f0a6c13b5e31153ecdb482834ef02dcd6d0",
+    "doxygen/modules/Doxyfile.in": "4c43f73e11e2e1c3370a034df11a9c0af01bb54e59d3d1ca4852abc6618ca949",
+    "doxygen/qlib/Doxyfile.cmake.tmpl": "1250a25d16faadfa50a863d8c70b869178a1b52c3e46a941b890c5cf3fec36a0",
+    "doxygen/qlib/Doxyfile.in": "b22f54beb944dc72943f73d9780988faa17aa5cae9a9feae3252145047abdcef",
+    "doxygen/qlib/Doxyfile.tmpl": "8203d6753266054c01de8752010ad9b1a083d04d64d1a02e6670ccf8f1cc4534",
+    "examples/test/cmake/test_module_doc_sdk.py": "21c5f4a9f1fcfd116d14ebb485881f4535e4639cd638a76959ccb49c71fef949",
+    "examples/test/cmake/test_two_phase_docs.py": "b1cb830f2b78523b0a84a46342ee747ccf79fb375e42f03f3830df888f351cef",
+    "examples/test/cmake/test_user_module_resources.py": "ac6c37c0f52225f6800ff303ba058bcc7593acf986062cdf8d78b0b805b17c38",
+    "qore.spec-multi": "57d64337748f452722673629f9af870af9cf13c3779b52ee0f209b942532ab26",
+    "rpm/README.rst": "3257c78a3754140c51d4cf44e29e78927a21a88fbc6995e188f9afdb94dbdcc5",
+    "examples/test/cmake/test_dox_generation.py": "0d84692c261988986cfa2d11693c4c2e465681d56eea2386674c358ca3134066",
+    "examples/test/cmake/test_module_doc_navigation.py": "1bdfafeb5d0b15d92e80b6bc3a9a6cee0eb3f23ee2efd09e949ab7190fd42943"
+  },
+  "amqp_candidate_files": {
+    "README.md": "a82b69e50acf809e15f369c835c019ced370f232c8fe271f33dc90fd76cf492c",
+    "qore-amqp-module.spec": "eb069ec2f75ab5c98bd5f6654654a820ecdc18a60fe1a557aca89fb0abfdac74",
+    "test/test_docs.py": "d1bc3be9f57c294bbde990d0c3ab3a9d1cd0fd94c97e157a3bfc9e07d02c426e"
+  }
+}

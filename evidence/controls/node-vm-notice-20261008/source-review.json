@@ -1,0 +1,24 @@
+{
+  "test/cctest/test_environment.cc": {
+    "sha256": "d997a32f4571663e70cacbf50c497f43e25f6acac9914e58f9c2ead33cf6583f",
+    "excerpts": [
+      {
+        "line": 80,
+        "text": "  Argv argv;\n  Env env {handle_scope, argv};\n\n  node::Environment* envi = *env;\n  envi->options()->experimental_vm_modules = true;\n\n  SetProcessExitHandler(*env, [&](node::Environment* env_, int exit_code) {\n    EXPECT_EQ(*env, env_);\n    EXPECT_EQ(exit_code, 0);"
+      },
+      {
+        "line": 141,
+        "text": "  Argv argv;\n  Env env {handle_scope, argv, node::EnvironmentFlags::kNoRegisterESMLoader};\n\n  node::Environment* envi = *env;\n  envi->options()->experimental_vm_modules = true;\n\n  SetProcessExitHandler(*env, [&](node::Environment* env_, int exit_code) {\n    EXPECT_EQ(*env, env_);\n    EXPECT_EQ(exit_code, 1);"
+      }
+    ]
+  },
+  "lib/internal/vm/module.js": {
+    "sha256": "577f18d85d67c5a80c46bd3e5880f8ab5b360edeff76e1c8f65c471b04e87eee",
+    "excerpts": [
+      {
+        "line": 112,
+        "text": "}\n\nclass Module {\n  constructor(options) {\n    emitExperimentalWarning('VM Modules');\n\n    if (new.target === Module) {\n      // eslint-disable-next-line no-restricted-syntax\n      throw new TypeError('Module is not a constructor');"
+      }
+    ]
+  }
+}

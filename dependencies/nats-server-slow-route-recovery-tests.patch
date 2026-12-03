@@ -1,0 +1,239 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/routes_test.go
++++ b/server/routes_test.go
+@@ -4668,129 +4668,125 @@
+ 	}
+ }
+ 
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++// Inject one partial write timeout, then hold the retry until the test has
++// observed the slow-consumer state. All successful bytes use the real route.
++type routeRecoveryWriter struct {
++	net.Conn
++	phase     atomic.Int32
++	retrying  chan struct{}
++	release   chan struct{}
++	retryOnce sync.Once
++}
++
++func (w *routeRecoveryWriter) Write(data []byte) (int, error) {
++	if len(data) == 0 {
++		return w.Conn.Write(data)
++	}
++	if w.phase.CompareAndSwap(1, 2) {
++		n, err := w.Conn.Write(data[:1])
++		if err != nil {
++			return n, err
++		}
++		return n, &net.OpError{Op: "write", Net: "tcp", Err: os.ErrDeadlineExceeded}
++	}
++	if w.phase.Load() == 2 {
++		w.retryOnce.Do(func() { close(w.retrying) })
++		<-w.release
++		w.phase.Store(3)
++	}
++	return w.Conn.Write(data)
++}
++
+ func TestRouteSlowConsumerRecover(t *testing.T) {
+ 	o1 := DefaultOptions()
+ 	o1.Cluster.PoolSize = -1
+ 	s1 := RunServer(o1)
+ 	defer s1.Shutdown()
+-
+-	rtt := 1500 * time.Nanosecond
+-	upRate := 1024 * 1024
+-	downRate := 128 * 1024
+-	np := createNetProxy(rtt, upRate, downRate, fmt.Sprintf("nats://127.0.0.1:%d", o1.Cluster.Port), true)
+-	defer np.stop()
+-
+ 	o2 := DefaultOptions()
+ 	o2.Cluster.PoolSize = -1
+-	o2.Routes = RoutesFromStr(np.routeURL())
++	o2.Routes = RoutesFromStr(fmt.Sprintf("nats://127.0.0.1:%d", o1.Cluster.Port))
+ 	s2 := RunServer(o2)
+ 	defer s2.Shutdown()
+-
+ 	checkClusterFormed(t, s1, s2)
+ 
+-	changeWriteDeadline := func(s *Server, duration time.Duration) {
+-		s.mu.Lock()
+-		for _, cl := range s.routes {
+-			for _, c := range cl {
+-				c.mu.Lock()
+-				c.out.wdl = duration
+-				c.mu.Unlock()
+-			}
+-		}
+-		s.mu.Unlock()
+-	}
+-	hasSlowConsumerRoutes := func(s *Server) bool {
+-		var sc bool
+-		s.mu.Lock()
+-	Loop:
+-		for _, cl := range s.routes {
+-			for _, c := range cl {
+-				c.mu.Lock()
+-				sc = c.flags.isSet(isSlowConsumer)
+-				c.mu.Unlock()
+-				if sc {
+-					break Loop
+-				}
+-			}
+-		}
+-		s.mu.Unlock()
+-		return sc
+-	}
+-
+-	// Start with a shorter write deadline to cause errors
+-	// then bump it again later to let it recover.
+-	changeWriteDeadline(s1, 1*time.Second)
+-
+-	ncA, err := nats.Connect(s1.Addr().String())
++	ncA := natsConnect(t, s1.ClientURL())
++	defer ncA.Close()
++	ncB := natsConnect(t, s2.ClientURL())
++	defer ncB.Close()
++
++	interest := make(chan bool, 2)
++	list := s1.GlobalAccount().sl
++	require_NoError(t, list.RegisterNotification("test", interest))
++	defer list.ClearNotification("test", interest)
++	sub, err := ncB.SubscribeSync("test")
+ 	require_NoError(t, err)
+-	defer ncA.Close()
+-
+-	ncB, err := nats.Connect(s2.Addr().String())
++	require_NoError(t, ncB.FlushTimeout(time.Second))
++	deadline := time.NewTimer(5 * time.Second)
++	defer deadline.Stop()
++	for ready := false; !ready; {
++		select {
++		case ready = <-interest:
++		case <-deadline.C:
++			t.Fatal("route did not receive subscription interest")
++		}
++	}
++
++	var routes []*client
++	s1.mu.RLock()
++	s1.forEachRoute(func(c *client) { routes = append(routes, c) })
++	s1.mu.RUnlock()
++	require_Equal(t, len(routes), 1)
++	route := routes[0]
++	writer := &routeRecoveryWriter{retrying: make(chan struct{}), release: make(chan struct{})}
++	var releaseOnce sync.Once
++	release := func() { releaseOnce.Do(func() { close(writer.release) }) }
++	defer release()
++	route.mu.Lock()
++	writer.Conn = route.nc
++	route.nc = writer
++	writer.phase.Store(1)
++	route.mu.Unlock()
++
++	// Empty writes preserve net.Conn semantics without consuming the injected
++	// partial-write failure reserved for the real route payload.
++	n, err := writer.Write(nil)
+ 	require_NoError(t, err)
+-	defer ncB.Close()
+-
+-	var wg sync.WaitGroup
+-	ncB.Subscribe("test", func(*nats.Msg) {
+-		ncB.Close()
+-	})
+-	ncB.Flush()
+-
+-	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+-	defer cancel()
+-
+-	go func() {
+-		var total int
+-		payload := bytes.Repeat([]byte("A"), 132*1024)
+-		for range time.NewTicker(30 * time.Millisecond).C {
+-			select {
+-			case <-ctx.Done():
+-				wg.Done()
+-				return
+-			default:
+-			}
+-			ncA.Publish("test", payload)
+-			ncA.Flush()
+-			total++
+-		}
+-	}()
+-	wg.Add(1)
+-
+-	checkFor(t, 20*time.Second, 2*time.Millisecond, func() error {
+-		if s1.NumRoutes() < 1 {
+-			return fmt.Errorf("No routes connected")
+-		}
+-		if !hasSlowConsumerRoutes(s1) {
+-			if s1.NumSlowConsumersRoutes() > 0 {
+-				// In case it has recovered already.
+-				return nil
+-			}
+-			return fmt.Errorf("Expected Slow Consumer routes")
+-		}
+-		return nil
+-	})
+-	cancel()
+-	changeWriteDeadline(s1, 5*time.Second)
+-	np.updateRTT(0)
+-	checkFor(t, 20*time.Second, 10*time.Millisecond, func() error {
+-		if s1.NumRoutes() < 1 {
+-			return fmt.Errorf("No routes connected")
+-		}
+-		if hasSlowConsumerRoutes(s1) {
+-			return fmt.Errorf("Expected Slow Consumer routes to recover")
+-		}
+-		return nil
+-	})
+-
+-	checkFor(t, 20*time.Second, 100*time.Millisecond, func() error {
+-		var got, expected int64
+-		got = int64(s1.NumSlowConsumersRoutes())
+-		expected = 1
+-		if got != expected {
+-			return fmt.Errorf("got: %d, expected: %d", got, expected)
+-		}
+-		return nil
+-	})
+-	wg.Wait()
++	require_Equal(t, n, 0)
++	require_Equal(t, writer.phase.Load(), int32(1))
++	payload := bytes.Repeat([]byte("A"), 132*1024)
++	require_NoError(t, ncA.Publish("test", payload))
++	require_NoError(t, ncA.FlushTimeout(time.Second))
++	select {
++	case <-writer.retrying:
++	case <-deadline.C:
++		t.Fatal("route did not retry the partial write timeout")
++	}
++	route.mu.Lock()
++	slow, closed := route.flags.isSet(isSlowConsumer), route.isClosed()
++	route.mu.Unlock()
++	require_True(t, slow)
++	require_False(t, closed)
++	require_Equal(t, s1.NumSlowConsumersRoutes(), uint64(1))
++	release()
++
++	msg, err := sub.NextMsg(5 * time.Second)
++	require_NoError(t, err)
++	require_True(t, bytes.Equal(msg.Data, payload))
++	// A second successful flush establishes that the first recovery flush has
++	// finished updating route state before we inspect it.
++	require_NoError(t, ncA.Publish("test", []byte("after recovery")))
++	require_NoError(t, ncA.FlushTimeout(time.Second))
++	msg, err = sub.NextMsg(5 * time.Second)
++	require_NoError(t, err)
++	require_Equal(t, string(msg.Data), "after recovery")
++	route.mu.Lock()
++	slow, closed = route.flags.isSet(isSlowConsumer), route.isClosed()
++	route.mu.Unlock()
++	require_False(t, slow)
++	require_False(t, closed)
++	require_Equal(t, s1.NumRoutes(), 1)
++	require_Equal(t, s1.NumSlowConsumersRoutes(), uint64(1))
+ }
+ 
+ func TestRouteNoLeakOnAuthTimeout(t *testing.T) {

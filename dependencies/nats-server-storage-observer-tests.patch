@@ -1,0 +1,50 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/jetstream_replica_fixture_test.go
++++ b/server/jetstream_replica_fixture_test.go
+@@ -16,12 +16,34 @@
+ 	stored := make(chan struct{})
+ 	var once sync.Once
+ 	store := mset.Store()
+-	store.RegisterStorageUpdates(func(msgs, bytes int64, seq uint64, subject string) {
+-		mset.storeUpdates(msgs, bytes, seq, subject)
++	// Swap the callback under the store lock. RegisterStorageUpdates on a
++	// file store replays its initial byte count; re-registering an observer
++	// would count existing bytes again in account usage.
++	var original StorageUpdateHandler
++	callback := func(msgs, bytes int64, seq uint64, subject string) {
++		if original != nil {
++			original(msgs, bytes, seq, subject)
++		}
+ 		if msgs > 0 && seq >= sequence {
+ 			once.Do(func() { close(stored) })
+ 		}
+-	})
++	}
++	var restore func()
++	switch st := store.(type) {
++	case *fileStore:
++		st.mu.Lock()
++		original, st.scb = st.scb, callback
++		st.mu.Unlock()
++		restore = func() { st.mu.Lock(); st.scb = original; st.mu.Unlock() }
++	case *memStore:
++		st.mu.Lock()
++		original, st.scb = st.scb, callback
++		st.mu.Unlock()
++		restore = func() { st.mu.Lock(); st.scb = original; st.mu.Unlock() }
++	default:
++		t.Fatalf("unsupported storage observer type %T", store)
++	}
++
+ 	var state StreamState
+ 	store.FastState(&state)
+ 	if state.LastSeq >= sequence {
+@@ -29,7 +51,7 @@
+ 	}
+ 	return func() {
+ 		t.Helper()
+-		defer store.RegisterStorageUpdates(mset.storeUpdates)
++		defer restore()
+ 		timer := time.NewTimer(10 * time.Second)
+ 		defer timer.Stop()
+ 		select {

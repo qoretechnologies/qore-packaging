@@ -1,0 +1,80 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Diagnostic control only; excluded from the RPM patch list.
+--- a/server/jetstream_test.go
++++ b/server/jetstream_test.go
+@@ -25498,3 +25498,75 @@
+ 			friendlyBytes(int64(written)), friendlyBytes(before), friendlyBytes(after))
+ 	}
+ }
++
++// This control uses real client/server messages and completion events. It does
++// not attempt to recreate the original cluster's exact replication schedule.
++func TestRPMFetchBatchCompletenessControl(t *testing.T) {
++	for _, mode := range []string{"partial", "complete", "deadline"} {
++		t.Run(mode, func(t *testing.T) {
++			s := RunBasicJetStreamServer(t)
++			defer s.Shutdown()
++			nc, js := jsClientConnect(t, s)
++			defer nc.Close()
++			_, err := js.AddStream(&nats.StreamConfig{Name: "TEST", Subjects: []string{"messages"}})
++			require_NoError(t, err)
++			sub, err := js.PullSubscribe("messages", "consumer")
++			require_NoError(t, err)
++			publish := func(begin, end int) {
++				for i := begin; i < end; i++ {
++					_, err := js.Publish("messages", []byte{byte(i)})
++					require_NoError(t, err)
++				}
++			}
++			publish(0, 2)
++			if mode == "partial" {
++				messages, err := sub.Fetch(5, nats.MaxWait(time.Second))
++				require_NoError(t, err)
++				require_Len(t, len(messages), 2)
++				publish(2, 5)
++				rest, err := sub.Fetch(3, nats.MaxWait(time.Second))
++				require_NoError(t, err)
++				messages = append(messages, rest...)
++				require_Len(t, len(messages), 5)
++				for i, message := range messages {
++					require_Equal(t, string(message.Data), string([]byte{byte(i)}))
++					require_NoError(t, message.AckSync())
++				}
++				return
++			}
++			budget := time.Second
++			if mode == "deadline" {
++				budget = 100 * time.Millisecond
++			}
++			batch, err := sub.FetchBatch(5, nats.MaxWait(budget))
++			require_NoError(t, err)
++			var messages []*nats.Msg
++			for i := 0; i < 2; i++ {
++				message, ok := <-batch.Messages()
++				require_True(t, ok)
++				messages = append(messages, message)
++			}
++			if mode == "complete" {
++				// The first two deliveries complete before the remaining messages
++				// even exist, proving that this request survives a partial batch.
++				publish(2, 5)
++			}
++			for message := range batch.Messages() {
++				messages = append(messages, message)
++			}
++			if mode == "deadline" {
++				require_Len(t, len(messages), 2)
++				// Normal server-side expiry closes the batch without an API error.
++			// The unchanged exact-count assertion is what rejects missing messages.
++			require_NoError(t, batch.Error())
++			} else {
++				require_NoError(t, batch.Error())
++				require_Len(t, len(messages), 5)
++			}
++			for i, message := range messages {
++				require_Equal(t, string(message.Data), string([]byte{byte(i)}))
++				require_NoError(t, message.AckSync())
++			}
++		})
++	}
++}

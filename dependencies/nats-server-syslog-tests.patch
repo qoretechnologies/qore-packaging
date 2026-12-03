@@ -1,0 +1,121 @@
+Subject: Make local syslog tests own an unprivileged Unix socket
+
+RPM build roots do not provide a system syslog daemon. Keep the public
+constructor equivalent to syslog.New, and test its shared implementation
+with a private Unix datagram fixture, including priorities and filtering.
+
+--- a/logger/syslog.go
++++ b/logger/syslog.go
+@@ -1,4 +1,4 @@
+-// Copyright 2012-2025 The NATS Authors
++// Copyright 2012-2026 The NATS Authors
+ // Licensed under the Apache License, Version 2.0 (the "License");
+ // you may not use this file except in compliance with the License.
+ // You may obtain a copy of the License at
+@@ -52,7 +52,13 @@
+ 
+ // NewSysLogger creates a new system logger
+ func NewSysLogger(debug, trace bool) *SysLogger {
+-	w, err := syslog.New(syslog.LOG_DAEMON|syslog.LOG_NOTICE, GetSysLoggerTag())
++	return newSysLogger(debug, trace, "", "")
++}
++
++// newSysLogger permits a private Unix socket in tests. Empty network/address
++// retain log/syslog.New's platform default endpoint and priority.
++func newSysLogger(debug, trace bool, network, address string) *SysLogger {
++	w, err := syslog.Dial(network, address, syslog.LOG_DAEMON|syslog.LOG_NOTICE, GetSysLoggerTag())
+ 	if err != nil {
+ 		log.Fatalf("error connecting to syslog: %q", err.Error())
+ 	}
+--- a/logger/syslog_test.go
++++ b/logger/syslog_test.go
+@@ -1,4 +1,4 @@
+-// Copyright 2012-2025 The NATS Authors
++// Copyright 2012-2026 The NATS Authors
+ // Licensed under the Apache License, Version 2.0 (the "License");
+ // you may not use this file except in compliance with the License.
+ // You may obtain a copy of the License at
+@@ -29,7 +29,7 @@
+ var serverFQN string
+ 
+ func TestSysLogger(t *testing.T) {
+-	logger := NewSysLogger(false, false)
++	logger, conn := localSysLogger(t, false, false)
+ 
+ 	if logger.debug {
+ 		t.Fatalf("Expected %t, received %t\n", false, logger.debug)
+@@ -38,10 +38,17 @@
+ 	if logger.trace {
+ 		t.Fatalf("Expected %t, received %t\n", false, logger.trace)
+ 	}
++	// Disabled messages must not precede the notice in the datagram queue.
++	logger.Debugf("hidden debug")
++	logger.Tracef("hidden trace")
++	logger.Noticef("notice %s", "value")
++	expectLocalSyslog(t, conn, 29, "notice value\n")
++	logger.Warnf("warning")
++	expectLocalSyslog(t, conn, 28, "warning\n")
+ }
+ 
+ func TestSysLoggerWithDebugAndTrace(t *testing.T) {
+-	logger := NewSysLogger(true, true)
++	logger, conn := localSysLogger(t, true, true)
+ 
+ 	if !logger.debug {
+ 		t.Fatalf("Expected %t, received %t\n", true, logger.debug)
+@@ -50,6 +57,55 @@
+ 	if !logger.trace {
+ 		t.Fatalf("Expected %t, received %t\n", true, logger.trace)
+ 	}
++	logger.Debugf("debug %d", 7)
++	expectLocalSyslog(t, conn, 31, "debug 7\n")
++	logger.Tracef("trace")
++	expectLocalSyslog(t, conn, 29, "trace\n")
++	logger.Errorf("error")
++	expectLocalSyslog(t, conn, 27, "error\n")
++	logger.Fatalf("critical")
++	expectLocalSyslog(t, conn, 26, "critical\n")
++}
++
++func localSysLogger(t *testing.T, debug, trace bool) (*SysLogger, *net.UnixConn) {
++	t.Helper()
++	// Keep the socket pathname below sockaddr_un's limit even when the Go test
++	// temporary directory is nested deeply below an RPM build root.
++	dir, err := os.MkdirTemp("/tmp", "nats-syslog-")
++	if err != nil {
++		t.Fatal(err)
++	}
++	t.Cleanup(func() {
++		if err := os.RemoveAll(dir); err != nil {
++			t.Error(err)
++		}
++	})
++	address := filepath.Join(dir, "log")
++	conn, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: address, Net: "unixgram"})
++	if err != nil {
++		t.Fatal(err)
++	}
++	t.Cleanup(func() { conn.Close() })
++	logger := newSysLogger(debug, trace, "unixgram", address)
++	t.Cleanup(func() { logger.writer.Close() })
++	return logger, conn
++}
++
++func expectLocalSyslog(t *testing.T, conn *net.UnixConn, priority int, text string) {
++	t.Helper()
++	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
++		t.Fatal(err)
++	}
++	var buffer [4096]byte
++	n, _, err := conn.ReadFromUnix(buffer[:])
++	if err != nil {
++		t.Fatal(err)
++	}
++	line := string(buffer[:n])
++	if !strings.HasPrefix(line, fmt.Sprintf("<%d>", priority)) {
++		t.Fatalf("Unexpected syslog priority in %q", line)
++	}
++	expectSyslogOutput(t, line, text)
+ }
+ 
+ func testTag(t *testing.T, exePath, expected string) {

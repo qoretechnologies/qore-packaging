@@ -1,0 +1,319 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/filestore.go
++++ b/server/filestore.go
+@@ -13355,22 +13355,25 @@
+ ////////////////////////////////////////////////////////////////////////////////
+ 
+ type consumerFileStore struct {
+-	mu      sync.Mutex
+-	fs      *fileStore
+-	cfg     *FileConsumerInfo
+-	prf     keyGen
+-	aek     cipher.AEAD
+-	name    string
+-	odir    string
+-	ifn     string
+-	hh      *highwayhash.Digest64
+-	state   ConsumerState
+-	fch     chan struct{}
+-	qch     chan struct{}
+-	flusher bool
+-	writing bool
+-	dirty   bool
+-	closed  bool
++	mu       sync.Mutex
++	fs       *fileStore
++	cfg      *FileConsumerInfo
++	prf      keyGen
++	aek      cipher.AEAD
++	name     string
++	odir     string
++	ifn      string
++	hh       *highwayhash.Digest64
++	state    ConsumerState
++	fch      chan struct{}
++	qch      chan struct{}
++	flusher  bool
++	writing  bool
++	dirty    bool
++	closed   bool
++	fdone    chan struct{} // Closed only after the consumer flusher has exited.
++	stopDone chan struct{} // Joins concurrent Stop calls, including the final write.
++	stopErr  error
+ }
+ 
+ func (fs *fileStore) ConsumerStore(name string, created time.Time, cfg *ConsumerConfig) (ConsumerStore, error) {
+@@ -13500,12 +13503,16 @@
+ 		return nil, err
+ 	}
+ 
+-	// Assign to filestore.
++	// Initialize completion and capture the worker channels before publishing
++	// the consumer. Concurrent stream shutdown can close and clear o.qch as
++	// soon as AddConsumer returns, even before the worker starts.
++	o.fdone = make(chan struct{})
++	fch, qch := o.fch, o.qch
+ 	if err = fs.AddConsumer(o); err != nil {
+ 		return nil, err
+ 	}
+ 
+-	go o.flushLoop(o.fch, o.qch)
++	go o.flushLoop(fch, qch)
+ 	return o, nil
+ }
+ 
+@@ -13603,7 +13610,10 @@
+ func (o *consumerFileStore) flushLoop(fch, qch chan struct{}) {
+ 
+ 	o.setInFlusher()
+-	defer o.clearInFlusher()
++	defer func() {
++		o.clearInFlusher()
++		close(o.fdone)
++	}()
+ 
+ 	// Maintain approximately 10 updates per second per consumer under load.
+ 	const minTime = 100 * time.Millisecond
+@@ -14383,56 +14393,54 @@
+ func (o *consumerFileStore) Stop() error {
+ 	o.mu.Lock()
+ 	if o.closed {
++		done := o.stopDone
+ 		o.mu.Unlock()
+-		return nil
++		if done != nil {
++			<-done
++		}
++		o.mu.Lock()
++		err := o.stopErr
++		o.mu.Unlock()
++		return err
+ 	}
+ 	if o.qch != nil {
+ 		close(o.qch)
+ 		o.qch = nil
+ 	}
+ 
+-	var err error
+-	var buf []byte
+-
+-	if o.dirty {
+-		// Make sure to write this out..
+-		if buf, err = o.encodeState(); err == nil && len(buf) > 0 {
+-			if o.aek != nil {
+-				if buf, err = o.encryptState(buf); err != nil {
+-					o.mu.Unlock()
+-					return err
+-				}
+-			}
+-		}
+-	}
+-
++	// A flusher clears dirty before doing I/O. Capture the final state even
++	// when a snapshot is in flight, then join the worker before replacing it.
++	// This also covers updates made between a worker's snapshot and its write.
++	buf, err := o.encodeState()
++	if err == nil && len(buf) > 0 && o.aek != nil {
++		buf, err = o.encryptState(buf)
++	}
+ 	o.odir = _EMPTY_
+ 	o.closed = true
++	o.stopDone = make(chan struct{})
+ 	ifn, fs := o.ifn, o.fs
+ 	o.mu.Unlock()
+ 
+-	if err = fs.RemoveConsumer(o); err != nil {
+-		return err
+-	}
+-
+-	if len(buf) > 0 {
+-		o.waitOnFlusher()
+-		err = o.fs.writeFileWithOptionalSync(ifn, buf, defaultFilePerms)
+-	}
++	o.waitOnFlusher()
++	if removeErr := fs.RemoveConsumer(o); err == nil {
++		err = removeErr
++	}
++	if err == nil && len(buf) > 0 {
++		err = fs.writeFileWithOptionalSync(ifn, buf, defaultFilePerms)
++	}
++	o.mu.Lock()
++	o.stopErr = err
++	close(o.stopDone)
++	o.mu.Unlock()
+ 	return err
+ }
+ 
+ func (o *consumerFileStore) waitOnFlusher() {
+-	if !o.inFlusher() {
+-		return
+-	}
+-
+-	timeout := time.Now().Add(100 * time.Millisecond)
+-	for time.Now().Before(timeout) {
+-		if !o.inFlusher() {
+-			return
+-		}
+-		time.Sleep(10 * time.Millisecond)
++	o.mu.Lock()
++	done := o.fdone
++	o.mu.Unlock()
++	if done != nil {
++		<-done
+ 	}
+ }
+ 
+@@ -14461,6 +14469,8 @@
+ 	o.closed = true
+ 	fs := o.fs
+ 	o.mu.Unlock()
++
++	o.waitOnFlusher()
+ 
+ 	// If our stream was not deleted this will remove the directories.
+ 	if odir != _EMPTY_ && !streamDeleted {
+--- a/server/filestore_test.go
++++ b/server/filestore_test.go
+@@ -41,6 +41,7 @@
+ 	"sync"
+ 	"sync/atomic"
+ 	"testing"
++	"testing/synctest"
+ 	"time"
+ 	"unicode/utf8"
+ 	"unsafe"
+@@ -16531,3 +16532,134 @@
+ 	fs.syncMu.Unlock()
+ 	require_NoError(t, <-deleteDone)
+ }
++
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++// Hold real disk writes at the I/O semaphore. synctest.Wait establishes that
++// the writer and shutdown callers have blocked, without scheduler sleeps.
++func TestFileStoreConsumerStopJoinsWriter(t *testing.T) {
++	// The process-wide access-time service uses an external shutdown channel.
++	// Keep it outside synctest; each store still registers/unregisters normally.
++	ats.Register()
++	defer ats.Unregister()
++	for _, scenario := range []string{"inflight", "newer-state", "write-error", "delete"} {
++		t.Run(scenario, func(t *testing.T) {
++			testFileStoreAllPermutations(t, func(t *testing.T, fcfg FileStoreConfig) {
++				synctest.Test(t, func(t *testing.T) {
++					fs, err := newFileStoreWithCreated(fcfg, StreamConfig{Name: "join", Storage: FileStorage}, time.Now(), prf(&fcfg), nil)
++					require_NoError(t, err)
++					defer fs.Stop()
++					store, err := fs.ConsumerStore("c", time.Time{}, &ConsumerConfig{AckPolicy: AckExplicit})
++					require_NoError(t, err)
++					o := store.(*consumerFileStore)
++					defer o.Stop()
++					// Drain every disk permit before making the flusher runnable.
++					for range fs.dios.cap() {
++						fs.dios.acquire()
++					}
++					released := false
++					release := func() {
++						if !released {
++							released = true
++							for range fs.dios.cap() {
++								fs.dios.release()
++							}
++						}
++					}
++					defer release()
++					require_NoError(t, o.UpdateDelivered(1, 10, 1, time.Now().UnixNano()))
++					synctest.Wait()
++					o.mu.Lock()
++					writing, dirty := o.writing, o.dirty
++					o.mu.Unlock()
++					require_True(t, writing && !dirty)
++					if scenario == "newer-state" {
++						require_NoError(t, o.UpdateDelivered(2, 20, 1, time.Now().UnixNano()))
++					}
++					expected, err := o.State()
++					require_NoError(t, err)
++					if scenario == "write-error" {
++						// A directory cannot be atomically replaced by a state file.
++						require_NoError(t, os.Mkdir(o.ifn, 0700))
++					}
++					stopped := make(chan error, 2)
++					callers := 2
++					if scenario == "delete" {
++						callers = 1
++						go func() { stopped <- o.Delete() }()
++					} else {
++						for range callers {
++							go func() { stopped <- o.Stop() }()
++						}
++					}
++					synctest.Wait()
++					var premature []error
++					for len(stopped) > 0 {
++						premature = append(premature, <-stopped)
++					}
++					release()
++					errors := append([]error{}, premature...)
++					for len(errors) < callers {
++						errors = append(errors, <-stopped)
++					}
++					synctest.Wait()
++					require_Equal(t, len(premature), 0)
++					for _, err := range errors {
++						if scenario == "write-error" {
++							require_True(t, err != nil)
++						} else {
++							require_NoError(t, err)
++						}
++					}
++					if scenario == "write-error" {
++						require_True(t, o.Stop() != nil)
++						return
++					}
++					if scenario == "delete" {
++						_, err = os.Stat(filepath.Dir(o.ifn))
++						require_True(t, os.IsNotExist(err))
++						return
++					}
++					store, err = fs.ConsumerStore("c", time.Time{}, &ConsumerConfig{AckPolicy: AckExplicit})
++					require_NoError(t, err)
++					defer store.Stop()
++					actual, err := store.State()
++					require_NoError(t, err)
++					require_True(t, reflect.DeepEqual(actual, expected))
++				})
++			})
++		})
++	}
++}
++
++func TestFileStoreConsumerStopBeforeFlusherStarts(t *testing.T) {
++	ats.Register()
++	defer ats.Unregister()
++	synctest.Test(t, func(t *testing.T) {
++		fs, err := newFileStore(FileStoreConfig{StoreDir: t.TempDir()}, StreamConfig{Name: "early", Storage: FileStorage})
++		require_NoError(t, err)
++		defer fs.Stop()
++		dir := filepath.Join(fs.fcfg.StoreDir, consumerDir, "early")
++		require_NoError(t, os.MkdirAll(dir, defaultDirPerms))
++		o := &consumerFileStore{
++			fs: fs, cfg: &FileConsumerInfo{ConsumerConfig: ConsumerConfig{AckPolicy: AckExplicit}},
++			name: "early", odir: dir, ifn: filepath.Join(dir, consumerState),
++			fch: make(chan struct{}, 1), qch: make(chan struct{}), fdone: make(chan struct{}),
++			state: ConsumerState{Delivered: SequencePair{Consumer: 1, Stream: 10}},
++		}
++		fch, qch := o.fch, o.qch
++		require_NoError(t, fs.AddConsumer(o))
++		stopped := make(chan error, 1)
++		go func() { stopped <- o.Stop() }()
++		synctest.Wait()
++		premature := len(stopped) != 0
++		go o.flushLoop(fch, qch)
++		require_NoError(t, <-stopped)
++		require_False(t, premature)
++		buf, err := os.ReadFile(o.ifn)
++		require_NoError(t, err)
++		state, err := decodeConsumerState(buf)
++		require_NoError(t, err)
++		require_Equal(t, state.Delivered.Stream, 10)
++		require_False(t, o.inFlusher())
++	})
++}

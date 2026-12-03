@@ -1,0 +1,63 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Isolate consumer quorum loss from metadata-leader failover.
+--- a/server/jetstream_super_cluster_test.go
++++ b/server/jetstream_super_cluster_test.go
+@@ -6382,9 +6382,19 @@
+ 
+ 	// Take down two of the three peers we're moving to. The group can't shrink onto
+ 	// what's left without losing the ability to commit, so it must wait.
++	// Keep the metadata leader alive: this test isolates consumer quorum loss.
++	// Killing that leader can lose an assignment reconciliation request; the
++	// normal five-second retry then races this fixture's five-second assertion.
++	metaLeader := sc.leader()
++	require_NotNil(t, metaLeader)
++	targetNames := make([]string, len(target))
++	for i, peer := range target {
++		targetNames[i] = probe.serverNameForNode(peer)
++	}
++	victims := moveTestConsumerQuorumVictims(targetNames, metaLeader.Name())
++	require_Equal(t, len(victims), 2)
+ 	var down []string
+-	for _, p := range target[:2] {
+-		name := probe.serverNameForNode(p)
++	for _, name := range victims {
+ 		s := c2.serverByName(name)
+ 		require_NotNil(t, s)
+ 		s.Shutdown()
+@@ -6451,3 +6461,36 @@
+ 	require_NoError(t, err)
+ 	require_Equal(t, si.State.Msgs, uint64(10))
+ }
++
++// Select two target-cluster failures without also disrupting metadata leadership.
++func moveTestConsumerQuorumVictims(targets []string, metaLeader string) []string {
++	var victims []string
++	for _, name := range targets {
++		if name != metaLeader && len(victims) < 2 {
++			victims = append(victims, name)
++		}
++	}
++	return victims
++}
++
++func TestJetStreamConsumerQuorumFaultSelection(t *testing.T) {
++	targets := []string{"C2-S1", "C2-S2", "C2-S3"}
++	for _, leader := range []string{"C1-S1", "C2-S1", "C2-S2", "C2-S3"} {
++		t.Run(leader, func(t *testing.T) {
++			victims := moveTestConsumerQuorumVictims(targets, leader)
++			require_Equal(t, len(victims), 2)
++			require_Equal(t, slices.Contains(victims, leader), false)
++			require_NotEqual(t, victims[0], victims[1])
++			for _, name := range victims {
++				require_Equal(t, slices.Contains(targets, name), true)
++			}
++			// Two of the three destination peers are still down: destination quorum is lost.
++			require_Equal(t, len(targets)-len(victims), 1)
++		})
++	}
++	// A short input never silently claims it can inject two independent failures.
++	for _, targets := range [][]string{nil, {"C2-S1"}, {"C2-S1", "C2-S2"}} {
++		victims := moveTestConsumerQuorumVictims(targets, "C2-S1")
++		require_Equal(t, len(victims) < 2, true)
++	}
++}

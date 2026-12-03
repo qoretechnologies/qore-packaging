@@ -1,0 +1,51 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Keep corrupt-WAL recovery traffic on a surviving server and report errors on the correct subtest.
+--- a/server/jetstream_cluster_2_test.go
++++ b/server/jetstream_cluster_2_test.go
+@@ -9076,7 +9076,7 @@
+ }
+ 
+ func TestJetStreamClusterEncryptedReplicaRecoversFromCorruptKeyFile(t *testing.T) {
+-	test := func(truncateTo int64) {
++	test := func(t *testing.T, truncateTo int64) {
+ 		c := createJetStreamClusterWithTemplate(t, jsClusterEncryptedTempl, "C", 3)
+ 		defer c.shutdown()
+ 
+@@ -9105,6 +9105,14 @@
+ 		require_NoError(t, err)
+ 		rg := mset.raftGroup().Name
+ 		sd := nsl.getOpts().StoreDir
++		// Keep the storage-recovery publisher on a server that stays alive.
++		// Client reconnect behavior is independent of corrupt-WAL recovery.
++		leader := c.streamLeader(globalAccountName, "TEST")
++		require_NotNil(t, leader)
++		nc.Close()
++		nc, js = jsClientConnect(t, leader)
++		defer nc.Close()
++		ingress := nc.ConnectedServerId()
+ 		nsl.Shutdown()
+ 
+ 		// Truncate the WAL's key files, simulating an unsynced write.
+@@ -9117,9 +9125,11 @@
+ 		}
+ 
+ 		// Advance the stream while the follower is down, so it must catch up to return.
+-		for range 100 {
++		for index := range 100 {
+ 			_, err = js.Publish("foo", nil)
+-			require_NoError(t, err)
++			if err != nil {
++				t.Fatalf("post-shutdown publish %d failed: %v; prior ingress=%s victim=%s current ingress=%s status=%s", index, err, ingress, nsl.ID(), nc.ConnectedServerId(), nc.Status())
++			}
+ 		}
+ 		rs := c.restartServer(nsl)
+ 
+@@ -9141,7 +9151,7 @@
+ 	// 64-71 bytes passes the size check but fails to open/convert the key.
+ 	for _, size := range []int64{0, 70} {
+ 		t.Run(fmt.Sprintf("TruncateTo%d", size), func(t *testing.T) {
+-			test(size)
++			test(t, size)
+ 		})
+ 	}
+ }

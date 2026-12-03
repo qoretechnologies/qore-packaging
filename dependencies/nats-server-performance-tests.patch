@@ -1,0 +1,150 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Calibrate performance comparisons while retaining workloads and regression thresholds.
+--- a/server/norace_1_test.go
++++ b/server/norace_1_test.go
+@@ -5928,17 +5928,28 @@
+ 	})
+ 	require_NoError(t, err)
+ 
+-	_, err = js.AddConsumer("TEST", &nats.ConsumerConfig{
+-		Durable:   "c",
+-		AckPolicy: nats.AckExplicitPolicy,
+-	})
+-	require_NoError(t, err)
+-
+-	// Set baseline for time to delete so we can see linear increase as sequence numbers increase.
+-	start := time.Now()
+-	err = js.DeleteConsumer("TEST", "c")
+-	require_NoError(t, err)
+-	elapsed := time.Since(start)
++	// Compare calibrated per-operation costs, not two independently scheduled
++	// network round trips. Consumer creation remains outside the measurement.
++	deleteCost := func() time.Duration {
++		result := testing.Benchmark(func(b *testing.B) {
++			defer func() {
++				if b.Failed() {
++					t.Error("consumer deletion benchmark failed")
++				}
++			}()
++			for b.Loop() {
++				b.StopTimer()
++				_, err := js.AddConsumer("TEST", &nats.ConsumerConfig{
++					Durable: "c", AckPolicy: nats.AckExplicitPolicy,
++				})
++				require_NoError(b, err)
++				b.StartTimer()
++				require_NoError(b, js.DeleteConsumer("TEST", "c"))
++			}
++		})
++		return time.Duration(result.NsPerOp())
++	}
++	elapsed := deleteCost()
+ 
+ 	// Crank up sequence numbers.
+ 	msg := []byte(strings.Repeat("ZZZ", 128))
+@@ -5947,20 +5958,8 @@
+ 	}
+ 	nc.Flush()
+ 
+-	_, err = js.AddConsumer("TEST", &nats.ConsumerConfig{
+-		Durable:   "c",
+-		AckPolicy: nats.AckExplicitPolicy,
+-	})
+-	require_NoError(t, err)
+-
+-	// We have a bug that spins unecessarily through all the sequences from this consumer's
+-	// ackfloor(0) and the last sequence for the stream. We will detect by looking for the time
+-	// to delete being 100x more. Should be the same since both times no messages exist in the stream.
+-	start = time.Now()
+-	err = js.DeleteConsumer("TEST", "c")
+-	require_NoError(t, err)
+-
+-	if e := time.Since(start); e > 100*elapsed {
++	// Keep the original 100x regression bound and all five million sequences.
++	if e := deleteCost(); e > 100*elapsed {
+ 		t.Fatalf("Consumer delete took too long: %v vs baseline %v", e, elapsed)
+ 	}
+ }
+--- a/server/norace_2_test.go
++++ b/server/norace_2_test.go
+@@ -3050,34 +3050,52 @@
+ 			}
+ 		}
+ 
+-		// Now simulate a walk backwards as we currently do when searching for starting sequence numbers in sourced streams.
+-		preloadCaches()
+-		start := time.Now()
+-		var smv StoreMsg
+-		for seq := ss.LastSeq; seq > 0; seq-- {
+-			_, err := store.LoadMsg(seq, &smv)
+-			if err == errDeletedMsg || err == ErrStoreMsgNotFound {
+-				continue
+-			}
+-			require_NoError(t, err)
+-		}
+-		elapsed := time.Since(start)
+-
+-		// Now use the optimized load prev.
+-		preloadCaches()
+-		seq, seen := ss.LastSeq, 0
+-		start = time.Now()
+-		for {
+-			sm, _, err := store.LoadPrevMsg(_EMPTY_, false, seq, &smv)
+-			if err == ErrStoreEOF {
+-				break
+-			}
+-			require_NoError(t, err)
+-			seq = sm.seq - 1
+-			seen++
+-		}
+-		elapsedNew := time.Since(start)
+-		require_Equal(t, seen, 2)
++		// Calibrate each complete walk. A single wall-clock sample can measure
++		// descheduling or GC instead of the difference between the algorithms.
++		elapsed := time.Duration(testing.Benchmark(func(b *testing.B) {
++			defer func() {
++				if b.Failed() {
++					t.Error("reverse walk benchmark failed")
++				}
++			}()
++			preloadCaches()
++			for b.Loop() {
++				var smv StoreMsg
++				seen := 0
++				for seq := ss.LastSeq; seq > 0; seq-- {
++					_, err := store.LoadMsg(seq, &smv)
++					if err == errDeletedMsg || err == ErrStoreMsgNotFound {
++						continue
++					}
++					require_NoError(b, err)
++					seen++
++				}
++				require_Equal(b, seen, 2)
++			}
++		}).NsPerOp())
++		elapsedNew := time.Duration(testing.Benchmark(func(b *testing.B) {
++			defer func() {
++				if b.Failed() {
++					t.Error("reverse walk benchmark failed")
++				}
++			}()
++			preloadCaches()
++			for b.Loop() {
++				var smv StoreMsg
++				seq, seen := ss.LastSeq, 0
++				for {
++					sm, _, err := store.LoadPrevMsg(_EMPTY_, false, seq, &smv)
++					if err == ErrStoreEOF {
++						break
++					}
++					require_NoError(b, err)
++					seq = sm.seq - 1
++					seen++
++				}
++				require_Equal(b, seen, 2)
++			}
++		}).NsPerOp())
++		t.Logf("%T: previous=%v optimized=%v", store, elapsed, elapsedNew)
+ 
+ 		switch store.(type) {
+ 		case *memStore:

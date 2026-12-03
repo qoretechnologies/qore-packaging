@@ -1,0 +1,205 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe the exact server certificate rejection and cache state across TLS 1.3 completion ordering.
+--- a/test/ocsp_peer_test.go
++++ b/test/ocsp_peer_test.go
+@@ -1724,21 +1724,47 @@
+ 			}
+ 			content := test.config
+ 			conf := createConfFile(t, []byte(content))
+-			s, opts := RunServerWithConfig(conf)
++			observed := &ocspRejectionLogger{preserved: make(chan string, 1), rejected: make(chan string, 1)}
++			s, opts := RunServerWithConfigOverrides(conf, nil, func(s *server.Server) {
++				s.SetLogger(observed, true, false)
++			})
+ 			defer s.Shutdown()
+-			nc, err := nats.Connect(fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts...)
+-			if test.err == nil && err != nil {
+-				t.Errorf("Expected to connect, got %v", err)
+-			} else if test.err != nil && err == nil {
+-				t.Errorf("Expected error on connect")
+-			} else if test.err != nil && err != nil {
+-				// Error on connect was expected
+-				if test.err.Error() != err.Error() {
+-					t.Errorf("Expected error %s, got: %s", test.err, err)
+-				}
+-				return
+-			}
+-			defer nc.Close()
++			nc, err := ocspConnect(opts, fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts...)
++			if nc != nil {
++				defer nc.Close()
++			}
++			if test.err == nil {
++				if err != nil {
++					t.Fatalf("Expected to connect, got %v", err)
++				}
++				select {
++				case reason := <-observed.rejected:
++					t.Fatalf("Accepted client was rejected: %s", reason)
++				default:
++				}
++			} else {
++				if err == nil {
++					t.Fatal("Expected revoked client to be rejected")
++				}
++				// In TLS 1.3 the client's Handshake can finish before the server
++				// verifies its certificate. Its next I/O may see the alert or a
++				// closed connection. Join the server's actual rejection reason.
++				deadline := time.NewTimer(time.Duration(opts.TLSTimeout * float64(time.Second)))
++				defer deadline.Stop()
++				select {
++				case key := <-observed.preserved:
++					if key != "5xL/SuHl6JN0OmxrNMpzVMTA73JVYcRfGX8+HvJinEI=" {
++						t.Fatalf("Wrong preserved certificate: %s", key)
++					}
++				case <-deadline.C:
++					t.Fatalf("Revocation was not preserved; client error: %v", err)
++				}
++				select {
++				case <-observed.rejected:
++				case <-deadline.C:
++					t.Fatalf("No server OCSP rejection; client error: %v", err)
++				}
++			}
+ 			v := monitorGetVarzHelper(t, 8222)
+ 			if v.OCSPResponseCache == nil {
+ 				t.Fatalf("Expected OCSP statistics to be in varz")
+@@ -3266,3 +3292,138 @@
+ 		})
+ 	}
+ }
++
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++// Match the server-side certificate decision, not a TCP error's wording.
++type ocspRejectionLogger struct {
++	testhelper.DummyLogger
++	preserved chan string
++	rejected  chan string
++}
++
++func (l *ocspRejectionLogger) Debugf(format string, args ...any) {
++	if format == certidp.DbgPreservedRevocation && len(args) == 1 {
++		if key, ok := args[0].(string); ok {
++			select {
++			case l.preserved <- key:
++			default:
++			}
++		}
++	}
++}
++func (l *ocspRejectionLogger) Errorf(format string, args ...any) {
++	if strings.HasSuffix(format, "TLS handshake error: %v%s") && len(args) == 2 {
++		if reason, ok := args[0].(error); ok && reason.Error() == certidp.MsgTLSClientRejectConnection {
++			select {
++			case l.rejected <- reason.Error():
++			default:
++			}
++		}
++	}
++}
++func TestOCSPRejectionObserverScope(t *testing.T) {
++	l := &ocspRejectionLogger{preserved: make(chan string, 1), rejected: make(chan string, 1)}
++	for _, reason := range []error{io.EOF, errors.New("unrelated TLS error"), errors.New("prefix " + certidp.MsgTLSClientRejectConnection)} {
++		l.Errorf("client - TLS handshake error: %v%s", reason, "")
++	}
++	l.Errorf("unrelated: %v%s", errors.New(certidp.MsgTLSClientRejectConnection), "")
++	l.Debugf(certidp.DbgCacheHit, "other")
++	select {
++	case reason := <-l.rejected:
++		t.Fatalf("Unrelated rejection matched: %s", reason)
++	default:
++	}
++	select {
++	case key := <-l.preserved:
++		t.Fatalf("Unrelated cache event matched: %s", key)
++	default:
++	}
++	l.Errorf("client - TLS handshake error: %v%s", errors.New(certidp.MsgTLSClientRejectConnection), "")
++	l.Debugf(certidp.DbgPreservedRevocation, "expected")
++	select {
++	case reason := <-l.rejected:
++		if reason != certidp.MsgTLSClientRejectConnection {
++			t.Fatal(reason)
++		}
++	default:
++		t.Fatal("Missing exact rejection")
++	}
++	select {
++	case key := <-l.preserved:
++		if key != "expected" {
++			t.Fatal(key)
++		}
++	default:
++		t.Fatal("Missing exact cache event")
++	}
++}
++
++func TestOCSPPostHandshakeRejection(t *testing.T) {
++	certificate, err := tls.LoadX509KeyPair("configs/certs/ocsp_peer/mini-ca/server1/TestServer1_bundle.pem", "configs/certs/ocsp_peer/mini-ca/server1/private/TestServer1_keypair.pem")
++	if err != nil {
++		t.Fatal(err)
++	}
++	clientCertificate, err := tls.LoadX509KeyPair("configs/certs/ocsp_peer/mini-ca/client1/UserA1_bundle.pem", "configs/certs/ocsp_peer/mini-ca/client1/private/UserA1_keypair.pem")
++	if err != nil {
++		t.Fatal(err)
++	}
++	roots := x509.NewCertPool()
++	pem, err := os.ReadFile("configs/certs/ocsp_peer/mini-ca/root/root_cert.pem")
++	if err != nil || !roots.AppendCertsFromPEM(pem) {
++		t.Fatalf("Fixture roots: %v", err)
++	}
++	listener, err := net.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer listener.Close()
++	verify, release := make(chan struct{}), make(chan struct{})
++	released := false
++	defer func() {
++		if !released {
++			close(release)
++		}
++	}()
++	finished := make(chan error, 1)
++	rejected := errors.New(certidp.MsgTLSClientRejectConnection)
++	go func() {
++		raw, err := listener.Accept()
++		if err != nil {
++			finished <- err
++			return
++		}
++		defer raw.Close()
++		raw.SetDeadline(time.Now().Add(5 * time.Second))
++		secure := tls.Server(raw, &tls.Config{
++			Certificates: []tls.Certificate{certificate}, ClientCAs: roots,
++			ClientAuth: tls.RequireAndVerifyClientCert, MinVersion: tls.VersionTLS13,
++			VerifyConnection: func(tls.ConnectionState) error { close(verify); <-release; return rejected },
++		})
++		finished <- secure.Handshake()
++	}()
++	raw, err := net.DialTimeout("tcp", listener.Addr().String(), 5*time.Second)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer raw.Close()
++	raw.SetDeadline(time.Now().Add(5 * time.Second))
++	secure := tls.Client(raw, &tls.Config{Certificates: []tls.Certificate{clientCertificate}, RootCAs: roots, ServerName: "localhost", MinVersion: tls.VersionTLS13})
++	if err := secure.Handshake(); err != nil {
++		t.Fatal(err)
++	}
++	select {
++	case <-verify:
++	case <-time.After(5 * time.Second):
++		t.Fatal("Server did not reach certificate verification")
++	}
++	// The client has returned success while the server's decision is blocked.
++	close(release)
++	released = true
++	if err := <-finished; !errors.Is(err, rejected) {
++		t.Fatalf("Expected OCSP rejection, got %v", err)
++	}
++	var data [1]byte
++	if _, err := secure.Read(data[:]); err == nil || !strings.Contains(err.Error(), "bad certificate") {
++		t.Fatalf("Expected TLS rejection alert after successful handshake, got %v", err)
++	}
++}

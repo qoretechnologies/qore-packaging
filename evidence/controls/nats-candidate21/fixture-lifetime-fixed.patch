@@ -1,0 +1,19 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Diagnostic-only control; do not include in RPM sources.
+--- a/server/gateway_test.go
++++ b/server/gateway_test.go
+@@ -237,6 +237,14 @@
+ 		nc.SetErrorHandler(noOpErrHandler)
+ 	}
+ 
++	if strings.HasPrefix(t.Name(), "TestLeafNodeIsolatedLeafSubjectPropagation") {
++		t.Cleanup(func() {
++			if !nc.IsClosed() {
++				nc.Close()
++				t.Error("fixture leaked a reconnecting client after server shutdown")
++			}
++		})
++	}
+ 	return nc
+ }
+ 

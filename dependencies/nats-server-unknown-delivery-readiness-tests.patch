@@ -1,0 +1,17 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join actual pull-request subscription interest before the first fetch.
+--- a/server/jetstream_cluster_1_test.go
++++ b/server/jetstream_cluster_1_test.go
+@@ -11482,6 +11482,12 @@
+ 	require_NoError(t, err)
+ 	defer sub.Unsubscribe()
+ 
++	// Creation replies use the API route, independently from the consumer's
++	// pull-request subscription on the account route. Join the exact interest.
++	ingress := c.serverByName(nc.ConnectedServerName())
++	require_NotNil(t, ingress)
++	awaitExactSubjectInterest(t, ingress.GlobalAccount().sl, "$JS.API.CONSUMER.MSG.NEXT.TEST.CONSUMER")
++
+ 	// We only fetch 1 message here, since the condition is hard to trigger otherwise.
+ 	// But, we're simulating fetching 3 messages and the consumer leader changing while
+ 	// deliveries are happening. This will result in the new consumer leader not knowing

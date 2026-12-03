@@ -1,0 +1,553 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe completed cache saves and align fixture TLS client/server handshake budgets.
+--- a/test/ocsp_peer_test.go
++++ b/test/ocsp_peer_test.go
+@@ -14,6 +14,7 @@
+ package test
+ 
+ import (
++	"bufio"
+ 	"context"
+ 	"crypto/tls"
+ 	"crypto/x509"
+@@ -21,14 +22,19 @@
+ 	"errors"
+ 	"fmt"
+ 	"io"
++	"net"
+ 	"net/http"
+ 	"os"
+ 	"path/filepath"
++	"strings"
+ 	"testing"
++	"testing/synctest"
+ 	"time"
+ 
+ 	. "github.com/nats-io/nats-server/v2/internal/ocsp"
++	"github.com/nats-io/nats-server/v2/internal/testhelper"
+ 	"github.com/nats-io/nats-server/v2/server"
++	"github.com/nats-io/nats-server/v2/server/certidp"
+ 	"github.com/nats-io/nats.go"
+ 	"golang.org/x/crypto/ocsp"
+ )
+@@ -192,7 +198,7 @@
+ 			conf := createConfFile(t, []byte(content))
+ 			s, opts := RunServerWithConfig(conf)
+ 			defer s.Shutdown()
+-			nc, err := nats.Connect(fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts...)
++			nc, err := ocspConnect(opts, fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts...)
+ 			if test.err == nil && err != nil {
+ 				t.Errorf("Expected to connect, got %v", err)
+ 			} else if test.err != nil && err == nil {
+@@ -2082,7 +2088,7 @@
+ 			conf := createConfFile(t, []byte(content))
+ 			s, opts := RunServerWithConfig(conf)
+ 			defer s.Shutdown()
+-			nc, err := nats.Connect(fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts...)
++			nc, err := ocspConnect(opts, fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts...)
+ 			if test.err == nil && err != nil {
+ 				t.Errorf("Expected to connect, got %v", err)
+ 			} else if test.err != nil && err == nil {
+@@ -2281,6 +2287,142 @@
+ 			deleteLocalStore(t, "")
+ 			c := []byte(test.cachedResponse)
+ 			err := writeCacheFile("", c)
++			if err != nil {
++				t.Fatal(err)
++			}
++			content := test.config
++			conf := createConfFile(t, []byte(content))
++			s, opts := RunServerWithConfig(conf)
++			defer s.Shutdown()
++			nc, err := ocspConnect(opts, fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts...)
++			if test.err == nil && err != nil {
++				t.Errorf("Expected to connect, got %v", err)
++			} else if test.err != nil && err == nil {
++				t.Errorf("Expected error on connect")
++			} else if test.err != nil && err != nil {
++				// Error on connect was expected
++				if test.err.Error() != err.Error() {
++					t.Errorf("Expected error %s, got: %s", test.err, err)
++				}
++				return
++			}
++			defer nc.Close()
++		})
++	}
++}
++
++// TestOCSPResponseCacheLocalStoreOpt is test of default and non-default local_store option
++func TestOCSPResponseCacheLocalStoreOpt(t *testing.T) {
++	ctx, cancel := context.WithCancel(context.Background())
++	defer cancel()
++
++	rootCAResponder := NewOCSPResponderRootCA(t)
++	rootCAResponderURL := fmt.Sprintf("http://%s", rootCAResponder.Addr)
++	defer rootCAResponder.Shutdown(ctx)
++	SetOCSPStatus(t, rootCAResponderURL, "configs/certs/ocsp_peer/mini-ca/intermediate1/intermediate1_cert.pem", ocsp.Good)
++
++	for _, test := range []struct {
++		name           string
++		config         string
++		opts           []nats.Option
++		cachedResponse string
++		err            error
++		rerr           error
++		storeLocation  string
++	}{
++		{
++			"Test load from non-default local store _custom_; connect will reject only if cache file found and loaded",
++			`
++				port: -1
++				http_port: 8222
++				tls: {
++					cert_file: "configs/certs/ocsp_peer/mini-ca/server1/TestServer1_bundle.pem"
++					key_file: "configs/certs/ocsp_peer/mini-ca/server1/private/TestServer1_keypair.pem"
++					ca_file: "configs/certs/ocsp_peer/mini-ca/root/root_cert.pem"
++					timeout: 5
++					verify: true
++					# Turn on CA OCSP check but allow when CA is unreachable
++					ocsp_peer: {
++						verify: true
++						ca_timeout: 0.5
++						allow_when_ca_unreachable: true
++					}
++				}
++				# preserve revoked true
++				ocsp_cache: {
++					type: local
++					local_store: "_custom_"
++					preserve_revoked: true
++				}
++			`,
++			[]nats.Option{
++				nats.ClientCert("./configs/certs/ocsp_peer/mini-ca/client1/UserA1_bundle.pem", "./configs/certs/ocsp_peer/mini-ca/client1/private/UserA1_keypair.pem"),
++				nats.RootCAs("./configs/certs/ocsp_peer/mini-ca/root/root_cert.pem"),
++				nats.ErrorHandler(noOpErrHandler),
++			},
++			`
++				{
++					"5xL/SuHl6JN0OmxrNMpzVMTA73JVYcRfGX8+HvJinEI=": {
++						"subject": "CN=UserA1,O=Testnats,L=Tacoma,ST=WA,C=US",
++						"cached_at": "2023-05-29T17:56:45Z",
++						"resp_status": "revoked",
++						"resp_expires": "2023-05-29T17:56:49Z",
++						"resp": "/wYAAFMyc1R3TwBSBQBao1Qr1QzUMIIGUQoBAKCCBkowggZGBgkrBgEFBQcwAQEEggY3MIIGMzCB46FZMFcxCzAJBgNVBAYTAlVTEQ0gCAwCV0ExDzANAQ0wBwwGVGFjb21hMREwDwEROAoMCFRlc3RuYXRzMRcwFQET8HQDDA5PQ1NQIFJlc3BvbmRlchgPMjAyMzA1MjkxNzU2MDBaMHUwczBNMAkGBSsOAwIaBQAEFKgwn5fplwQy+DsulBg5SRpx0iaYBBS1kW5PZLcWhHb5tL6ZzmCVmBqOnQIUXKGv1Xy7Fu/Cx+ZT/JQa7SS7tBc2ZAAQNDVaoBE2dwD0QQE0OVowDQYJKoZIhvcNAQELBQADggEBAGAax/vkv3SBFNbxp2utc/N6Rje4E0ceC972sWgqYjzYrH0oc/acg+OAXaxUjwqoQWaT+dHaI4D5qoTkMx7XlWATjI2L72IUTf6Luo92jPzyDFwb10CdeFHtRtEYD54Qbi/nD4oxQ8cSoLKC3wft2l3E/mK/1I4Mxwq15CioK4MhfzTISoeGZbjDXPKgloJOG3rn9v64vFGV6dosbLgaXEs+MPcCsPQYkwhOOyazuewRmIDOBp5QSsKPhqsT8Rs20t8LGTMkvjZniFWJs90l9QL9F1m3obq5nyuxrGt+7Rf5zoj4T+0XCOGtE+b7cRCLg43tFuTbaAQG8Z+qkPzpza+gggQ1MIIEMTCCBC0wggMVoAMCAQICFCnhUo39pSqH6x3kHUds4YpYaXOrOj8BBDBaUSLaLwIIGjAYSS+oEUludGVybWVkaWF0ZSBDQSAxMB4XDTIzMDUwMTE5MjgzOVoXDTMzMDQyOA0PUasVAEkMMIIBIi4nAgABBQD0QAEPADCCAQoCggEBAKMMyuuA66EOHnGb07P5Zc5wwiEGPDHBBn6lqErhIaN0VJ9XzlDWwyk8Q7CdPlSU7o36DXFs316eATB5bLuXXa+7WwV3cp9V5mZF9OLCz3sOWNYUanYprOMwKA3uvcqqrh8e70Dzw6sX8tfsDeH7aJoJg5kRWEKU+A3Umm+fO+hW8Km3GBqRQXxD49uxAfGtCznXZZjmFbAXqVZu+4R6wMxndfz2dYQxeMVtUY/QGdMWT4fvWzO5et3+X6hq/URUAPOkplv9O2U4T4JPucS9yZpW/FTxWC/L7vQI/bfsrSgIZpv4eJgy27FW3Q4xusbjVvUCL/t2KLvEi/Nr2qodOCECAwEAAaOB7TCB6jAdBgNVHQ4EFgQUy15QYHqrL6k7HiSrAkKN7IFgSBMwHwYDVR0jBBgwFoBSyQNQMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQ4YBAMCB4AwFgEeACUBEBAMMAoGCIm0sAMJMD0GA1UdHwQ2MDQwMqAwoC6GLGh0dHA6Ly8xMjcuMC4wLjE6MTg4ODgvaV1WKDFfY3JsLmRlcjAzEUscAQEEJzAlMCMRWwwwAYYXWkoALhICkTnw/0hlzm2RRjA3tvJ2wELj9e7pMg5GtdWdrLDyI/U1qBxhZoHADbyku7W+R1iL8dFfc4PSmdo+owsygZakvahXjv49xJNX7wV3YMmIHC4lfurIlY2mSnPlu2zEOwEDkI0S9WkTxXmHrkXLSciQJDkwzye6MR5fW+APk4JmKDPc46Go/K1A0EgxY/ugahMYsYtZu++W+IOYbEoYNxoCrcJCHX4c3Ep3t/Wulz4X6DWWhaDkMMUDC2JVE8E/3xUbw0X3adZe9Xf8T+goOz7wLCAigXKj1hvRUmOGISIGelv0KsfluZesG1a1TGLp+W9JX0M9nOaFOvjJTDP96aqIjs8oXGk="
++					}
++				}`,
++			errors.New("remote error: tls: bad certificate"),
++			errors.New("expect error"),
++			"_custom_",
++		},
++		{
++			"Test load from default local store when \"\" set; connect will reject only if cache file found and loaded",
++			`
++				port: -1
++				http_port: 8222
++				tls: {
++					cert_file: "configs/certs/ocsp_peer/mini-ca/server1/TestServer1_bundle.pem"
++					key_file: "configs/certs/ocsp_peer/mini-ca/server1/private/TestServer1_keypair.pem"
++					ca_file: "configs/certs/ocsp_peer/mini-ca/root/root_cert.pem"
++					timeout: 5
++					verify: true
++					# Turn on CA OCSP check but allow when CA is unreachable
++					ocsp_peer: {
++						verify: true
++						ca_timeout: 0.5
++						allow_when_ca_unreachable: true
++					}
++				}
++				# preserve revoked true
++				ocsp_cache: {
++					type: local
++					local_store: ""
++					preserve_revoked: true
++				}
++			`,
++			[]nats.Option{
++				nats.ClientCert("./configs/certs/ocsp_peer/mini-ca/client1/UserA1_bundle.pem", "./configs/certs/ocsp_peer/mini-ca/client1/private/UserA1_keypair.pem"),
++				nats.RootCAs("./configs/certs/ocsp_peer/mini-ca/root/root_cert.pem"),
++				nats.ErrorHandler(noOpErrHandler),
++			},
++			`
++				{
++					"5xL/SuHl6JN0OmxrNMpzVMTA73JVYcRfGX8+HvJinEI=": {
++						"subject": "CN=UserA1,O=Testnats,L=Tacoma,ST=WA,C=US",
++						"cached_at": "2023-05-29T17:56:45Z",
++						"resp_status": "revoked",
++						"resp_expires": "2023-05-29T17:56:49Z",
++						"resp": "/wYAAFMyc1R3TwBSBQBao1Qr1QzUMIIGUQoBAKCCBkowggZGBgkrBgEFBQcwAQEEggY3MIIGMzCB46FZMFcxCzAJBgNVBAYTAlVTEQ0gCAwCV0ExDzANAQ0wBwwGVGFjb21hMREwDwEROAoMCFRlc3RuYXRzMRcwFQET8HQDDA5PQ1NQIFJlc3BvbmRlchgPMjAyMzA1MjkxNzU2MDBaMHUwczBNMAkGBSsOAwIaBQAEFKgwn5fplwQy+DsulBg5SRpx0iaYBBS1kW5PZLcWhHb5tL6ZzmCVmBqOnQIUXKGv1Xy7Fu/Cx+ZT/JQa7SS7tBc2ZAAQNDVaoBE2dwD0QQE0OVowDQYJKoZIhvcNAQELBQADggEBAGAax/vkv3SBFNbxp2utc/N6Rje4E0ceC972sWgqYjzYrH0oc/acg+OAXaxUjwqoQWaT+dHaI4D5qoTkMx7XlWATjI2L72IUTf6Luo92jPzyDFwb10CdeFHtRtEYD54Qbi/nD4oxQ8cSoLKC3wft2l3E/mK/1I4Mxwq15CioK4MhfzTISoeGZbjDXPKgloJOG3rn9v64vFGV6dosbLgaXEs+MPcCsPQYkwhOOyazuewRmIDOBp5QSsKPhqsT8Rs20t8LGTMkvjZniFWJs90l9QL9F1m3obq5nyuxrGt+7Rf5zoj4T+0XCOGtE+b7cRCLg43tFuTbaAQG8Z+qkPzpza+gggQ1MIIEMTCCBC0wggMVoAMCAQICFCnhUo39pSqH6x3kHUds4YpYaXOrOj8BBDBaUSLaLwIIGjAYSS+oEUludGVybWVkaWF0ZSBDQSAxMB4XDTIzMDUwMTE5MjgzOVoXDTMzMDQyOA0PUasVAEkMMIIBIi4nAgABBQD0QAEPADCCAQoCggEBAKMMyuuA66EOHnGb07P5Zc5wwiEGPDHBBn6lqErhIaN0VJ9XzlDWwyk8Q7CdPlSU7o36DXFs316eATB5bLuXXa+7WwV3cp9V5mZF9OLCz3sOWNYUanYprOMwKA3uvcqqrh8e70Dzw6sX8tfsDeH7aJoJg5kRWEKU+A3Umm+fO+hW8Km3GBqRQXxD49uxAfGtCznXZZjmFbAXqVZu+4R6wMxndfz2dYQxeMVtUY/QGdMWT4fvWzO5et3+X6hq/URUAPOkplv9O2U4T4JPucS9yZpW/FTxWC/L7vQI/bfsrSgIZpv4eJgy27FW3Q4xusbjVvUCL/t2KLvEi/Nr2qodOCECAwEAAaOB7TCB6jAdBgNVHQ4EFgQUy15QYHqrL6k7HiSrAkKN7IFgSBMwHwYDVR0jBBgwFoBSyQNQMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQ4YBAMCB4AwFgEeACUBEBAMMAoGCIm0sAMJMD0GA1UdHwQ2MDQwMqAwoC6GLGh0dHA6Ly8xMjcuMC4wLjE6MTg4ODgvaV1WKDFfY3JsLmRlcjAzEUscAQEEJzAlMCMRWwwwAYYXWkoALhICkTnw/0hlzm2RRjA3tvJ2wELj9e7pMg5GtdWdrLDyI/U1qBxhZoHADbyku7W+R1iL8dFfc4PSmdo+owsygZakvahXjv49xJNX7wV3YMmIHC4lfurIlY2mSnPlu2zEOwEDkI0S9WkTxXmHrkXLSciQJDkwzye6MR5fW+APk4JmKDPc46Go/K1A0EgxY/ugahMYsYtZu++W+IOYbEoYNxoCrcJCHX4c3Ep3t/Wulz4X6DWWhaDkMMUDC2JVE8E/3xUbw0X3adZe9Xf8T+goOz7wLCAigXKj1hvRUmOGISIGelv0KsfluZesG1a1TGLp+W9JX0M9nOaFOvjJTDP96aqIjs8oXGk="
++					}
++				}`,
++			errors.New("remote error: tls: bad certificate"),
++			errors.New("expect error"),
++			"_rc_",
++		},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			deleteLocalStore(t, test.storeLocation)
++			c := []byte(test.cachedResponse)
++			err := writeCacheFile(test.storeLocation, c)
+ 			if err != nil {
+ 				t.Fatal(err)
+ 			}
+@@ -2305,142 +2447,6 @@
+ 	}
+ }
+ 
+-// TestOCSPResponseCacheLocalStoreOpt is test of default and non-default local_store option
+-func TestOCSPResponseCacheLocalStoreOpt(t *testing.T) {
+-	ctx, cancel := context.WithCancel(context.Background())
+-	defer cancel()
+-
+-	rootCAResponder := NewOCSPResponderRootCA(t)
+-	rootCAResponderURL := fmt.Sprintf("http://%s", rootCAResponder.Addr)
+-	defer rootCAResponder.Shutdown(ctx)
+-	SetOCSPStatus(t, rootCAResponderURL, "configs/certs/ocsp_peer/mini-ca/intermediate1/intermediate1_cert.pem", ocsp.Good)
+-
+-	for _, test := range []struct {
+-		name           string
+-		config         string
+-		opts           []nats.Option
+-		cachedResponse string
+-		err            error
+-		rerr           error
+-		storeLocation  string
+-	}{
+-		{
+-			"Test load from non-default local store _custom_; connect will reject only if cache file found and loaded",
+-			`
+-				port: -1
+-				http_port: 8222
+-				tls: {
+-					cert_file: "configs/certs/ocsp_peer/mini-ca/server1/TestServer1_bundle.pem"
+-					key_file: "configs/certs/ocsp_peer/mini-ca/server1/private/TestServer1_keypair.pem"
+-					ca_file: "configs/certs/ocsp_peer/mini-ca/root/root_cert.pem"
+-					timeout: 5
+-					verify: true
+-					# Turn on CA OCSP check but allow when CA is unreachable
+-					ocsp_peer: {
+-						verify: true
+-						ca_timeout: 0.5
+-						allow_when_ca_unreachable: true
+-					}
+-				}
+-				# preserve revoked true
+-				ocsp_cache: {
+-					type: local
+-					local_store: "_custom_"
+-					preserve_revoked: true
+-				}
+-			`,
+-			[]nats.Option{
+-				nats.ClientCert("./configs/certs/ocsp_peer/mini-ca/client1/UserA1_bundle.pem", "./configs/certs/ocsp_peer/mini-ca/client1/private/UserA1_keypair.pem"),
+-				nats.RootCAs("./configs/certs/ocsp_peer/mini-ca/root/root_cert.pem"),
+-				nats.ErrorHandler(noOpErrHandler),
+-			},
+-			`
+-				{
+-					"5xL/SuHl6JN0OmxrNMpzVMTA73JVYcRfGX8+HvJinEI=": {
+-						"subject": "CN=UserA1,O=Testnats,L=Tacoma,ST=WA,C=US",
+-						"cached_at": "2023-05-29T17:56:45Z",
+-						"resp_status": "revoked",
+-						"resp_expires": "2023-05-29T17:56:49Z",
+-						"resp": "/wYAAFMyc1R3TwBSBQBao1Qr1QzUMIIGUQoBAKCCBkowggZGBgkrBgEFBQcwAQEEggY3MIIGMzCB46FZMFcxCzAJBgNVBAYTAlVTEQ0gCAwCV0ExDzANAQ0wBwwGVGFjb21hMREwDwEROAoMCFRlc3RuYXRzMRcwFQET8HQDDA5PQ1NQIFJlc3BvbmRlchgPMjAyMzA1MjkxNzU2MDBaMHUwczBNMAkGBSsOAwIaBQAEFKgwn5fplwQy+DsulBg5SRpx0iaYBBS1kW5PZLcWhHb5tL6ZzmCVmBqOnQIUXKGv1Xy7Fu/Cx+ZT/JQa7SS7tBc2ZAAQNDVaoBE2dwD0QQE0OVowDQYJKoZIhvcNAQELBQADggEBAGAax/vkv3SBFNbxp2utc/N6Rje4E0ceC972sWgqYjzYrH0oc/acg+OAXaxUjwqoQWaT+dHaI4D5qoTkMx7XlWATjI2L72IUTf6Luo92jPzyDFwb10CdeFHtRtEYD54Qbi/nD4oxQ8cSoLKC3wft2l3E/mK/1I4Mxwq15CioK4MhfzTISoeGZbjDXPKgloJOG3rn9v64vFGV6dosbLgaXEs+MPcCsPQYkwhOOyazuewRmIDOBp5QSsKPhqsT8Rs20t8LGTMkvjZniFWJs90l9QL9F1m3obq5nyuxrGt+7Rf5zoj4T+0XCOGtE+b7cRCLg43tFuTbaAQG8Z+qkPzpza+gggQ1MIIEMTCCBC0wggMVoAMCAQICFCnhUo39pSqH6x3kHUds4YpYaXOrOj8BBDBaUSLaLwIIGjAYSS+oEUludGVybWVkaWF0ZSBDQSAxMB4XDTIzMDUwMTE5MjgzOVoXDTMzMDQyOA0PUasVAEkMMIIBIi4nAgABBQD0QAEPADCCAQoCggEBAKMMyuuA66EOHnGb07P5Zc5wwiEGPDHBBn6lqErhIaN0VJ9XzlDWwyk8Q7CdPlSU7o36DXFs316eATB5bLuXXa+7WwV3cp9V5mZF9OLCz3sOWNYUanYprOMwKA3uvcqqrh8e70Dzw6sX8tfsDeH7aJoJg5kRWEKU+A3Umm+fO+hW8Km3GBqRQXxD49uxAfGtCznXZZjmFbAXqVZu+4R6wMxndfz2dYQxeMVtUY/QGdMWT4fvWzO5et3+X6hq/URUAPOkplv9O2U4T4JPucS9yZpW/FTxWC/L7vQI/bfsrSgIZpv4eJgy27FW3Q4xusbjVvUCL/t2KLvEi/Nr2qodOCECAwEAAaOB7TCB6jAdBgNVHQ4EFgQUy15QYHqrL6k7HiSrAkKN7IFgSBMwHwYDVR0jBBgwFoBSyQNQMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQ4YBAMCB4AwFgEeACUBEBAMMAoGCIm0sAMJMD0GA1UdHwQ2MDQwMqAwoC6GLGh0dHA6Ly8xMjcuMC4wLjE6MTg4ODgvaV1WKDFfY3JsLmRlcjAzEUscAQEEJzAlMCMRWwwwAYYXWkoALhICkTnw/0hlzm2RRjA3tvJ2wELj9e7pMg5GtdWdrLDyI/U1qBxhZoHADbyku7W+R1iL8dFfc4PSmdo+owsygZakvahXjv49xJNX7wV3YMmIHC4lfurIlY2mSnPlu2zEOwEDkI0S9WkTxXmHrkXLSciQJDkwzye6MR5fW+APk4JmKDPc46Go/K1A0EgxY/ugahMYsYtZu++W+IOYbEoYNxoCrcJCHX4c3Ep3t/Wulz4X6DWWhaDkMMUDC2JVE8E/3xUbw0X3adZe9Xf8T+goOz7wLCAigXKj1hvRUmOGISIGelv0KsfluZesG1a1TGLp+W9JX0M9nOaFOvjJTDP96aqIjs8oXGk="
+-					}
+-				}`,
+-			errors.New("remote error: tls: bad certificate"),
+-			errors.New("expect error"),
+-			"_custom_",
+-		},
+-		{
+-			"Test load from default local store when \"\" set; connect will reject only if cache file found and loaded",
+-			`
+-				port: -1
+-				http_port: 8222
+-				tls: {
+-					cert_file: "configs/certs/ocsp_peer/mini-ca/server1/TestServer1_bundle.pem"
+-					key_file: "configs/certs/ocsp_peer/mini-ca/server1/private/TestServer1_keypair.pem"
+-					ca_file: "configs/certs/ocsp_peer/mini-ca/root/root_cert.pem"
+-					timeout: 5
+-					verify: true
+-					# Turn on CA OCSP check but allow when CA is unreachable
+-					ocsp_peer: {
+-						verify: true
+-						ca_timeout: 0.5
+-						allow_when_ca_unreachable: true
+-					}
+-				}
+-				# preserve revoked true
+-				ocsp_cache: {
+-					type: local
+-					local_store: ""
+-					preserve_revoked: true
+-				}
+-			`,
+-			[]nats.Option{
+-				nats.ClientCert("./configs/certs/ocsp_peer/mini-ca/client1/UserA1_bundle.pem", "./configs/certs/ocsp_peer/mini-ca/client1/private/UserA1_keypair.pem"),
+-				nats.RootCAs("./configs/certs/ocsp_peer/mini-ca/root/root_cert.pem"),
+-				nats.ErrorHandler(noOpErrHandler),
+-			},
+-			`
+-				{
+-					"5xL/SuHl6JN0OmxrNMpzVMTA73JVYcRfGX8+HvJinEI=": {
+-						"subject": "CN=UserA1,O=Testnats,L=Tacoma,ST=WA,C=US",
+-						"cached_at": "2023-05-29T17:56:45Z",
+-						"resp_status": "revoked",
+-						"resp_expires": "2023-05-29T17:56:49Z",
+-						"resp": "/wYAAFMyc1R3TwBSBQBao1Qr1QzUMIIGUQoBAKCCBkowggZGBgkrBgEFBQcwAQEEggY3MIIGMzCB46FZMFcxCzAJBgNVBAYTAlVTEQ0gCAwCV0ExDzANAQ0wBwwGVGFjb21hMREwDwEROAoMCFRlc3RuYXRzMRcwFQET8HQDDA5PQ1NQIFJlc3BvbmRlchgPMjAyMzA1MjkxNzU2MDBaMHUwczBNMAkGBSsOAwIaBQAEFKgwn5fplwQy+DsulBg5SRpx0iaYBBS1kW5PZLcWhHb5tL6ZzmCVmBqOnQIUXKGv1Xy7Fu/Cx+ZT/JQa7SS7tBc2ZAAQNDVaoBE2dwD0QQE0OVowDQYJKoZIhvcNAQELBQADggEBAGAax/vkv3SBFNbxp2utc/N6Rje4E0ceC972sWgqYjzYrH0oc/acg+OAXaxUjwqoQWaT+dHaI4D5qoTkMx7XlWATjI2L72IUTf6Luo92jPzyDFwb10CdeFHtRtEYD54Qbi/nD4oxQ8cSoLKC3wft2l3E/mK/1I4Mxwq15CioK4MhfzTISoeGZbjDXPKgloJOG3rn9v64vFGV6dosbLgaXEs+MPcCsPQYkwhOOyazuewRmIDOBp5QSsKPhqsT8Rs20t8LGTMkvjZniFWJs90l9QL9F1m3obq5nyuxrGt+7Rf5zoj4T+0XCOGtE+b7cRCLg43tFuTbaAQG8Z+qkPzpza+gggQ1MIIEMTCCBC0wggMVoAMCAQICFCnhUo39pSqH6x3kHUds4YpYaXOrOj8BBDBaUSLaLwIIGjAYSS+oEUludGVybWVkaWF0ZSBDQSAxMB4XDTIzMDUwMTE5MjgzOVoXDTMzMDQyOA0PUasVAEkMMIIBIi4nAgABBQD0QAEPADCCAQoCggEBAKMMyuuA66EOHnGb07P5Zc5wwiEGPDHBBn6lqErhIaN0VJ9XzlDWwyk8Q7CdPlSU7o36DXFs316eATB5bLuXXa+7WwV3cp9V5mZF9OLCz3sOWNYUanYprOMwKA3uvcqqrh8e70Dzw6sX8tfsDeH7aJoJg5kRWEKU+A3Umm+fO+hW8Km3GBqRQXxD49uxAfGtCznXZZjmFbAXqVZu+4R6wMxndfz2dYQxeMVtUY/QGdMWT4fvWzO5et3+X6hq/URUAPOkplv9O2U4T4JPucS9yZpW/FTxWC/L7vQI/bfsrSgIZpv4eJgy27FW3Q4xusbjVvUCL/t2KLvEi/Nr2qodOCECAwEAAaOB7TCB6jAdBgNVHQ4EFgQUy15QYHqrL6k7HiSrAkKN7IFgSBMwHwYDVR0jBBgwFoBSyQNQMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQ4YBAMCB4AwFgEeACUBEBAMMAoGCIm0sAMJMD0GA1UdHwQ2MDQwMqAwoC6GLGh0dHA6Ly8xMjcuMC4wLjE6MTg4ODgvaV1WKDFfY3JsLmRlcjAzEUscAQEEJzAlMCMRWwwwAYYXWkoALhICkTnw/0hlzm2RRjA3tvJ2wELj9e7pMg5GtdWdrLDyI/U1qBxhZoHADbyku7W+R1iL8dFfc4PSmdo+owsygZakvahXjv49xJNX7wV3YMmIHC4lfurIlY2mSnPlu2zEOwEDkI0S9WkTxXmHrkXLSciQJDkwzye6MR5fW+APk4JmKDPc46Go/K1A0EgxY/ugahMYsYtZu++W+IOYbEoYNxoCrcJCHX4c3Ep3t/Wulz4X6DWWhaDkMMUDC2JVE8E/3xUbw0X3adZe9Xf8T+goOz7wLCAigXKj1hvRUmOGISIGelv0KsfluZesG1a1TGLp+W9JX0M9nOaFOvjJTDP96aqIjs8oXGk="
+-					}
+-				}`,
+-			errors.New("remote error: tls: bad certificate"),
+-			errors.New("expect error"),
+-			"_rc_",
+-		},
+-	} {
+-		t.Run(test.name, func(t *testing.T) {
+-			deleteLocalStore(t, test.storeLocation)
+-			c := []byte(test.cachedResponse)
+-			err := writeCacheFile(test.storeLocation, c)
+-			if err != nil {
+-				t.Fatal(err)
+-			}
+-			content := test.config
+-			conf := createConfFile(t, []byte(content))
+-			s, opts := RunServerWithConfig(conf)
+-			defer s.Shutdown()
+-			nc, err := nats.Connect(fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts...)
+-			if test.err == nil && err != nil {
+-				t.Errorf("Expected to connect, got %v", err)
+-			} else if test.err != nil && err == nil {
+-				t.Errorf("Expected error on connect")
+-			} else if test.err != nil && err != nil {
+-				// Error on connect was expected
+-				if test.err.Error() != err.Error() {
+-					t.Errorf("Expected error %s, got: %s", test.err, err)
+-				}
+-				return
+-			}
+-			defer nc.Close()
+-		})
+-	}
+-}
+-
+ // TestOCSPPeerIncrementalSaveLocalCache is test of timer-based response cache save as new entries added
+ func TestOCSPPeerIncrementalSaveLocalCache(t *testing.T) {
+ 	ctx, cancel := context.WithCancel(context.Background())
+@@ -2525,11 +2531,14 @@
+ 			test.configure()
+ 			content := test.config
+ 			conf := createConfFile(t, []byte(content))
+-			s, opts := RunServerWithConfig(conf)
++			saved := &ocspCacheSaveLogger{saved: make(chan int, 8)}
++			s, opts := RunServerWithConfigOverrides(conf, nil, func(s *server.Server) {
++				s.SetLogger(saved, true, false)
++			})
+ 			defer s.Shutdown()
+ 
+ 			// Connect with UserA1 client and get a CA Response
+-			nc, err := nats.Connect(fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts[0]...)
++			nc, err := ocspConnect(opts, fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts[0]...)
+ 			if test.err == nil && err != nil {
+ 				t.Errorf("Expected to connect, got %v", err)
+ 			} else if test.err != nil && err == nil {
+@@ -2542,7 +2551,7 @@
+ 				return
+ 			}
+ 			nc.Close()
+-			time.Sleep(2 * time.Second)
++			saved.await(t, 0)
+ 			fi, err = statCacheFile("")
+ 			if err == nil && fi != nil && fi.Size() > 0 {
+ 				// good
+@@ -2556,7 +2565,7 @@
+ 			}
+ 			firstFi := fi
+ 			// Connect with UserB1 client and get another CA Response
+-			nc, err = nats.Connect(fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts[1]...)
++			nc, err = ocspConnect(opts, fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts[1]...)
+ 			if test.err == nil && err != nil {
+ 				t.Errorf("Expected to connect, got %v", err)
+ 			} else if test.err != nil && err == nil {
+@@ -2569,7 +2578,7 @@
+ 				return
+ 			}
+ 			nc.Close()
+-			time.Sleep(2 * time.Second)
++			saved.await(t, int(firstFi.Size()))
+ 			fi, err = statCacheFile("")
+ 			if err == nil && fi != nil && fi.Size() > firstFi.Size() {
+ 				// good
+@@ -3099,3 +3108,161 @@
+ 		})
+ 	}
+ }
++
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++// Observe the completed atomic rename, not a guessed number of timer ticks.
++type ocspCacheSaveLogger struct {
++	testhelper.DummyLogger
++	saved chan int
++}
++
++func (l *ocspCacheSaveLogger) Debugf(format string, args ...any) {
++	if format == certidp.DbgCacheSaved {
++		select {
++		case l.saved <- args[0].(int):
++		default:
++		}
++	}
++}
++
++func (l *ocspCacheSaveLogger) await(t *testing.T, previous int) {
++	t.Helper()
++	timer := time.NewTimer(10 * time.Second)
++	defer timer.Stop()
++	for {
++		select {
++		case size := <-l.saved:
++			if size > previous {
++				return
++			}
++		case <-timer.C:
++			t.Fatalf("OCSP cache save did not complete with more than %d bytes", previous)
++		}
++	}
++}
++
++// Match the fixture's TLS handshake budget, plus the ordinary NATS protocol
++// exchange. The default two-second client budget is shorter than the five-
++// second TLS budget configured by these OCSP fixtures.
++func ocspConnect(serverOpts *server.Options, url string, options ...nats.Option) (*nats.Conn, error) {
++	clientOptions := append([]nats.Option(nil), options...)
++	clientOptions = append(clientOptions, nats.Timeout(time.Duration(serverOpts.TLSTimeout*float64(time.Second))+nats.DefaultTimeout))
++	return nats.Connect(url, clientOptions...)
++}
++
++type ocspPipeDialer struct{ conn net.Conn }
++
++func (d *ocspPipeDialer) Dial(network, address string) (net.Conn, error) { return d.conn, nil }
++
++func TestOCSPClientHandshakeBudget(t *testing.T) {
++	cert, err := tls.LoadX509KeyPair("configs/certs/ocsp_peer/mini-ca/server1/TestServer1_bundle.pem", "configs/certs/ocsp_peer/mini-ca/server1/private/TestServer1_keypair.pem")
++	if err != nil {
++		t.Fatal(err)
++	}
++	roots := x509.NewCertPool()
++	pem, err := os.ReadFile("configs/certs/ocsp_peer/mini-ca/root/root_cert.pem")
++	if err != nil || !roots.AppendCertsFromPEM(pem) {
++		t.Fatalf("could not load fixture roots: %v", err)
++	}
++	// synctest starts its virtual clock in 2000; certificate validity uses
++	// the real test date while connection deadlines keep virtual time.
++	certificateTime := time.Now()
++	for _, test := range []struct {
++		aligned bool
++		delay   time.Duration
++	}{
++		{false, time.Second}, {true, time.Second},
++		{false, 3 * time.Second}, {true, 3 * time.Second},
++		{false, 6 * time.Second}, {true, 6 * time.Second},
++	} {
++		t.Run(fmt.Sprintf("aligned=%v/delay=%s", test.aligned, test.delay), func(t *testing.T) {
++			synctest.Test(t, func(t *testing.T) {
++				client, peer := net.Pipe()
++				defer client.Close()
++				defer peer.Close()
++				served := make(chan error, 1)
++				go func() {
++					defer peer.Close()
++					peer.SetDeadline(time.Now().Add(5 * time.Second))
++					if _, err := fmt.Fprint(peer, "INFO {\"tls_required\":true}\r\n"); err != nil {
++						served <- err
++						return
++					}
++					secure := tls.Server(peer, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, Time: func() time.Time { return certificateTime }})
++					if err := secure.Handshake(); err != nil {
++						served <- err
++						return
++					}
++					reader := bufio.NewReader(secure)
++					line, err := reader.ReadString('\n')
++					if err != nil {
++						served <- err
++						return
++					}
++					if !strings.HasPrefix(line, "CONNECT ") {
++						served <- fmt.Errorf("unexpected protocol: %q", line)
++						return
++					}
++					line, err = reader.ReadString('\n')
++					if err != nil {
++						served <- err
++						return
++					}
++					if line != "PING\r\n" {
++						served <- fmt.Errorf("unexpected protocol: %q", line)
++						return
++					}
++					_, err = fmt.Fprint(secure, "PONG\r\n")
++					if err != nil {
++						served <- err
++						return
++					}
++					_, err = io.Copy(io.Discard, secure)
++					served <- err
++				}()
++				options := []nats.Option{
++					nats.SetCustomDialer(&ocspPipeDialer{client}),
++					nats.Secure(&tls.Config{RootCAs: roots, ServerName: "localhost", MinVersion: tls.VersionTLS12, Time: func() time.Time { return certificateTime }}),
++					nats.ClientCert("configs/certs/ocsp_peer/mini-ca/client1/UserA1_bundle.pem", "configs/certs/ocsp_peer/mini-ca/client1/private/UserA1_keypair.pem"),
++					func(o *nats.Options) error {
++						load := o.TLSCertCB
++						o.TLSCertCB = func() (tls.Certificate, error) {
++							// Virtual time models a permitted slow certificate load
++							// inside the configured five-second handshake window.
++							time.Sleep(test.delay)
++							return load()
++						}
++						return nil
++					},
++				}
++				var nc *nats.Conn
++				var connectErr error
++				if test.aligned {
++					nc, connectErr = ocspConnect(&server.Options{TLSTimeout: 5}, "nats://127.0.0.1:4222", options...)
++				} else {
++					nc, connectErr = nats.Connect("nats://127.0.0.1:4222", options...)
++				}
++				if nc != nil {
++					nc.Close()
++				}
++				client.Close()
++				serverErr := <-served
++				if test.delay > 5*time.Second {
++					var timeout net.Error
++					if connectErr == nil || !errors.As(serverErr, &timeout) || !timeout.Timeout() {
++						t.Fatalf("server handshake limit was not enforced: client=%v server=%v", connectErr, serverErr)
++					}
++				} else if test.aligned || test.delay < nats.DefaultTimeout {
++					if connectErr != nil || serverErr != nil {
++						t.Fatalf("permitted handshake failed: client=%v server=%v", connectErr, serverErr)
++					}
++				} else {
++					var timeout net.Error
++					if !errors.Is(connectErr, nats.ErrTLS) || !errors.As(connectErr, &timeout) || !timeout.Timeout() {
++						t.Fatalf("expected the original TLS deadline failure, got %v", connectErr)
++					}
++				}
++			})
++		})
++	}
++}
+--- a/test/ocsp_test.go
++++ b/test/ocsp_test.go
+@@ -3672,7 +3672,7 @@
+ 				defer s.Shutdown()
+ 			}
+ 
+-			nc, err := nats.Connect(fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts...)
++			nc, err := ocspConnect(opts, fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts...)
+ 			if test.err == nil && err != nil {
+ 				t.Errorf("Expected to connect, got %v", err)
+ 			} else if test.err != nil && err == nil {

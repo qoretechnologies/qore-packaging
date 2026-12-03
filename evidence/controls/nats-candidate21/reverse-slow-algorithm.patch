@@ -1,0 +1,22 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Diagnostic-only control; do not include in RPM sources.
+--- a/server/norace_2_test.go
++++ b/server/norace_2_test.go
+@@ -3083,13 +3083,12 @@
+ 			for b.Loop() {
+ 				var smv StoreMsg
+ 				seq, seen := ss.LastSeq, 0
+-				for {
+-					sm, _, err := store.LoadPrevMsg(_EMPTY_, false, seq, &smv)
+-					if err == ErrStoreEOF {
+-						break
++				for ; seq > 0; seq-- {
++					_, err := store.LoadMsg(seq, &smv)
++					if err == errDeletedMsg || err == ErrStoreMsgNotFound {
++						continue
+ 					}
+ 					require_NoError(b, err)
+-					seq = sm.seq - 1
+ 					seen++
+ 				}
+ 				require_Equal(b, seen, 2)

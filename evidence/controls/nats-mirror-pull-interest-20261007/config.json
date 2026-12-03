@@ -1,0 +1,39 @@
+{
+  "source": "work/nats-prepared-39/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "name": "fedora-nats-mirror-pull-interest-216",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-39/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-mirror-pull-interest-216/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go"
+      },
+      "race": true,
+      "count": 30,
+      "pattern": "^TestJetStreamClusterMessageTTLWhenMirroring$"
+    },
+    {
+      "name": "leap-nats-mirror-pull-interest-216",
+      "target": "leap",
+      "sublist": "work/nats-prepared-39/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-mirror-pull-interest-216/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go"
+      },
+      "race": true,
+      "count": 30,
+      "pattern": "^TestJetStreamClusterMessageTTLWhenMirroring$"
+    },
+    {
+      "name": "el10-nats-mirror-pull-interest-216",
+      "target": "el10",
+      "sublist": "work/nats-prepared-39/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-mirror-pull-interest-216/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go"
+      },
+      "race": true,
+      "count": 30,
+      "pattern": "^TestJetStreamClusterMessageTTLWhenMirroring$"
+    }
+  ]
+}

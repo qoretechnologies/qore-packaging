@@ -1,0 +1,63 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Finish stream creation before concurrent publication, checking every publish acknowledgement.
+--- a/server/norace_2_test.go
++++ b/server/norace_2_test.go
+@@ -2343,9 +2343,11 @@
+ 
+ 	numStreams := 250
+ 	var wg sync.WaitGroup
+-	wg.Add(numStreams)
+-
++	results := make(chan error, numStreams)
++	// Create every stream before generating the concurrent publish workload.
++	// Otherwise early streams' traffic competes with later creation requests.
+ 	for i := 1; i <= numStreams; i++ {
++		wg.Add(1)
+ 		go func(n int) {
+ 			defer wg.Done()
+ 			_, err := js.AddStream(&nats.StreamConfig{
+@@ -2354,14 +2356,40 @@
+ 				Subjects: []string{fmt.Sprintf("foo.%d.*", n)},
+ 				Replicas: 3,
+ 			}, nats.MaxWait(30*time.Second))
+-			require_NoError(t, err)
++			results <- err
++		}(i)
++	}
++	wg.Wait()
++	for i := 0; i < numStreams; i++ {
++		require_NoError(t, <-results)
++	}
++	for i := 1; i <= numStreams; i++ {
++		awaitStreamRouteInterest(t, c, nc, fmt.Sprintf("TEST:%d", i))
++	}
++	// Retain all 250 concurrent publishers and all 222 messages per stream.
++	for i := 1; i <= numStreams; i++ {
++		wg.Add(1)
++		go func(n int) {
++			defer wg.Done()
+ 			subj := fmt.Sprintf("foo.%d.bar", n)
+-			for i := 0; i < 222; i++ {
+-				js.Publish(subj, nil)
+-			}
++			for seq := 1; seq <= 222; seq++ {
++				ack, err := js.Publish(subj, nil)
++				if err != nil {
++					results <- fmt.Errorf("stream %d publish %d: %w", n, seq, err)
++					return
++				}
++				if ack.Sequence != uint64(seq) {
++					results <- fmt.Errorf("stream %d publish %d: acknowledged %d", n, seq, ack.Sequence)
++					return
++				}
++			}
++			results <- nil
+ 		}(i)
+ 	}
+ 	wg.Wait()
++	for i := 0; i < numStreams; i++ {
++		require_NoError(t, <-results)
++	}
+ 
+ 	// Make sure all streams have a snapshot in place to stress the snapshot logic for memory based streams.
+ 	for _, s := range c.servers {

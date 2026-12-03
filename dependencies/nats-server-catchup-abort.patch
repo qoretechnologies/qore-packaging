@@ -1,0 +1,169 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/jetstream_cluster.go
++++ b/server/jetstream_cluster.go
+@@ -13770,11 +13770,13 @@
+ 	ackReply := syncAckSubject()
+ 	ackSub, _ := s.sysSubscribe(ackReply, func(sub *subscription, c *client, _ *Account, subject, reply string, msg []byte) {
+ 		if len(msg) > 0 {
++			// Cancel before calling the logger, which can block independently of
++			// the transfer. Unsubscribe can be skipped during shutdown, so guard
++			// against repeated remote aborts.
++			remoteQuitOnce.Do(func() { close(remoteQuitCh) })
+ 			s.Warnf("Catchup for stream '%s > %s' was aborted on the remote due to: %q",
+ 				mset.account(), mset.name(), msg)
+ 			s.sysUnsubscribe(sub)
+-			// The unsubscribe is skipped during shutdown, so guard against a repeated abort.
+-			remoteQuitOnce.Do(func() { close(remoteQuitCh) })
+ 			return
+ 		}
+ 		sz := ackReplySize(subject)
+--- a/server/jetstream_cluster_2_test.go
++++ b/server/jetstream_cluster_2_test.go
+@@ -7484,6 +7484,9 @@
+ 	mset, err := nl.GlobalAccount().lookupStream("TEST")
+ 	require_NoError(t, err)
+ 
++	// The assignment/current flag can precede installation of the snapshot.
++	// Inspect contents only after the final catchup write is stored.
++	observeStoredSequence(t, mset, 500)()
+ 	mset.mu.RLock()
+ 	state := mset.store.State()
+ 	mset.mu.RUnlock()
+@@ -7492,7 +7495,8 @@
+ 
+ type captureCatchupWarnLogger struct {
+ 	DummyLogger
+-	ch chan string
++	ch      chan string
++	release chan struct{}
+ }
+ 
+ func (l *captureCatchupWarnLogger) Warnf(format string, args ...any) {
+@@ -7502,17 +7506,23 @@
+ 		case l.ch <- msg:
+ 		default:
+ 		}
++		<-l.release
+ 	}
+ }
+ 
+ type catchupMockStore struct {
+ 	StreamStore
+-	ch chan uint64
++	ch   chan uint64
++	stop <-chan struct{}
+ }
+ 
+ func (s catchupMockStore) LoadMsg(seq uint64, sm *StoreMsg) (*StoreMsg, error) {
+-	s.ch <- seq
+-	return s.StreamStore.LoadMsg(seq, sm)
++	select {
++	case s.ch <- seq:
++		return s.StreamStore.LoadMsg(seq, sm)
++	case <-s.stop:
++		return nil, ErrStoreEOF
++	}
+ }
+ 
+ func TestJetStreamClusterLeaderAbortsCatchupOnFollowerError(t *testing.T) {
+@@ -7558,14 +7568,19 @@
+ 
+ 	// Setup the logger on the leader to make sure we capture the error and print
+ 	// and also stop the runCatchup.
+-	l := &captureCatchupWarnLogger{ch: make(chan string, 10)}
++	l := &captureCatchupWarnLogger{ch: make(chan string, 10), release: make(chan struct{})}
++	var releaseOnce sync.Once
++	releaseLogger := func() { releaseOnce.Do(func() { close(l.release) }) }
++	defer releaseLogger()
+ 	leader.SetLogger(l, false, false)
+ 
+ 	// Set a fake message store that will allow us to verify
+ 	// a few things.
+ 	mset.mu.Lock()
+ 	orgMS := mset.store
+-	ms := catchupMockStore{StreamStore: mset.store, ch: make(chan uint64)}
++	stopStore := make(chan struct{})
++	defer close(stopStore)
++	ms := catchupMockStore{StreamStore: mset.store, ch: make(chan uint64), stop: stopStore}
+ 	mset.store = ms
+ 	mset.mu.Unlock()
+ 
+@@ -7595,6 +7610,14 @@
+ 		t.Fatal("Did not get the expected error")
+ 	}
+ 
++	var catchupDone <-chan struct{}
++	mset.mu.RLock()
++	if peer := mset.catchups[req.Peer]; peer != nil {
++		catchupDone = peer.quit
++	}
++	mset.mu.RUnlock()
++	require_True(t, catchupDone != nil)
++
+ 	// Now consume and the leader should report the error and terminate runCatchup
+ 	msg := natsNexMsg(t, sub, time.Second)
+ 	require_NoError(t, msg.Respond([]byte("simulate error")))
+@@ -7617,21 +7640,16 @@
+ 		t.Fatal("Did not get the expected error")
+ 	}
+ 
+-	// We may have some more messages loaded as a race between when the sub will
+-	// indicate that the catchup should stop and the part where we send messages
+-	// in the batch, but we should likely not have sent all messages.
+-	loaded := 0
+-	for done := false; !done; {
+-		select {
+-		case <-ms.ch:
+-			loaded++
+-		case <-time.After(250 * time.Millisecond):
+-			done = true
+-		}
+-	}
+-	if loaded > 10 {
+-		t.Fatalf("Too many messages were sent after detecting remote is done: %v", loaded)
+-	}
++	// A blocking logger must not delay aborting the transfer. The second
++	// message was already loading; no further message may start afterwards.
++	select {
++	case <-catchupDone:
++	case seq := <-ms.ch:
++		t.Fatalf("Catchup loaded sequence %d while its abort logger was blocked", seq)
++	case <-time.After(5 * time.Second):
++		t.Fatal("Catchup did not abort while its logger was blocked")
++	}
++	releaseLogger()
+ 
+ 	ch := make(chan string, 1)
+ 	mset.mu.Lock()
+--- a/server/jetstream_helpers_test.go
++++ b/server/jetstream_helpers_test.go
+@@ -1597,9 +1597,27 @@
+ 	require_NoError(c.t, err)
+ 	cl := c.consumerLeader(account, stream, consumer)
+ 	if cl != s {
+-		_, err = nc.Request(fmt.Sprintf(JSApiConsumerLeaderStepDownT, stream, consumer), req, 5*time.Second)
++		elected := observePreferredElection(c.t, s,
++			JSAdvisoryConsumerLeaderElectedPre+"."+stream+"."+consumer, account, stream, 30*time.Second)
++		acc, err := cl.LookupAccount(account)
+ 		require_NoError(c.t, err)
+-		c.waitOnConsumerLeader(account, stream, consumer)
++		mset, err := acc.lookupStream(stream)
++		require_NoError(c.t, err)
++		o := mset.lookupConsumer(consumer)
++		require_True(c.t, o != nil)
++		o.mu.RLock()
++		n := o.node.(*raft)
++		o.mu.RUnlock()
++		awaitPreferredPeer(c.t, n, s.getJetStream().getMetaGroup().ID())
++		msg, err := nc.Request(fmt.Sprintf(JSApiConsumerLeaderStepDownT, stream, consumer), req, 5*time.Second)
++		require_NoError(c.t, err)
++		var resp JSApiConsumerLeaderStepDownResponse
++		require_NoError(c.t, json.Unmarshal(msg.Data, &resp))
++		if resp.Error != nil {
++			c.t.Fatalf("consumer stepdown rejected: %s", string(msg.Data))
++		}
++		require_True(c.t, resp.Success)
++		elected()
+ 		cl = c.consumerLeader(account, stream, consumer)
+ 	}
+ 	require_Equal(c.t, cl, s)

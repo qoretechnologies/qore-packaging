@@ -1,0 +1,573 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-04",
+  "status": "Candidate19 qualification record. This immutable candidate predates the debug/source/example/cache recipe corrections. It is not the final RPM candidate. Any functional failure remains a release blocker.",
+  "targets": {
+    "fedora": {
+      "build": {
+        "schema": 1,
+        "image": "sha256:f1f889474f303ffe6f98b381e3061e812daa34e9018a00c4a25cb65f9a82fee9",
+        "source": {
+          "schema": 1,
+          "name": "nats-server",
+          "version": "2.14.7",
+          "commit": null,
+          "source_date_epoch": 1789485036,
+          "spec": "nats-server.spec",
+          "upstream": {
+            "url": "https://codeload.github.com/nats-io/nats-server/tar.gz/refs/tags/v2.14.7",
+            "sha256": "094114987c7f7d45347a77e1731a394d002115669b802b5475ef515d342358cc"
+          },
+          "sources": {
+            "nats-server-2.14.7-vendor.tar.xz": "a8ef61b228396845736ff2cbc871d92b24764fd7043bd9eb2eda6cb2cbbee29a",
+            "nats-server-2.14.7.tar.gz": "094114987c7f7d45347a77e1731a394d002115669b802b5475ef515d342358cc",
+            "nats-server-GO-LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+            "nats-server-account-gateway-tests.patch": "7b5d28ce891cba1d33b23494c9657cedd12eee281a7bae325fd1973b14ad7ea0",
+            "nats-server-ack-batch-tests.patch": "2dae45f461b9cf742ceebfda3c84dfa98610fef142454534614f200854571f8a",
+            "nats-server-auth-expiration-tests.patch": "d094a326894533e321b29baaacab95b17f751ed48a41a2d7fa6c4cb745168e68",
+            "nats-server-batch-sequence-routes.patch": "02334a3868b9814d287d82a3e5b6895edda63c3ec76587e41ef42780ffba5b1c",
+            "nats-server-candidate-term-tests.patch": "3750eed21809b8cab38df1282fce8e391c7a26d246f5c5e023d475247868cd89",
+            "nats-server-catchup-abort.patch": "8b5b69674379bde0b996999227ad2356a5e08a186d7ad994730a6eca5a50ad78",
+            "nats-server-consumer-completion-tests.patch": "f53cab685cacb952462487cce6d0872a7cd81bbf801ef8422f59227cf08c394f",
+            "nats-server-consumer-pause-tests.patch": "6d3e914fabb224b23a171bbc6acbea24a96ef2b3bfd0049f0a939d73a2ea1bea",
+            "nats-server-delivery-interest-tests.patch": "4750608fa671265b28ddadc04dda859871980c49de2690c5e64ff197e59c7239",
+            "nats-server-election-tests.patch": "f9433e3ce3abcebd60b6fe438612c38ad6d0631676bf9160b7b0f2569e75ec09",
+            "nats-server-fetch-tests.patch": "0f2e68fe6f042593ebe0938aeedce11103248e83be7015f083f3b03b28fc7728",
+            "nats-server-health-tests.patch": "de2d3b6ab4fd150f2dfafb61c8462c229cc06413bee815dea07ff1100ebf9104",
+            "nats-server-implicit-route-pending.patch": "f8105c71f22384e8d1afe29919b42f01e8ad056ae71c19e62f23fbd78cb928b9",
+            "nats-server-leaf-slow-consumer-tests.patch": "500c3986e772b8617fc40a8ef2f2b0fe692556ef460323a7962ca64104f48c0c",
+            "nats-server-log-rotation-tests.patch": "2d2bfcf3c39f6087502674fdd0399bf8612b0e5361dfc11d6c3614e33006eaa7",
+            "nats-server-memory-setup-tests.patch": "af67edd5425a6968290e4cab7ed39aaeca6972b8b7840cc910ad4ddc6f89832f",
+            "nats-server-mqtt-readiness.patch": "545ac4830546b9a59e313607c8d63d6058943d26435f68c932834c92ee150891",
+            "nats-server-no-interest-election-tests.patch": "5afa42de105ca28a8fbab52543cb56b370004ab62d885c26506e41b82a53ed67",
+            "nats-server-offline-peer-tests.patch": "c0f3f2e284219221d244e4d505c16c29e9c29ac04b3469fa0c8cf34254d92442",
+            "nats-server-paging-budget-tests.patch": "aeca7279e7e24d70acb8d21dd7467de7e6a930303e0d069fbfb1084fc7314850",
+            "nats-server-purge-tests.patch": "e000633d00136bcbacb74f7a8307253ab0dfbe0102fe95676ff23236fe47e54d",
+            "nats-server-replica-tests.patch": "81a9530c5bdec314fd8353eb861cf067a1ab71d980f9acb161568e4461c3361e",
+            "nats-server-route-disconnect-tests.patch": "09208f22217d04d3775935dacbc92c7b0bff26199a06ae7cf6dfed9e3a55ee0a",
+            "nats-server-route-duplicate-budget-tests.patch": "ad155445ff5372850a4de5d5aeee70a9ca91905bda7b650dea27664c65080748",
+            "nats-server-route-interest-tests.patch": "cc85a2975f18427b05e58f9b6a6b60c5e88f2316e929637e7f00caa4f0a1f8bc",
+            "nats-server-route-pong-capacity.patch": "54247d9893e92fa76499dd0e82c1b1ee3d1c471ad36acf4ef62ce82cf9914fe0",
+            "nats-server-route-retry-capacity.patch": "f26d43f472c15ae646b08c78f2fed011de62963d04e522cd930b98d0d47c6e85",
+            "nats-server-shutdown-drain.patch": "80b9b28ae63d18fd49e991174bae7e271c9bd4d306e0b6994a139902fee40ca9",
+            "nats-server-snapshot-config-tests.patch": "6eaf9ad30d7881963a73aeba240216a51ea745fb383d0de760e9135c3557a7eb",
+            "nats-server-storage-recovery-tests.patch": "53c005732c8caab10498a6e7de3b974f9ac03e679d8b0479acad8c0d49901b64",
+            "nats-server-sublist-notification.patch": "233a305f84e2610430b2bfdf36a4020cb79195c0ba95bed513252ae525f0b13c",
+            "nats-server-syslog-tests.patch": "982c9522f259eef13f95b23445c0d94027be3b993f85857ef83d78363b1d7224",
+            "nats-server-tests.py": "1cd1de07d4a7fc75ae201e3c0a2e38c6cb2fa9ad8fe0cc25e4837a84c3a2487e",
+            "nats-server-ttl-tests.patch": "a23dae9ba87862dee74a00c5765ba5efd8686df3ea78170dd32ec9b02e4e7e2d",
+            "nats-server-vendor-licenses.json": "d2a2e7036a3c52e87d1125d5bf175746906c00313867d1be0bc5b15b0b9d5f58",
+            "nats-server-watcher-tests.patch": "ccbbb847cd2cf3a40015c4518e9f0a224740e37f56376698c4dbacaf5687fb3c",
+            "nats-server-websocket-tests.patch": "891aa867b16ab96a267d686dc841880dbdbabd3faa7a14ccc6241ea9dbb5d503",
+            "nats-server.spec": "b2f2817cbac459a96689b56f651ddeb6715fd33bbdbefe05b23173c2f101edad",
+            "test_nats_server_tests.py": "4089c35060659ec157d5b6eb94bdc02dade18b3fbf007055b18d09078aecc49a"
+          },
+          "candidate": true,
+          "components": [
+            {
+              "archive": "nats-server-2.14.7-vendor.tar.xz",
+              "url": "https://github.com/nats-io/nats-server/blob/v2.14.7/go.sum",
+              "sha256": "a8ef61b228396845736ff2cbc871d92b24764fd7043bd9eb2eda6cb2cbbee29a",
+              "generated": "go mod vendor with the unmodified upstream go.mod/go.sum; normalized tar metadata, see dependencies/nats-server.rst"
+            }
+          ]
+        },
+        "jobs": 2,
+        "network": "isolated-bridge",
+        "command": [
+          "docker",
+          "run",
+          "--rm",
+          "--init",
+          "--network",
+          "2765e0cde4b3365f7015871bd10c8612752daf96fc66595336b7342b6c9ee7b0",
+          "--hostname",
+          "qore-rpm-builder",
+          "--user",
+          "1019:100",
+          "-e",
+          "HOME=/work/home",
+          "-e",
+          "SOURCE_DATE_EPOCH=1789485036",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/work/nats-server-candidate-19:/sources:ro",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/results/fedora-nats-server-candidate-19:/work",
+          "--tmpfs",
+          "/tmp:rw,exec,nosuid,nodev,size=4096m,mode=1777",
+          "sha256:f1f889474f303ffe6f98b381e3061e812daa34e9018a00c4a25cb65f9a82fee9",
+          "sh",
+          "-c",
+          "set -eu\nmkdir -p /work/home /work/rpmbuild\nrpm -qa --qf '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\\n' | sort > /work/installed-packages.txt\nexec rpmbuild \"$@\"\n",
+          "build-local",
+          "-ba",
+          "--define",
+          "_topdir /work/rpmbuild",
+          "--define",
+          "_sourcedir /sources",
+          "--define",
+          "_smp_build_ncpus 2",
+          "--define",
+          "_buildhost qore-rpm-builder",
+          "/sources/nats-server.spec"
+        ],
+        "source_only": false,
+        "tmpfs_mib": 4096,
+        "network_info": {
+          "Name": "qore-rpm-isolated-bda32aa9d1274e2fbb4b869b7cd8ef3c",
+          "Id": "2765e0cde4b3365f7015871bd10c8612752daf96fc66595336b7342b6c9ee7b0",
+          "Created": "2026-10-04T12:54:02.904178688+02:00",
+          "Scope": "local",
+          "Driver": "bridge",
+          "EnableIPv4": true,
+          "EnableIPv6": false,
+          "IPAM": {
+            "Driver": "default",
+            "Options": {},
+            "Config": [
+              {
+                "Subnet": "172.28.0.0/16"
+              }
+            ]
+          },
+          "Internal": true,
+          "Attachable": false,
+          "Ingress": false,
+          "ConfigFrom": {
+            "Network": ""
+          },
+          "ConfigOnly": false,
+          "Options": {
+            "com.docker.network.bridge.gateway_mode_ipv4": "isolated",
+            "com.docker.network.bridge.gateway_mode_ipv6": "isolated"
+          },
+          "Labels": {},
+          "Containers": {},
+          "Status": {
+            "IPAM": {
+              "Subnets": {
+                "172.28.0.0/16": {
+                  "IPsInUse": 2,
+                  "DynamicIPsAvailable": 65534
+                }
+              }
+            }
+          }
+        },
+        "exit_code": 1,
+        "artifacts": {}
+      },
+      "terminal_counts": {
+        "pass": 9467,
+        "skip": 73,
+        "fail": 1
+      },
+      "failures": [
+        {
+          "Package": "github.com/nats-io/nats-server/v2/server",
+          "Test": "TestRouteSlowConsumerRecover",
+          "Elapsed": 20.11,
+          "Time": "2026-10-04T12:09:29.735629211Z"
+        }
+      ],
+      "test_inventories": [
+        "results/fedora-nats-server-candidate-19/rpmbuild/BUILD/nats-server-2.14.7-build/nats-server-2.14.7/nats-test-results.json"
+      ]
+    },
+    "leap": {
+      "build": {
+        "schema": 1,
+        "image": "sha256:2b44d9f9636b4e454c93b06c95cd9ff9f23136b159e80ac2ded68b32d7f1190b",
+        "source": {
+          "schema": 1,
+          "name": "nats-server",
+          "version": "2.14.7",
+          "commit": null,
+          "source_date_epoch": 1789485036,
+          "spec": "nats-server.spec",
+          "upstream": {
+            "url": "https://codeload.github.com/nats-io/nats-server/tar.gz/refs/tags/v2.14.7",
+            "sha256": "094114987c7f7d45347a77e1731a394d002115669b802b5475ef515d342358cc"
+          },
+          "sources": {
+            "nats-server-2.14.7-vendor.tar.xz": "a8ef61b228396845736ff2cbc871d92b24764fd7043bd9eb2eda6cb2cbbee29a",
+            "nats-server-2.14.7.tar.gz": "094114987c7f7d45347a77e1731a394d002115669b802b5475ef515d342358cc",
+            "nats-server-GO-LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+            "nats-server-account-gateway-tests.patch": "7b5d28ce891cba1d33b23494c9657cedd12eee281a7bae325fd1973b14ad7ea0",
+            "nats-server-ack-batch-tests.patch": "2dae45f461b9cf742ceebfda3c84dfa98610fef142454534614f200854571f8a",
+            "nats-server-auth-expiration-tests.patch": "d094a326894533e321b29baaacab95b17f751ed48a41a2d7fa6c4cb745168e68",
+            "nats-server-batch-sequence-routes.patch": "02334a3868b9814d287d82a3e5b6895edda63c3ec76587e41ef42780ffba5b1c",
+            "nats-server-candidate-term-tests.patch": "3750eed21809b8cab38df1282fce8e391c7a26d246f5c5e023d475247868cd89",
+            "nats-server-catchup-abort.patch": "8b5b69674379bde0b996999227ad2356a5e08a186d7ad994730a6eca5a50ad78",
+            "nats-server-consumer-completion-tests.patch": "f53cab685cacb952462487cce6d0872a7cd81bbf801ef8422f59227cf08c394f",
+            "nats-server-consumer-pause-tests.patch": "6d3e914fabb224b23a171bbc6acbea24a96ef2b3bfd0049f0a939d73a2ea1bea",
+            "nats-server-delivery-interest-tests.patch": "4750608fa671265b28ddadc04dda859871980c49de2690c5e64ff197e59c7239",
+            "nats-server-election-tests.patch": "f9433e3ce3abcebd60b6fe438612c38ad6d0631676bf9160b7b0f2569e75ec09",
+            "nats-server-fetch-tests.patch": "0f2e68fe6f042593ebe0938aeedce11103248e83be7015f083f3b03b28fc7728",
+            "nats-server-health-tests.patch": "de2d3b6ab4fd150f2dfafb61c8462c229cc06413bee815dea07ff1100ebf9104",
+            "nats-server-implicit-route-pending.patch": "f8105c71f22384e8d1afe29919b42f01e8ad056ae71c19e62f23fbd78cb928b9",
+            "nats-server-leaf-slow-consumer-tests.patch": "500c3986e772b8617fc40a8ef2f2b0fe692556ef460323a7962ca64104f48c0c",
+            "nats-server-log-rotation-tests.patch": "2d2bfcf3c39f6087502674fdd0399bf8612b0e5361dfc11d6c3614e33006eaa7",
+            "nats-server-memory-setup-tests.patch": "af67edd5425a6968290e4cab7ed39aaeca6972b8b7840cc910ad4ddc6f89832f",
+            "nats-server-mqtt-readiness.patch": "545ac4830546b9a59e313607c8d63d6058943d26435f68c932834c92ee150891",
+            "nats-server-no-interest-election-tests.patch": "5afa42de105ca28a8fbab52543cb56b370004ab62d885c26506e41b82a53ed67",
+            "nats-server-offline-peer-tests.patch": "c0f3f2e284219221d244e4d505c16c29e9c29ac04b3469fa0c8cf34254d92442",
+            "nats-server-paging-budget-tests.patch": "aeca7279e7e24d70acb8d21dd7467de7e6a930303e0d069fbfb1084fc7314850",
+            "nats-server-purge-tests.patch": "e000633d00136bcbacb74f7a8307253ab0dfbe0102fe95676ff23236fe47e54d",
+            "nats-server-replica-tests.patch": "81a9530c5bdec314fd8353eb861cf067a1ab71d980f9acb161568e4461c3361e",
+            "nats-server-route-disconnect-tests.patch": "09208f22217d04d3775935dacbc92c7b0bff26199a06ae7cf6dfed9e3a55ee0a",
+            "nats-server-route-duplicate-budget-tests.patch": "ad155445ff5372850a4de5d5aeee70a9ca91905bda7b650dea27664c65080748",
+            "nats-server-route-interest-tests.patch": "cc85a2975f18427b05e58f9b6a6b60c5e88f2316e929637e7f00caa4f0a1f8bc",
+            "nats-server-route-pong-capacity.patch": "54247d9893e92fa76499dd0e82c1b1ee3d1c471ad36acf4ef62ce82cf9914fe0",
+            "nats-server-route-retry-capacity.patch": "f26d43f472c15ae646b08c78f2fed011de62963d04e522cd930b98d0d47c6e85",
+            "nats-server-shutdown-drain.patch": "80b9b28ae63d18fd49e991174bae7e271c9bd4d306e0b6994a139902fee40ca9",
+            "nats-server-snapshot-config-tests.patch": "6eaf9ad30d7881963a73aeba240216a51ea745fb383d0de760e9135c3557a7eb",
+            "nats-server-storage-recovery-tests.patch": "53c005732c8caab10498a6e7de3b974f9ac03e679d8b0479acad8c0d49901b64",
+            "nats-server-sublist-notification.patch": "233a305f84e2610430b2bfdf36a4020cb79195c0ba95bed513252ae525f0b13c",
+            "nats-server-syslog-tests.patch": "982c9522f259eef13f95b23445c0d94027be3b993f85857ef83d78363b1d7224",
+            "nats-server-tests.py": "1cd1de07d4a7fc75ae201e3c0a2e38c6cb2fa9ad8fe0cc25e4837a84c3a2487e",
+            "nats-server-ttl-tests.patch": "a23dae9ba87862dee74a00c5765ba5efd8686df3ea78170dd32ec9b02e4e7e2d",
+            "nats-server-vendor-licenses.json": "d2a2e7036a3c52e87d1125d5bf175746906c00313867d1be0bc5b15b0b9d5f58",
+            "nats-server-watcher-tests.patch": "ccbbb847cd2cf3a40015c4518e9f0a224740e37f56376698c4dbacaf5687fb3c",
+            "nats-server-websocket-tests.patch": "891aa867b16ab96a267d686dc841880dbdbabd3faa7a14ccc6241ea9dbb5d503",
+            "nats-server.spec": "b2f2817cbac459a96689b56f651ddeb6715fd33bbdbefe05b23173c2f101edad",
+            "test_nats_server_tests.py": "4089c35060659ec157d5b6eb94bdc02dade18b3fbf007055b18d09078aecc49a"
+          },
+          "candidate": true,
+          "components": [
+            {
+              "archive": "nats-server-2.14.7-vendor.tar.xz",
+              "url": "https://github.com/nats-io/nats-server/blob/v2.14.7/go.sum",
+              "sha256": "a8ef61b228396845736ff2cbc871d92b24764fd7043bd9eb2eda6cb2cbbee29a",
+              "generated": "go mod vendor with the unmodified upstream go.mod/go.sum; normalized tar metadata, see dependencies/nats-server.rst"
+            }
+          ]
+        },
+        "jobs": 2,
+        "network": "isolated-bridge",
+        "command": [
+          "docker",
+          "run",
+          "--rm",
+          "--init",
+          "--network",
+          "2e121ea130ad84361b132094d6eda02563b9fa8a67b039352a3426c9c63fd110",
+          "--hostname",
+          "qore-rpm-builder",
+          "--user",
+          "1019:100",
+          "-e",
+          "HOME=/work/home",
+          "-e",
+          "SOURCE_DATE_EPOCH=1789485036",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/work/nats-server-candidate-19:/sources:ro",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/results/leap-nats-server-candidate-19:/work",
+          "--tmpfs",
+          "/tmp:rw,exec,nosuid,nodev,size=4096m,mode=1777",
+          "sha256:2b44d9f9636b4e454c93b06c95cd9ff9f23136b159e80ac2ded68b32d7f1190b",
+          "sh",
+          "-c",
+          "set -eu\nmkdir -p /work/home /work/rpmbuild\nrpm -qa --qf '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\\n' | sort > /work/installed-packages.txt\nexec rpmbuild \"$@\"\n",
+          "build-local",
+          "-ba",
+          "--define",
+          "_topdir /work/rpmbuild",
+          "--define",
+          "_sourcedir /sources",
+          "--define",
+          "_smp_build_ncpus 2",
+          "--define",
+          "_buildhost qore-rpm-builder",
+          "/sources/nats-server.spec"
+        ],
+        "source_only": false,
+        "tmpfs_mib": 4096,
+        "network_info": {
+          "Name": "qore-rpm-isolated-78a93b625ed14a948cabe9fcdcb72d41",
+          "Id": "2e121ea130ad84361b132094d6eda02563b9fa8a67b039352a3426c9c63fd110",
+          "Created": "2026-10-04T12:54:02.905033145+02:00",
+          "Scope": "local",
+          "Driver": "bridge",
+          "EnableIPv4": true,
+          "EnableIPv6": false,
+          "IPAM": {
+            "Driver": "default",
+            "Options": {},
+            "Config": [
+              {
+                "Subnet": "172.29.0.0/16"
+              }
+            ]
+          },
+          "Internal": true,
+          "Attachable": false,
+          "Ingress": false,
+          "ConfigFrom": {
+            "Network": ""
+          },
+          "ConfigOnly": false,
+          "Options": {
+            "com.docker.network.bridge.gateway_mode_ipv4": "isolated",
+            "com.docker.network.bridge.gateway_mode_ipv6": "isolated"
+          },
+          "Labels": {},
+          "Containers": {},
+          "Status": {
+            "IPAM": {
+              "Subnets": {
+                "172.29.0.0/16": {
+                  "IPsInUse": 2,
+                  "DynamicIPsAvailable": 65534
+                }
+              }
+            }
+          }
+        },
+        "exit_code": 1,
+        "artifacts": {}
+      },
+      "terminal_counts": {
+        "pass": 9278,
+        "skip": 72,
+        "fail": 6
+      },
+      "failures": [
+        {
+          "Package": "github.com/nats-io/nats-server/v2/server",
+          "Test": "TestMQTTCrossAccountRetain/without_transform",
+          "Elapsed": 0.16,
+          "Time": "2026-10-04T11:46:11.745702357Z"
+        },
+        {
+          "Package": "github.com/nats-io/nats-server/v2/server",
+          "Test": "TestMQTTCrossAccountRetain",
+          "Elapsed": 0.56,
+          "Time": "2026-10-04T11:46:12.146495912Z"
+        },
+        {
+          "Package": "github.com/nats-io/nats-server/v2/server",
+          "Test": "TestOperatorModeUserRevocation",
+          "Elapsed": 0.01,
+          "Time": "2026-10-04T12:02:14.035164515Z"
+        },
+        {
+          "Package": "github.com/nats-io/nats-server/v2/server",
+          "Test": "TestLeafNodeWithWeightedDQRequestsToSuperClusterWithStreamImportAccounts",
+          "Elapsed": 5.14,
+          "Time": "2026-10-04T12:06:07.052720581Z"
+        },
+        {
+          "Package": "github.com/nats-io/nats-server/v2/server",
+          "Test": "TestRouteSlowConsumerRecover",
+          "Elapsed": 20.11,
+          "Time": "2026-10-04T12:09:10.466753368Z"
+        },
+        {
+          "Package": "github.com/nats-io/nats-server/v2/server",
+          "Test": "TestWSAdvertise",
+          "Elapsed": 10.08,
+          "Time": "2026-10-04T12:09:57.713706846Z"
+        }
+      ],
+      "test_inventories": [
+        "results/leap-nats-server-candidate-19/rpmbuild/BUILD/nats-server-2.14.7-build/nats-server-2.14.7/nats-test-results.json"
+      ]
+    },
+    "el10": {
+      "build": {
+        "schema": 1,
+        "image": "sha256:0bc68ce99e4cd1340c79149a0601d7496351acd655a537ddae23116f036370c5",
+        "source": {
+          "schema": 1,
+          "name": "nats-server",
+          "version": "2.14.7",
+          "commit": null,
+          "source_date_epoch": 1789485036,
+          "spec": "nats-server.spec",
+          "upstream": {
+            "url": "https://codeload.github.com/nats-io/nats-server/tar.gz/refs/tags/v2.14.7",
+            "sha256": "094114987c7f7d45347a77e1731a394d002115669b802b5475ef515d342358cc"
+          },
+          "sources": {
+            "nats-server-2.14.7-vendor.tar.xz": "a8ef61b228396845736ff2cbc871d92b24764fd7043bd9eb2eda6cb2cbbee29a",
+            "nats-server-2.14.7.tar.gz": "094114987c7f7d45347a77e1731a394d002115669b802b5475ef515d342358cc",
+            "nats-server-GO-LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+            "nats-server-account-gateway-tests.patch": "7b5d28ce891cba1d33b23494c9657cedd12eee281a7bae325fd1973b14ad7ea0",
+            "nats-server-ack-batch-tests.patch": "2dae45f461b9cf742ceebfda3c84dfa98610fef142454534614f200854571f8a",
+            "nats-server-auth-expiration-tests.patch": "d094a326894533e321b29baaacab95b17f751ed48a41a2d7fa6c4cb745168e68",
+            "nats-server-batch-sequence-routes.patch": "02334a3868b9814d287d82a3e5b6895edda63c3ec76587e41ef42780ffba5b1c",
+            "nats-server-candidate-term-tests.patch": "3750eed21809b8cab38df1282fce8e391c7a26d246f5c5e023d475247868cd89",
+            "nats-server-catchup-abort.patch": "8b5b69674379bde0b996999227ad2356a5e08a186d7ad994730a6eca5a50ad78",
+            "nats-server-consumer-completion-tests.patch": "f53cab685cacb952462487cce6d0872a7cd81bbf801ef8422f59227cf08c394f",
+            "nats-server-consumer-pause-tests.patch": "6d3e914fabb224b23a171bbc6acbea24a96ef2b3bfd0049f0a939d73a2ea1bea",
+            "nats-server-delivery-interest-tests.patch": "4750608fa671265b28ddadc04dda859871980c49de2690c5e64ff197e59c7239",
+            "nats-server-election-tests.patch": "f9433e3ce3abcebd60b6fe438612c38ad6d0631676bf9160b7b0f2569e75ec09",
+            "nats-server-fetch-tests.patch": "0f2e68fe6f042593ebe0938aeedce11103248e83be7015f083f3b03b28fc7728",
+            "nats-server-health-tests.patch": "de2d3b6ab4fd150f2dfafb61c8462c229cc06413bee815dea07ff1100ebf9104",
+            "nats-server-implicit-route-pending.patch": "f8105c71f22384e8d1afe29919b42f01e8ad056ae71c19e62f23fbd78cb928b9",
+            "nats-server-leaf-slow-consumer-tests.patch": "500c3986e772b8617fc40a8ef2f2b0fe692556ef460323a7962ca64104f48c0c",
+            "nats-server-log-rotation-tests.patch": "2d2bfcf3c39f6087502674fdd0399bf8612b0e5361dfc11d6c3614e33006eaa7",
+            "nats-server-memory-setup-tests.patch": "af67edd5425a6968290e4cab7ed39aaeca6972b8b7840cc910ad4ddc6f89832f",
+            "nats-server-mqtt-readiness.patch": "545ac4830546b9a59e313607c8d63d6058943d26435f68c932834c92ee150891",
+            "nats-server-no-interest-election-tests.patch": "5afa42de105ca28a8fbab52543cb56b370004ab62d885c26506e41b82a53ed67",
+            "nats-server-offline-peer-tests.patch": "c0f3f2e284219221d244e4d505c16c29e9c29ac04b3469fa0c8cf34254d92442",
+            "nats-server-paging-budget-tests.patch": "aeca7279e7e24d70acb8d21dd7467de7e6a930303e0d069fbfb1084fc7314850",
+            "nats-server-purge-tests.patch": "e000633d00136bcbacb74f7a8307253ab0dfbe0102fe95676ff23236fe47e54d",
+            "nats-server-replica-tests.patch": "81a9530c5bdec314fd8353eb861cf067a1ab71d980f9acb161568e4461c3361e",
+            "nats-server-route-disconnect-tests.patch": "09208f22217d04d3775935dacbc92c7b0bff26199a06ae7cf6dfed9e3a55ee0a",
+            "nats-server-route-duplicate-budget-tests.patch": "ad155445ff5372850a4de5d5aeee70a9ca91905bda7b650dea27664c65080748",
+            "nats-server-route-interest-tests.patch": "cc85a2975f18427b05e58f9b6a6b60c5e88f2316e929637e7f00caa4f0a1f8bc",
+            "nats-server-route-pong-capacity.patch": "54247d9893e92fa76499dd0e82c1b1ee3d1c471ad36acf4ef62ce82cf9914fe0",
+            "nats-server-route-retry-capacity.patch": "f26d43f472c15ae646b08c78f2fed011de62963d04e522cd930b98d0d47c6e85",
+            "nats-server-shutdown-drain.patch": "80b9b28ae63d18fd49e991174bae7e271c9bd4d306e0b6994a139902fee40ca9",
+            "nats-server-snapshot-config-tests.patch": "6eaf9ad30d7881963a73aeba240216a51ea745fb383d0de760e9135c3557a7eb",
+            "nats-server-storage-recovery-tests.patch": "53c005732c8caab10498a6e7de3b974f9ac03e679d8b0479acad8c0d49901b64",
+            "nats-server-sublist-notification.patch": "233a305f84e2610430b2bfdf36a4020cb79195c0ba95bed513252ae525f0b13c",
+            "nats-server-syslog-tests.patch": "982c9522f259eef13f95b23445c0d94027be3b993f85857ef83d78363b1d7224",
+            "nats-server-tests.py": "1cd1de07d4a7fc75ae201e3c0a2e38c6cb2fa9ad8fe0cc25e4837a84c3a2487e",
+            "nats-server-ttl-tests.patch": "a23dae9ba87862dee74a00c5765ba5efd8686df3ea78170dd32ec9b02e4e7e2d",
+            "nats-server-vendor-licenses.json": "d2a2e7036a3c52e87d1125d5bf175746906c00313867d1be0bc5b15b0b9d5f58",
+            "nats-server-watcher-tests.patch": "ccbbb847cd2cf3a40015c4518e9f0a224740e37f56376698c4dbacaf5687fb3c",
+            "nats-server-websocket-tests.patch": "891aa867b16ab96a267d686dc841880dbdbabd3faa7a14ccc6241ea9dbb5d503",
+            "nats-server.spec": "b2f2817cbac459a96689b56f651ddeb6715fd33bbdbefe05b23173c2f101edad",
+            "test_nats_server_tests.py": "4089c35060659ec157d5b6eb94bdc02dade18b3fbf007055b18d09078aecc49a"
+          },
+          "candidate": true,
+          "components": [
+            {
+              "archive": "nats-server-2.14.7-vendor.tar.xz",
+              "url": "https://github.com/nats-io/nats-server/blob/v2.14.7/go.sum",
+              "sha256": "a8ef61b228396845736ff2cbc871d92b24764fd7043bd9eb2eda6cb2cbbee29a",
+              "generated": "go mod vendor with the unmodified upstream go.mod/go.sum; normalized tar metadata, see dependencies/nats-server.rst"
+            }
+          ]
+        },
+        "jobs": 2,
+        "network": "isolated-bridge",
+        "command": [
+          "docker",
+          "run",
+          "--rm",
+          "--init",
+          "--network",
+          "e55513a0d73f544a11a3e96af22c1e659e75d043bcfb23baf3f4f917436c0506",
+          "--hostname",
+          "qore-rpm-builder",
+          "--user",
+          "1019:100",
+          "-e",
+          "HOME=/work/home",
+          "-e",
+          "SOURCE_DATE_EPOCH=1789485036",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/work/nats-server-candidate-19:/sources:ro",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/results/el10-nats-server-candidate-19:/work",
+          "--tmpfs",
+          "/tmp:rw,exec,nosuid,nodev,size=4096m,mode=1777",
+          "sha256:0bc68ce99e4cd1340c79149a0601d7496351acd655a537ddae23116f036370c5",
+          "sh",
+          "-c",
+          "set -eu\nmkdir -p /work/home /work/rpmbuild\nrpm -qa --qf '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\\n' | sort > /work/installed-packages.txt\nexec rpmbuild \"$@\"\n",
+          "build-local",
+          "-ba",
+          "--define",
+          "_topdir /work/rpmbuild",
+          "--define",
+          "_sourcedir /sources",
+          "--define",
+          "_smp_build_ncpus 2",
+          "--define",
+          "_buildhost qore-rpm-builder",
+          "/sources/nats-server.spec"
+        ],
+        "source_only": false,
+        "tmpfs_mib": 4096,
+        "network_info": {
+          "Name": "qore-rpm-isolated-640717d89c9a4a6ebad60a3a6b2fd454",
+          "Id": "e55513a0d73f544a11a3e96af22c1e659e75d043bcfb23baf3f4f917436c0506",
+          "Created": "2026-10-04T12:54:02.90791276+02:00",
+          "Scope": "local",
+          "Driver": "bridge",
+          "EnableIPv4": true,
+          "EnableIPv6": false,
+          "IPAM": {
+            "Driver": "default",
+            "Options": {},
+            "Config": [
+              {
+                "Subnet": "172.30.0.0/16"
+              }
+            ]
+          },
+          "Internal": true,
+          "Attachable": false,
+          "Ingress": false,
+          "ConfigFrom": {
+            "Network": ""
+          },
+          "ConfigOnly": false,
+          "Options": {
+            "com.docker.network.bridge.gateway_mode_ipv4": "isolated",
+            "com.docker.network.bridge.gateway_mode_ipv6": "isolated"
+          },
+          "Labels": {},
+          "Containers": {},
+          "Status": {
+            "IPAM": {
+              "Subnets": {
+                "172.30.0.0/16": {
+                  "IPsInUse": 2,
+                  "DynamicIPsAvailable": 65534
+                }
+              }
+            }
+          }
+        },
+        "exit_code": 1,
+        "artifacts": {}
+      },
+      "terminal_counts": {
+        "pass": 9467,
+        "skip": 72,
+        "fail": 2
+      },
+      "failures": [
+        {
+          "Package": "github.com/nats-io/nats-server/v2/server",
+          "Test": "TestJetStreamClusterStreamRescaleCatchup/Catchup",
+          "Elapsed": 5.55,
+          "Time": "2026-10-04T11:12:42.223643437Z"
+        },
+        {
+          "Package": "github.com/nats-io/nats-server/v2/server",
+          "Test": "TestJetStreamClusterStreamRescaleCatchup",
+          "Elapsed": 7.14,
+          "Time": "2026-10-04T11:12:43.805241847Z"
+        }
+      ],
+      "test_inventories": [
+        "results/el10-nats-server-candidate-19/rpmbuild/BUILD/nats-server-2.14.7/nats-test-results.json"
+      ]
+    }
+  },
+  "sha256": {
+    "results/fedora-nats-server-candidate-19/build.log": "ff75de16edd885f9e378843c71f64d0815e2a59da0e7843ccbe6aa3ca88ab70d",
+    "results/fedora-nats-server-candidate-19/build.json": "4af19ce0106d9914e23991188602a93695990429e1b4a169a8b30e4ba1b8dbd2",
+    "results/fedora-nats-server-candidate-19/rpmbuild/BUILD/nats-server-2.14.7-build/nats-server-2.14.7/nats-test-results.json": "add739ea8d21149447539f5d3ef00d19a3a16c6e0ea4c5dbecfb732e3c8c4844",
+    "results/leap-nats-server-candidate-19/build.log": "fec8b4e9a93afe865473f25c6afeeec10fc93c0a754936d5b11f193ca57edf39",
+    "results/leap-nats-server-candidate-19/build.json": "6824d0c335c39c09d9a2fc2c97003c4dda620df1ec007a54eb1ed669a7f91c7f",
+    "results/leap-nats-server-candidate-19/rpmbuild/BUILD/nats-server-2.14.7-build/nats-server-2.14.7/nats-test-results.json": "bb68a82301733bf741915112854f2969be59170f6bea7e2b5c732453e2df612f",
+    "results/el10-nats-server-candidate-19/build.log": "3a9e88255511d2e54eee355f6d34e7c0efa4032c4f47046e59ce4a6ea16f452e",
+    "results/el10-nats-server-candidate-19/build.json": "31d715778d41e24f863dbfa49276214f7caad830fcc4e1bdec1c8f4e7fb0f9ba",
+    "results/el10-nats-server-candidate-19/rpmbuild/BUILD/nats-server-2.14.7/nats-test-results.json": "f4d333cc4c37ae08ed973ea83630111e1f05e5d96fb22efd6e273a1bdecc9941"
+  },
+  "build_status": {
+    "fedora": 1,
+    "leap": 1,
+    "el10": 1
+  }
+}

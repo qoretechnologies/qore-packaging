@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "date": "2026-10-07",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "result": "AlmaLinux passed. Leap failed mirror pull readiness and KV lookup timing; focused fixes qualified separately. Fedora failed stream replica-change response; 60 focused race runs did not reproduce it, so root cause remains open.",
+  "limits": "Atomic batch creation, workqueue request timeout and sparse-consumer performance remain historical release gates. Publication disabled.",
+  "records": {
+    "fedora": {
+      "build_exit_code": 1,
+      "log": "results/fedora-nats-server-candidate-39/build.log",
+      "log_sha256": "a39829b35cb45f515b3f99073d26ad09ec732723b355bc6b278f2c6215a6b90f",
+      "counts": {
+        "pass": 10114,
+        "skip": 72,
+        "fail": 1
+      },
+      "failures": {
+        "TestJetStreamClusterStreamFailTracking": [
+          "=== RUN   TestJetStreamClusterStreamFailTracking\n",
+          "    jetstream_cluster_3_test.go:5373: require no error, but got: context deadline exceeded\n",
+          "--- FAIL: TestJetStreamClusterStreamFailTracking (11.32s)\n"
+        ]
+      }
+    },
+    "leap": {
+      "build_exit_code": 1,
+      "log": "results/leap-nats-server-candidate-39/build.log",
+      "log_sha256": "17f9904f0d95b2e741feb8ce2387b5a6a9775b35ebb4b51c61f94f5608390f3e",
+      "counts": {
+        "pass": 10112,
+        "skip": 72,
+        "fail": 3
+      },
+      "failures": {
+        "TestJetStreamClusterMessageTTLWhenMirroring/TTLDisabled": [
+          "=== RUN   TestJetStreamClusterMessageTTLWhenMirroring/TTLDisabled\n",
+          "    jetstream_cluster_4_test.go:5766: require no error, but got: nats: no responders available for request\n",
+          "--- FAIL: TestJetStreamClusterMessageTTLWhenMirroring/TTLDisabled (0.05s)\n"
+        ],
+        "TestJetStreamClusterMessageTTLWhenMirroring": [
+          "=== RUN   TestJetStreamClusterMessageTTLWhenMirroring\n",
+          "--- FAIL: TestJetStreamClusterMessageTTLWhenMirroring (3.02s)\n"
+        ],
+        "TestNoRaceJetStreamFileStoreLargeKVAccessTiming": [
+          "=== RUN   TestNoRaceJetStreamFileStoreLargeKVAccessTiming\n",
+          "    norace_1_test.go:5646: Took too long to look up first key vs last: 8.706\u00b5s vs 230.874\u00b5s\n",
+          "--- FAIL: TestNoRaceJetStreamFileStoreLargeKVAccessTiming (2.26s)\n"
+        ]
+      }
+    },
+    "el10": {
+      "build_exit_code": 0,
+      "log": "results/el10-nats-server-candidate-39/build.log",
+      "log_sha256": "9d6eab48544af08897e31383dd913ee8fda078a1d62acd2da4bf2cdb0b33709d",
+      "counts": {
+        "pass": 10115,
+        "skip": 72
+      },
+      "failures": {}
+    }
+  }
+}

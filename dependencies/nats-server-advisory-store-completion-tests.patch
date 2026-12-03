@@ -1,0 +1,57 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join advisory subscriptions and replicated store application before comparing state.
+--- a/server/jetstream_cluster_4_test.go
++++ b/server/jetstream_cluster_4_test.go
+@@ -658,6 +658,12 @@
+ 	ch := make(chan *nats.Msg, 10)
+ 	_, err = nc.ChanSubscribe(JSAdvisoryConsumerPausePre+".TEST.CONSUMER", ch)
+ 	require_NoError(t, err)
++
++	// API replies and advisory interest use independent routes.
++	require_NoError(t, nc.FlushTimeout(time.Second))
++	for _, server := range c.servers {
++		awaitExactSubjectInterest(t, server.GlobalAccount().sl, JSAdvisoryConsumerPausePre+".TEST.CONSUMER")
++	}
+ 
+ 	// Now we'll pause the consumer for 30 seconds.
+ 	deadline := time.Now().Add(time.Second * 30)
+@@ -2351,6 +2357,13 @@
+ 	c.restartServer(s3)
+ 	c.waitOnClusterReady()
+ 	c.waitOnAllCurrent()
++
++	// Raft currentness can precede the store applying the last committed entry.
++	for _, server := range c.servers {
++		replica, err := server.GlobalAccount().lookupStream("KV_inconsistency")
++		require_NoError(t, err)
++		observeStoredSequence(t, replica, 2)()
++	}
+ 
+ 	err = checkState(t, c, "$G", "KV_inconsistency")
+ 	require_NoError(t, err)
+--- a/server/rpm_route_interest_test.go
++++ b/server/rpm_route_interest_test.go
+@@ -94,3 +94,23 @@
+ 		}
+ 	}
+ }
++
++// Join the actual local/remote subscription used by the next operation.
++func awaitExactSubjectInterest(t testing.TB, list *Sublist, subject string) {
++	t.Helper()
++	events := make(chan bool, 2)
++	require_NoError(t, list.RegisterNotification(subject, events))
++	defer list.ClearNotification(subject, events)
++	deadline := time.NewTimer(time.Second)
++	defer deadline.Stop()
++	for {
++		select {
++		case ready := <-events:
++			if ready {
++				return
++			}
++		case <-deadline.C:
++			t.Fatalf("subscription interest did not arrive for %q", subject)
++		}
++	}
++}

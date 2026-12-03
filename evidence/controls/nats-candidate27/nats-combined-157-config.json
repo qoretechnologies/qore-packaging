@@ -1,0 +1,48 @@
+{
+  "source": "work/nats-prepared-26/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "target": "fedora",
+      "name": "fedora-nats-combined-157",
+      "count": 30,
+      "race": false,
+      "pattern": "^Test(JetStreamClusterConsumerState|JetStreamAtomicBatchPublishCleanup|JetStreamAtomicBatchPublishCommitEob|ClientProducerStallBudgets|NoRaceProducerStallLimits)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-combined-157/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go",
+        "work/nats-combined-157/jetstream_batching_test.go": "server/jetstream_batching_test.go",
+        "work/nats-combined-157/norace_2_test.go": "server/norace_2_test.go",
+        "work/nats-combined-157/client_test.go": "server/client_test.go"
+      }
+    },
+    {
+      "target": "leap",
+      "name": "leap-nats-combined-157",
+      "count": 30,
+      "race": false,
+      "pattern": "^Test(JetStreamClusterConsumerState|JetStreamAtomicBatchPublishCleanup|JetStreamAtomicBatchPublishCommitEob|ClientProducerStallBudgets|NoRaceProducerStallLimits)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-combined-157/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go",
+        "work/nats-combined-157/jetstream_batching_test.go": "server/jetstream_batching_test.go",
+        "work/nats-combined-157/norace_2_test.go": "server/norace_2_test.go",
+        "work/nats-combined-157/client_test.go": "server/client_test.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-combined-157",
+      "count": 30,
+      "race": false,
+      "pattern": "^Test(JetStreamClusterConsumerState|JetStreamAtomicBatchPublishCleanup|JetStreamAtomicBatchPublishCommitEob|ClientProducerStallBudgets|NoRaceProducerStallLimits)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-combined-157/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go",
+        "work/nats-combined-157/jetstream_batching_test.go": "server/jetstream_batching_test.go",
+        "work/nats-combined-157/norace_2_test.go": "server/norace_2_test.go",
+        "work/nats-combined-157/client_test.go": "server/client_test.go"
+      }
+    }
+  ]
+}

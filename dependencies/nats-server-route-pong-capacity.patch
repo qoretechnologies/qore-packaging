@@ -1,0 +1,119 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Recheck negotiated pool capacity when a delayed PONG requests another route.
+--- a/server/client.go
++++ b/server/client.go
+@@ -2832,9 +2832,11 @@
+ 	srv := c.srv
+ 	reorderGWs := c.kind == GATEWAY && c.gw.outbound
+ 	var ri *routeInfo
++	var remoteID string
+ 	// For a route with pooling, we may be instructed to start a new route.
+ 	if c.kind == ROUTER && c.route != nil && c.route.startNewRoute != nil {
+ 		ri = c.route.startNewRoute
++		remoteID = c.route.remoteID
+ 		c.route.startNewRoute = nil
+ 	}
+ 	// If compression is currently active for a route/leaf connection, if the
+@@ -2856,9 +2858,23 @@
+ 		srv.gateway.orderOutboundConnections()
+ 	}
+ 	if ri != nil {
+-		srv.startGoRoutine(func() {
+-			srv.connectToRoute(ri.url, ri.rtype, true, ri.gossipMode, _EMPTY_)
+-		})
++		// Other connections can fill the pool while authentication's PONG is
++		// in flight. Recheck its current capacity before starting another dial.
++		// If the remote was removed, its disconnect path handles reconnects.
++		srv.mu.RLock()
++		needRoute := false
++		for _, r := range srv.routes[remoteID] {
++			if r == nil {
++				needRoute = true
++				break
++			}
++		}
++		srv.mu.RUnlock()
++		if needRoute {
++			srv.startGoRoutine(func() {
++				srv.connectToRoute(ri.url, ri.rtype, true, ri.gossipMode, _EMPTY_)
++			})
++		}
+ 	}
+ }
+ 
+--- a/server/routes_test.go
++++ b/server/routes_test.go
+@@ -5809,3 +5809,73 @@
+ 	_, err = nca.Request("pinned.echo", []byte("ping"), time.Second)
+ 	require_NoError(t, err)
+ }
++
++// Copyright 2026 Qore Technologies, s.r.o.
++// testRoutePongResolver terminates a dial at DNS resolution. Counting lookups
++// checks whether processPong started a route without network timing or sleeps.
++type testRoutePongResolver struct {
++	calls atomic.Int32
++}
++
++func (r *testRoutePongResolver) LookupHost(ctx context.Context, host string) ([]string, error) {
++	r.calls.Add(1)
++	return []string{"127.0.0.1"}, nil
++}
++
++func TestRoutePongRechecksPoolCapacity(t *testing.T) {
++	for _, tc := range []struct {
++		name  string
++		slots int
++		used  int
++		want  int32
++	}{
++		{"pool-filled-before-pong", 3, 3, 0},
++		{"pool-has-one-free-slot", 3, 2, 1},
++		{"larger-remote-pool-has-room", 5, 3, 1},
++		{"remote-pool-filled", 5, 5, 0},
++		{"remote-was-removed", 0, 0, 0},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			resolver := &testRoutePongResolver{}
++			s := &Server{
++				opts:           DefaultOptions(),
++				routes:         make(map[string][]*client),
++				routesPoolSize: 3,
++				routeResolver:  resolver,
++				routesToSelf:   map[string]struct{}{"127.0.0.1:6222": {}},
++				grRunning:      true,
++			}
++			s.running.Store(true)
++			defer s.running.Store(false)
++			c := &client{kind: ROUTER, srv: s, route: &route{
++				remoteID: "remote", compression: CompressionOff,
++				startNewRoute: &routeInfo{
++					url:   &url.URL{Scheme: "nats", Host: "route.test:6222"},
++					rtype: Implicit,
++				},
++			}}
++			if tc.slots > 0 {
++				conns := make([]*client, tc.slots)
++				for i := 0; i < tc.used; i++ {
++					conns[i] = &client{}
++				}
++				conns[0] = c
++				s.routes["remote"] = conns
++			}
++			c.processPong()
++			s.grWG.Wait()
++			if got := resolver.calls.Load(); got != tc.want {
++				t.Errorf("route connection attempts: got %d, want %d", got, tc.want)
++			}
++			// A consumed request must not start a second connection.
++			c.processPong()
++			s.grWG.Wait()
++			if got := resolver.calls.Load(); got != tc.want {
++				t.Errorf("second PONG changed attempts: got %d, want %d", got, tc.want)
++			}
++			if c.route.startNewRoute != nil {
++				t.Fatal("PONG did not consume the route request")
++			}
++		})
++	}
++}

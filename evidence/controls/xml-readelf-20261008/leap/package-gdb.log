@@ -1,0 +1,12 @@
+Line 37 of "/usr/src/debug/qore-xml-module-2.3.0/src/MakeXmlOpts.cpp" starts at address 0x3c850 <_ZN11MakeXmlOpts15createFromFlagsEiPK12QoreEncoding> and ends at 0x3c85c <_ZN11MakeXmlOpts15createFromFlagsEiPK12QoreEncoding+12>.
+32	    m_dateFormat("YYYYMMDDHHmmSS")
+33	{}
+34	
+35	
+36	MakeXmlOpts MakeXmlOpts::createFromFlags(int flags, const QoreEncoding* ccs) {
+37	    MakeXmlOpts opts;
+38	    opts.m_encoding = ccs ? ccs : opts.m_encoding;
+39	    opts.m_formatWithWhitespaces = XGF_ADD_FORMATTING & flags;
+40	    opts.m_useNumericRefs = XGF_USE_NUMERIC_REFS & flags;
+41	    return opts;
+Breakpoint 1 at 0x3c850: file /usr/src/debug/qore-xml-module-2.3.0/src/MakeXmlOpts.cpp, line 37.

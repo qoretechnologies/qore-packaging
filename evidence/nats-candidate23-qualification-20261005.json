@@ -1,0 +1,378 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-05",
+  "status": "Complete broker matrix did not pass; installed/C-client qualification must not advance.",
+  "patch_count": 61,
+  "fuzz": 0,
+  "source_manifest": {
+    "schema": 1,
+    "name": "nats-server",
+    "version": "2.15.0",
+    "commit": null,
+    "source_date_epoch": 1789648165,
+    "spec": "nats-server.spec",
+    "upstream": {
+      "url": "https://codeload.github.com/nats-io/nats-server/tar.gz/refs/tags/v2.15.0",
+      "sha256": "24ce9fe9a069d049f6050231b81f2c9e00ad4f456801c002fb9a5bf15ebd6cc2"
+    },
+    "sources": {
+      "nats-server-2.15.0-vendor.tar.xz": "a8ef61b228396845736ff2cbc871d92b24764fd7043bd9eb2eda6cb2cbbee29a",
+      "nats-server-2.15.0.tar.gz": "24ce9fe9a069d049f6050231b81f2c9e00ad4f456801c002fb9a5bf15ebd6cc2",
+      "nats-server-GO-LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "nats-server-account-gateway-tests.patch": "7b5d28ce891cba1d33b23494c9657cedd12eee281a7bae325fd1973b14ad7ea0",
+      "nats-server-ack-batch-tests.patch": "2dae45f461b9cf742ceebfda3c84dfa98610fef142454534614f200854571f8a",
+      "nats-server-auth-expiration-tests.patch": "d094a326894533e321b29baaacab95b17f751ed48a41a2d7fa6c4cb745168e68",
+      "nats-server-batch-sequence-routes.patch": "02334a3868b9814d287d82a3e5b6895edda63c3ec76587e41ef42780ffba5b1c",
+      "nats-server-batch-workqueue-readiness-tests.patch": "72dc59381285afa8385217d25de950e020ede894dace335d3414ed959c382158",
+      "nats-server-candidate-term-tests.patch": "3750eed21809b8cab38df1282fce8e391c7a26d246f5c5e023d475247868cd89",
+      "nats-server-catchup-abort.patch": "5fb349d53127697b42d4307b52cc48a3d3e2d014382d9a979ec3248c1e6a0828",
+      "nats-server-client-close-tests.patch": "87685449223db0b7a245018cbff00393d52c9f28253a869b5610dcfc819bfcfd",
+      "nats-server-cluster-api-fixtures.patch": "ae933f283def81dfa125c44101da0d3bb03bf68d5acc18d335ad11281ba5af01",
+      "nats-server-cluster-readiness-tests.patch": "ca7ba7832d39e0f5d533865cdceaae28e9e09432d453e75e32c1af799fd477be",
+      "nats-server-consumer-completion-tests.patch": "f53cab685cacb952462487cce6d0872a7cd81bbf801ef8422f59227cf08c394f",
+      "nats-server-consumer-info-startup.patch": "d9e189ad06f81d79e8a263daa5cb6a6cc8c6e72f77f7d18d04b58dbfcb87bda9",
+      "nats-server-consumer-move-tests.patch": "453c5f2e1c648df5cf779328229bd10dfde5171bbd197f906ec1f82096d4a7a7",
+      "nats-server-consumer-pause-tests.patch": "6d3e914fabb224b23a171bbc6acbea24a96ef2b3bfd0049f0a939d73a2ea1bea",
+      "nats-server-consumer-resume.patch": "80cc86b9b9523794696ded59a4adf666f606d5f1dcd40653b7c4080be72ae352",
+      "nats-server-consumer-state-batch-tests.patch": "2744a7751c9e484029176a19d9233aa2855da90fdfe1b29c8656f034bfe14d41",
+      "nats-server-consumer-store-stop.patch": "cdb123385a9d9c1159536bf23a7ef587ad48a80fe06c404d7ec5949da9ead625",
+      "nats-server-delivery-interest-tests.patch": "4750608fa671265b28ddadc04dda859871980c49de2690c5e64ff197e59c7239",
+      "nats-server-election-tests.patch": "f9433e3ce3abcebd60b6fe438612c38ad6d0631676bf9160b7b0f2569e75ec09",
+      "nats-server-example.conf": "02ba7b3b4f20b901849afefd60fc49c005657c649062c643bcf6126329aa612a",
+      "nats-server-fetch-tests.patch": "0f2e68fe6f042593ebe0938aeedce11103248e83be7015f083f3b03b28fc7728",
+      "nats-server-gateway-dns-listener-tests.patch": "1b2f1f506cfa1a205e4e68be168620f5dcb3dd65724c013ae3ecd834d2c2b6fd",
+      "nats-server-health-tests.patch": "9c08820e4e10e1f43889994f84821dcc956d376379aa959c8b88179774bb4a87",
+      "nats-server-implicit-route-pending.patch": "fde2810c5b7e9c950411e3c9f4f0831184aeb4994907529326d18ae564e21f37",
+      "nats-server-leaf-drain-completion-tests.patch": "dfccb9d805b1a0a436f480762dd44f05a01a743bc5182b70315b9a20c36e57b2",
+      "nats-server-leaf-origin-count-tests.patch": "5c65e0654e03d70d1be56304db3f981b5ef0d66fb573489a1bd91843f3399ccf",
+      "nats-server-leaf-slow-consumer-tests.patch": "500c3986e772b8617fc40a8ef2f2b0fe692556ef460323a7962ca64104f48c0c",
+      "nats-server-log-rotation-tests.patch": "2d2bfcf3c39f6087502674fdd0399bf8612b0e5361dfc11d6c3614e33006eaa7",
+      "nats-server-memory-setup-tests.patch": "af67edd5425a6968290e4cab7ed39aaeca6972b8b7840cc910ad4ddc6f89832f",
+      "nats-server-mqtt-completion-tests.patch": "3b3483756ff291524c76d1b8a9634e70314b5506397413c4c84d2aadccb4893d",
+      "nats-server-mqtt-readiness.patch": "52e72ebbedf737f24cb2865a42f1c32a32c8c9a64edd979967c8f3f24e0f6bea",
+      "nats-server-mqtt-retained-fixtures.patch": "bd756c07d8a39a71833cef7569a7d4273cb174ace9ce85c89f1dc3c6b92ce140",
+      "nats-server-no-interest-election-tests.patch": "5afa42de105ca28a8fbab52543cb56b370004ab62d885c26506e41b82a53ed67",
+      "nats-server-ocsp-completion-tests.patch": "813f2286cc09bfb5c1279b9786e14f0f1f7377f8b5b731492580966c977662f0",
+      "nats-server-offline-peer-tests.patch": "c0f3f2e284219221d244e4d505c16c29e9c29ac04b3469fa0c8cf34254d92442",
+      "nats-server-paging-budget-tests.patch": "aeca7279e7e24d70acb8d21dd7467de7e6a930303e0d069fbfb1084fc7314850",
+      "nats-server-performance-tests.patch": "81eb414836d4374e51562e923fa3a5474c6e6b5c096c736822e24b379bc96091",
+      "nats-server-process-memory.patch": "164411c0c0d8432bdc938123c39e72f813b74fbd8186c033c098fa54f633aa95",
+      "nats-server-purge-tests.patch": "e000633d00136bcbacb74f7a8307253ab0dfbe0102fe95676ff23236fe47e54d",
+      "nats-server-replica-tests.patch": "81a9530c5bdec314fd8353eb861cf067a1ab71d980f9acb161568e4461c3361e",
+      "nats-server-reply-gateway-readiness-tests.patch": "84b1365117103c232500986ed93fac4af2e03ad7825c1396135149a3e5b9861e",
+      "nats-server-rescale-completion-tests.patch": "a2f710d70c25eed0efca67bb81bad7448de02d96983219a99590b944ac6c420a",
+      "nats-server-revocation-completion-tests.patch": "e18de58f9bea96d4089514752b944f21fd0fc229e3972b65b7e42d154882f960",
+      "nats-server-route-disconnect-tests.patch": "09208f22217d04d3775935dacbc92c7b0bff26199a06ae7cf6dfed9e3a55ee0a",
+      "nats-server-route-duplicate-budget-tests.patch": "ad155445ff5372850a4de5d5aeee70a9ca91905bda7b650dea27664c65080748",
+      "nats-server-route-interest-tests.patch": "cc85a2975f18427b05e58f9b6a6b60c5e88f2316e929637e7f00caa4f0a1f8bc",
+      "nats-server-route-pong-capacity.patch": "54247d9893e92fa76499dd0e82c1b1ee3d1c471ad36acf4ef62ce82cf9914fe0",
+      "nats-server-route-retry-capacity.patch": "9530659d78aac5fba2fc2e694fd6733253a2da0859694e02b3e5c9dfa61251cd",
+      "nats-server-service-expiry-tests.patch": "cb7414f5da5e274dd25979190488e477450d3212dd02f39c926736e044cbdd39",
+      "nats-server-shutdown-drain.patch": "80b9b28ae63d18fd49e991174bae7e271c9bd4d306e0b6994a139902fee40ca9",
+      "nats-server-slow-route-recovery-tests.patch": "5151ff966692b377dc3577fbf5df5a10bb5c22bc49ed02c603fdc792a3d5bb19",
+      "nats-server-snapshot-config-tests.patch": "6eaf9ad30d7881963a73aeba240216a51ea745fb383d0de760e9135c3557a7eb",
+      "nats-server-sparse-delivery-tests.patch": "b98c416521c9dcd43d99215aace5e255f8cf7b1005b2691d9dc0b00e29f0d984",
+      "nats-server-storage-observer-tests.patch": "0032ff7a2226d3eed2d180f4436682ea1dec09cd6eaab42be80990ab59067cf2",
+      "nats-server-storage-recovery-tests.patch": "53c005732c8caab10498a6e7de3b974f9ac03e679d8b0479acad8c0d49901b64",
+      "nats-server-sublist-counts.patch": "b7f4c78597fa61f43e5aa58481f88372131033b7185317190fb98d0526e46a35",
+      "nats-server-sublist-notification.patch": "233a305f84e2610430b2bfdf36a4020cb79195c0ba95bed513252ae525f0b13c",
+      "nats-server-syslog-tests.patch": "982c9522f259eef13f95b23445c0d94027be3b993f85857ef83d78363b1d7224",
+      "nats-server-tests.py": "1cd1de07d4a7fc75ae201e3c0a2e38c6cb2fa9ad8fe0cc25e4837a84c3a2487e",
+      "nats-server-ttl-tests.patch": "a23dae9ba87862dee74a00c5765ba5efd8686df3ea78170dd32ec9b02e4e7e2d",
+      "nats-server-vendor-licenses.json": "ad181a0e49aeb2b1b05fe3142803d3221c4319eb46c35aecc0b34da75d55351c",
+      "nats-server-watcher-tests.patch": "ccbbb847cd2cf3a40015c4518e9f0a224740e37f56376698c4dbacaf5687fb3c",
+      "nats-server-websocket-restart-tests.patch": "a813b0df7802689091ef9a5973ea46ce20d32e35c2c26e1548242a51da93d73b",
+      "nats-server-websocket-tests.patch": "891aa867b16ab96a267d686dc841880dbdbabd3faa7a14ccc6241ea9dbb5d503",
+      "nats-server.1": "b45f31b3d236ccb8218e50b98cf4c551671d29e229961d0251c782dcfcde2975",
+      "nats-server.spec": "f891bbf0f27e34580486432ea6cd4643f1074da019a25bb0d21569139934d768",
+      "test_nats_server_tests.py": "4089c35060659ec157d5b6eb94bdc02dade18b3fbf007055b18d09078aecc49a"
+    },
+    "candidate": true,
+    "components": [
+      {
+        "archive": "nats-server-2.15.0-vendor.tar.xz",
+        "url": "https://github.com/nats-io/nats-server/blob/v2.15.0/go.sum",
+        "sha256": "a8ef61b228396845736ff2cbc871d92b24764fd7043bd9eb2eda6cb2cbbee29a",
+        "generated": "Exact upstream 2.15.0 go.mod/go.sum match the prior verified vendor input byte for byte; normalized vendor archive reused unchanged. See dependencies/nats-server.rst."
+      }
+    ]
+  },
+  "changed_files_sha256": {
+    "server/jwt_test.go": "b421adcd9406bd012fa285fbe48a42dd1af93e105bc89d615ca56a54be8742c0",
+    "server/jetstream_cluster_1_test.go": "d436beb967abd92c9fdf80f459230947e3310ec4cf2ccfa85e39da2d7d5caedf",
+    "server/jetstream_cluster_3_test.go": "f4a34df91f874f364dffc484f9f5139e9977554cf52ffd3aaa165813989b9a12",
+    "server/jetstream_api.go": "96f509563a70b82ac5859b9c2bae4a2cb05d65849f37ca9d5019eba4a39fdbb0",
+    "server/jetstream_cluster_4_test.go": "097932d36304589477a47e0cac1ea4deaf27155b8b0c90a31442837a0e402248",
+    "server/mqtt_test.go": "29b1e851e2ce9ce73cdc7cf4581637d6fb83537cc49d55deff4ccc6eac4505af",
+    "server/norace_1_test.go": "24fbee2425b3d423b1bc5d71289a1cdbeae5c9e97ceba9534ff05843dc1ea42c",
+    "server/accounts_test.go": "a1aff63fd943f36b912efe4e3cea721a59ba7a1b8f05dccac266a7aad29c05fa",
+    "test/services_test.go": "9a76ed03f0c15ce0a8e8d43965bd44c87e9aebfb68b5816231886c0822858c27",
+    "test/gateway_test.go": "ea7870636148303d331b23e7c6b6dc6da1482d94c1a23d3e06e42f57a9899005"
+  },
+  "source_comparison": "Every prepared Go file matches its qualified focused source or unchanged candidate22 source byte for byte.",
+  "checks": {
+    "nats-jwt-fedora-close-84": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 50,
+      "log_sha256": "a32ff0fd8f4e41e529b2ee1400d6f3b986a7dfa8016724f67c9f92bd4cbd2d6f",
+      "status_sha256": "401425673663e3a6326be2308ee9d51b3a8965db9675564ea34c8a1352685964"
+    },
+    "nats-advisory-fedora-ready-86": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 40,
+      "log_sha256": "02021c8a571c054e16b23c2b2f8ccf6857724cd9cf4ca5abe01cc0fc87091180",
+      "status_sha256": "14976f6f7fedae522ec056869225d2afff4a08afefe61ef03229da84441c1a34"
+    },
+    "nats-assignment-fedora-fix-91": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 300,
+      "log_sha256": "a125dbbbd3d2a74fb3a0f82aaaa47d0350efba11645f223d95894dfc36793ca7",
+      "status_sha256": "e15671b976005bf253501383e6b9d24e36efde21114c96275143bbe10a585c56"
+    },
+    "nats-assignment-fedora-fix-98": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 160,
+      "log_sha256": "46a747528153d546041346ccf1e7b6c6a3f34377b211328eca9fc36f34197900",
+      "status_sha256": "cf1d4c148b28a99489d2eed6762ee87dc3efca9eab47e5c47d2d19dc066a8c78"
+    },
+    "nats-mqtt-fedora-completion-94": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 500,
+      "log_sha256": "a2356a410ec7144cceeac3b59bcebcac3972c98115a47cee482bedee002ea9de",
+      "status_sha256": "3bb659abf92b6bc59985790f5978b1096a4118fd637eebc76d1afe408a45bcdf"
+    },
+    "nats-sparse-fedora-calibrated-97": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 6,
+      "log_sha256": "4d80606e2182a9548d75c977fce7a7149096d3ffad2a0f59ee9d90d761df7e88",
+      "status_sha256": "a7212f07de4880434a6603cecfb628028c40e05ddfa5783674b2f3716e357017"
+    },
+    "nats-jwt-leap-close-84": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 50,
+      "log_sha256": "e71586d0a7d78b5acc7884a4458a9b03a736c5d172b5487199c56faaa3ab8098",
+      "status_sha256": "b504c51c397f0b8aa4e7ea67d757d5f69a16c4831b8a8e3b52e024bd196c6324"
+    },
+    "nats-advisory-leap-ready-86": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 40,
+      "log_sha256": "402d2a48bdeaab03370bccd0b774e042ec4d20fa1ff043b6c836909ad1cc5236",
+      "status_sha256": "f1d52fb892e4e2b57dcfbc67a240227a44ea0d509f76d716ba2437210d3913f8"
+    },
+    "nats-assignment-leap-fix-91": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 300,
+      "log_sha256": "486d36bad23cf4ae77162700602fa3a03fb258956f1358ee1c0c7468027d0042",
+      "status_sha256": "b04c1334aa01037a5460e68cec84e3589d3df5bce13e6aad9814ffbfa18635cc"
+    },
+    "nats-assignment-leap-fix-98": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 160,
+      "log_sha256": "989fcc0dd0f27d8575dfd7c79884d36ab42d9b3c2028536b63ea511483e0d6a5",
+      "status_sha256": "22fe7226399da4f6afa75a6cd0c0ad85f7d6315fa88581bd76babf20156f6ec2"
+    },
+    "nats-mqtt-leap-completion-94": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 500,
+      "log_sha256": "ba914a819935e92c6c8b5761eaaa84fcfb3ef1d1d112bfafb96e56521228121e",
+      "status_sha256": "024071ae6d9c9c2f1f4004e0fc360a4c0e66383f608462fd299b3fde4c8edd50"
+    },
+    "nats-sparse-leap-calibrated-97": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 6,
+      "log_sha256": "ab5dfacd247210591be57402b98a46e0b5a478592e272d39082aec3f57c07330",
+      "status_sha256": "20cbc38e801d9bdd1b25c10093cdb3bacc0658435eb318a2f0bb9b5e94b4b986"
+    },
+    "nats-jwt-el10-close-84": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 50,
+      "log_sha256": "91e79eb40e58734fabc68f051112ad9a224ac83712dfbae348b7a94879d6e139",
+      "status_sha256": "0330e104793f7e31632e54ada92fcc6b0a3437485e50a01ee3848950dd78b114"
+    },
+    "nats-advisory-el10-ready-86": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 40,
+      "log_sha256": "c93e24ef10885692abff2dfa4f82ceb8189cc50a5d6b79d6edf23bd4c3bbdcb2",
+      "status_sha256": "03a35dcea2338fec4f9b62c652c5a66c935d44e56df47007c136025a21d94dfb"
+    },
+    "nats-assignment-el10-fix-91": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 300,
+      "log_sha256": "df37b8400a35a9b7f273c6ccca3698b0125c5c7725d91a19903bbc4704602d04",
+      "status_sha256": "08ba952d1068b424575a2daa790e23a50f24e6d04d88b132abd90998dbbd4b37"
+    },
+    "nats-assignment-el10-fix-98": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 160,
+      "log_sha256": "50015fe8203d50224a8629a56cc196f7176db4f198f60551fd0dd5e8f37b64e8",
+      "status_sha256": "de67d1e40563d3f9f8491d40c40098cb31009acee04d800034e0675326e01e70"
+    },
+    "nats-mqtt-el10-completion-94": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 500,
+      "log_sha256": "a9456e17ea361671f2277261d8640ab86a2ebcd3000233a993336e784cb8dfc1",
+      "status_sha256": "e3b2d281f9556929872f5f90c4fe2c49ed5458d1a41ce18b655d01bf7c0e0e77"
+    },
+    "nats-sparse-el10-calibrated-97": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 6,
+      "log_sha256": "6b1d08135719f02bf8a335cb3ad53fbe89fb928138ab47d8a9737d085c59538c",
+      "status_sha256": "f28e402489301979f0a9c2bb4ea53c53fee65b2db1d7c6095c54729b0f6eba9e"
+    },
+    "nats-assignment-fedora-negative-91": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "pass_results": 2,
+      "log_sha256": "55a32f73d77ede04700683aef040d7a40af568927ffe6a57c0dc438c88fb7ba4",
+      "status_sha256": "d626400b9b1d258b9a82c464cf4ebe4e0e40b039942639da0eb46c844181f196"
+    },
+    "nats-sparse-fedora-negative-97": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "pass_results": 0,
+      "log_sha256": "69131518ac0f045df3de6524aaa00f9d501d1e7e6ce71c5f5a83590fb3a31524",
+      "status_sha256": "9447e06c6f9d6a90c10b7baf559240f2773471b0a706a2eaaad7f320ce10849c"
+    },
+    "nats-service-fedora-expiry-100": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 100,
+      "log_sha256": "3cd5f790e09eb842f5c75c846dd55c157e83cd02b497e0d49d4b063d81b439fc",
+      "status_sha256": "859507351b56545bd0c3350020331964ad185587bd24e6bda79e630220731bad"
+    },
+    "nats-service-fedora-external-102": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 6,
+      "log_sha256": "ba17ea93140563882deadf1532fef5d5d7c2488a85d339ed1a068f6822def2f9",
+      "status_sha256": "3e045dea6e970c97dbc3c363fc932b6f049f3399231b544673c24a1f9b64055b"
+    },
+    "nats-gateway-fedora-listener-101": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 240,
+      "log_sha256": "9e019c4bf47de0fac8a8b566559e6d934e1d80fe46547bb8f6a105024bcf06bc",
+      "status_sha256": "369af7b2cf5a8452a47d3d7ed98f37efd3e7c7a23b071a7831170185de03bea5"
+    },
+    "nats-gateway-fedora-negative-101": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "pass_results": 0,
+      "log_sha256": "c8ad6be4e93a76ea018e6ee45c1e7204478332d3c8e9f674804035d2ffdb02c3",
+      "status_sha256": "e3cafdee7f3509da6d58872a4ea21eba8f3e5feb58563c6972a1107be1b97d56"
+    },
+    "nats-service-leap-expiry-100": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 100,
+      "log_sha256": "0338824efa6cd4bedc3236d06337373e3885829123e4ad0ba1a65245d5b610ce",
+      "status_sha256": "0cc2738615f3ef73ecb9be42335da776bb40593c289ac540b0478c79baf095ac"
+    },
+    "nats-service-leap-external-102": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 6,
+      "log_sha256": "ee09805d629d4bfe3503db6d7f4b8d49b745a3ea81f2706695df178a0ce87c79",
+      "status_sha256": "72a0a6986b225270613ddf1735c710eda7454c693a1d874bb83f83f35163af3b"
+    },
+    "nats-gateway-leap-listener-101": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 240,
+      "log_sha256": "91dbe517439c35e5ac9185e18dc336faea502aead3bf8666a1be6999e9e6435d",
+      "status_sha256": "c22b1e92404f770d7d5a1c92dc70399142ea483bfc1852bce3f1c024dc7147a8"
+    },
+    "nats-gateway-leap-negative-101": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "pass_results": 0,
+      "log_sha256": "590ae5f8d1a75e58937e9bb8d9c8512132d3c5d8151b9bc2be215a97e4ad7a81",
+      "status_sha256": "34247cfbe006f2b60beb4b538d34721e0b1daf573a86984e0cd2a5ba41151fc7"
+    },
+    "nats-service-el10-expiry-100": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 100,
+      "log_sha256": "896d0dde33f258bb62d828413a247e12945a0bfe300c6cf7ab415c88c9ce2570",
+      "status_sha256": "0167c6ea52c23ae3437353f0c978e74f23d1d02d2385916423bca98e9be65b96"
+    },
+    "nats-service-el10-external-102": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 6,
+      "log_sha256": "589566afb120f83351c1d1752cd142df4e4480a921a8253e4969d254f3e7c7a6",
+      "status_sha256": "9e65bb0f1f9d862b63b37214686757e8835f99db082da4757476cf9ecc3bfbb5"
+    },
+    "nats-gateway-el10-listener-101": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass_results": 240,
+      "log_sha256": "7c3e6b88027ffdb60052c419595e3f242b5542c028d05deee01a96cc0eeb93fa",
+      "status_sha256": "9800db3e1bd9adb261df2382e5149d541664f50c44163ba80d835b6bdfb0f153"
+    },
+    "nats-gateway-el10-negative-101": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "pass_results": 0,
+      "log_sha256": "069d84b576c7053aec59baee8fddee49b548d2cfc06bc39bfbfb4c1fadc89423",
+      "status_sha256": "8fb1425379a3faacae45914e81d0f097baf470d1fbe4f6263699a18335d86945"
+    },
+    "nats-service-fedora-negative-100": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "pass_results": 0,
+      "log_sha256": "6d709721553d7ff00b8f2ad38861591b63a11b70ad405ebb27e9d63653a86e0f",
+      "status_sha256": "89a93f0a7977ab93ed01dfef95c353d8607917b5907ee4a513a552666d0c203a"
+    }
+  },
+  "root_causes": {
+    "client_close": "Client socket close is asynchronous with server account removal. Join the server close before reconnecting at a one-client account limit; retain rejection of an extra live connection.",
+    "leader_advisory": "Immediate NextMsg(0) tests queue state instead of delivery. Wait for the actual asynchronous advisory with a bounded NextMsg call.",
+    "consumer_info": "A new consumer assignment reaches the meta leader before the preferred consumer peer. Both can discard the request. A member meta leader returns known config/defaults only during an initial, never-elected, fresh leaderless group. Nonmembers, previous leaders, old groups and known other leaders retain their original behavior.",
+    "mqtt": "Producer PING does not join retained-consumer application. Join actual callbacks; use the ordered route helper before cross-server handover publication. A paused-callback control proves PING can finish while retained application has not.",
+    "sparse_delivery": "The original single wall-clock sample took 502.5ms near its 500ms limit; CPU profiles show full 2-million-entry scans dominate. Use calibrated samples of the same complete sparse workload with unchanged 500ms bound and exact four-message count. Injected fourfold scan is rejected at 938ms/op.",
+    "service_expiry": "5ms chunk sleeps cannot guarantee progress before a 10ms idle deadline under load. Drive the real expiration callback with logical aging; retain ten network chunks plus EOF and verify an idle mapping expires. Omitting refresh fails on chunk one.",
+    "gateway": "localhost resolves IPv4 and IPv6 but a localhost listener serves IPv4 only. Buffered failure traces show repeated ::1 connection refusal. Bind a dual-stack fixture listener while retaining localhost DNS advertising and TLS hostname verification; prove both resolved addresses connect. Original listener negative fails on every distribution."
+  },
+  "negative_controls": {
+    "consumer_info": "results/nats-assignment-fedora-negative-91",
+    "sparse_delivery": "results/nats-sparse-fedora-negative-97",
+    "chunk_refresh": "results/nats-service-fedora-negative-100",
+    "gateway_original_listener": [
+      "results/nats-gateway-fedora-negative-101",
+      "results/nats-gateway-leap-negative-101",
+      "results/nats-gateway-el10-negative-101"
+    ]
+  },
+  "trace_controls": [
+    "results/nats-assignment-trace89-summary.json",
+    "results/nats-gateway-fedora-trace-99",
+    "results/nats-gateway-leap-trace-99",
+    "results/nats-gateway-el10-trace-99"
+  ],
+  "qualification_limits": [
+    "Full matrix and installed broker/client/module gates remain required.",
+    "No publication or candidate upload.",
+    "Focused negative failures are intentional proof controls and are not accepted positive test failures."
+  ],
+  "matrix_review": "evidence/nats-candidate23-review-20261005.json"
+}

@@ -1,0 +1,17 @@
+[
+  "docker",
+  "run",
+  "--rm",
+  "--network",
+  "none",
+  "--user",
+  "1019:100",
+  "-v",
+  "/home/david/src/qore/git/qore-packaging/work/xml-dwarf-empty-unit-20261008:/source:ro",
+  "-v",
+  "/home/david/src/qore/git/qore-packaging/results/xml-empty-dwarf-distro-20261008/leap:/work",
+  "sha256:c264080b68b3e3a86068d188aed1877478a15ecbd68921cbcf4358eb07649089",
+  "sh",
+  "-c",
+  "set -eu\nfor mode in plain lto; do\n flags=''\n if test \"$mode\" = lto; then flags=-flto; fi\n g++ -g -O2 -fPIC -shared $flags /source/active.cpp /source/empty.cpp -o /work/$mode.so\n readelf --debug-dump=decodedline /work/$mode.so > /work/$mode.decodedline 2> /work/$mode.stderr\n readelf --debug-dump=rawline /work/$mode.so > /work/$mode.rawline 2> /work/$mode.rawline.stderr\n gdb --batch -nx -q -ex \"file /work/$mode.so\" -ex 'info line active' -ex 'list active' -ex 'break active' > /work/$mode.gdb.log 2>&1\ndone\n"
+]

@@ -1,0 +1,69 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/jetstream_cluster_4_test.go
++++ b/server/jetstream_cluster_4_test.go
+@@ -3415,16 +3415,42 @@
+ 		return errors.New("expected leader to not be equal")
+ 	})
+ 
++	// Stream update replies do not join the separate consumer startup routine.
++	destination := c.streamLeader(globalAccountName, "TEST")
++	require_NotNil(t, destination)
++	require_NotEqual(t, destination.Name(), consumerLeader)
++	completion := &consumerMoveCompletionLogger{ready: make(chan struct{}, 1)}
++	destination.SetLogger(completion, false, false)
++
+ 	// Scaling the stream down to 1 replica means the R1 consumer will need to move to the current stream leader.
+ 	cfg.Replicas = 1
+ 	_, err = js.UpdateStream(cfg)
+ 	require_NoError(t, err)
++
++	select {
++	case <-completion.ready:
++	case <-time.After(10 * time.Second):
++		t.Fatal("moved consumer did not begin leader initialization")
++	}
++	mset, err := destination.globalAccount().lookupStream("TEST")
++	require_NoError(t, err)
++	moved := mset.lookupConsumer("CONSUMER")
++	require_NotNil(t, moved)
++	// The notice is emitted by the active startup routine. Join that exact
++	// routine without signaling shutdown, before checking its restored state.
++	moved.monitorMu.Lock()
++	moved.monitorWg.Wait()
++	moved.monitorMu.Unlock()
++	require_True(t, moved.IsLeader())
+ 
+ 	// Check that the consumer state wasn't lost.
+ 	checkFor(t, 2*time.Second, 200*time.Millisecond, func() error {
+ 		ci2, err := js.ConsumerInfo("TEST", "CONSUMER")
+ 		if err != nil {
+ 			return err
++		}
++		if ci2.Cluster == nil || ci2.Cluster.Leader != destination.Name() {
++			return fmt.Errorf("consumer has not moved to %s: %+v", destination.Name(), ci2.Cluster)
+ 		}
+ 		ci2.AckFloor.Last = nil
+ 		if !reflect.DeepEqual(ci.AckFloor, ci2.AckFloor) {
+@@ -9845,6 +9871,22 @@
+ 	require_Equal(t, consumerInfo().Delivered.Consumer, 20)
+ }
+ 
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++type consumerMoveCompletionLogger struct {
++	DummyLogger
++	ready chan struct{}
++}
++
++func (l *consumerMoveCompletionLogger) Noticef(format string, args ...any) {
++	if format == "JetStream cluster new consumer leader for '%s > %s > %s'" &&
++		len(args) == 3 && args[0] == globalAccountName && args[1] == "TEST" && args[2] == "CONSUMER" {
++		select {
++		case l.ready <- struct{}{}:
++		default:
++		}
++	}
++}
++
+ func TestJetStreamClusterScaleDownWaitsForPeerStateAnswer(t *testing.T) {
+ 	c := createJetStreamClusterExplicit(t, "R3S", 3)
+ 	defer c.shutdown()

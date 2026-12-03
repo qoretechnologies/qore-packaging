@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "date": "2026-10-08",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Local native source correction and final build-script tests complete; not committed or uploaded. Two exact external diagnostic decisions remain pending.",
+  "source_base": "d32601505b85b07823f98cc006fe438baa6dd3bc",
+  "checkout": "work/checkouts/module-xml-native-source-20261008",
+  "source_overlay": {
+    "CMakeLists.txt": "38d1b597ba2ee18b5f85c1502ce8ef122cdbbecaf10b734754ba891e4e25e4fe",
+    "Makefile.am": "4bd3a97608841d7b96f10f8f39bbf9f5e0f7c624fe30d9f0e24fae6680ffe0ed",
+    "configure.ac": "73d9ae7b179bf5119cbda79c43872245e10ad4ad0f69ba172300e9b1945b4d06",
+    "docs/release-notes.doxygen.tmpl": "e08bbbd8d2d1c0f85285ca7854b5c22ad68674434ddf5071b6b5feff5f314b60",
+    "m4/acx_pthread.m4": "87b96adf946bd27bbac954b95d18f485ace6bcc71e1fdbfe90541bc3dfea5f3e",
+    "qore-xml-module.spec": "b1856a4b17989911922ed8701b573ed808360297110238b1e8ba6b479106e8dc",
+    "rpm/README.rst": "977e7fdcf6ba0dbf6122e8f14595e7f51afc7dc6c1fdc21b7646c9b7ba1d1722",
+    "rpm/audits/native-source.rst": "da8b58e490be72e00642eea5eef65f77a91a3d68356d5b85ba92c0bfcf2bc013",
+    "rpm/test-metadata.py": "66e5d628e6dc4f423a761e8898d1aa197649a0ad179adec1db65a7bec57008a7",
+    "src/MakeXmlOpts.cpp": "56e46e84c6cdaf62015a1e9bba842534f55551bee0e87c9718fc154046fa36ed",
+    "src/Makefile.am": "7049d375d11569bb4a57dbebf2a509e1bcb5451a60f7dfb31452edb40568f7d4",
+    "test/cmake/test_autotools_module_paths.py": "0994c90e89cc3bdc9b0d8d929d08a0ab2275f3a6466bbab03b7fea2a2295eab9",
+    "test/cmake/test_native_source_debug.py": "6c2b8c1031b5e84ab238b7a9068262764d0eb6beea48c69ed67dae94d35acd27"
+  },
+  "removed": [
+    "src/MakeXmlOpts.qpp"
+  ],
+  "root_causes": [
+    "MakeXmlOpts is plain C++ but was passed through QPP, producing an empty metadata record naming a source file absent from debugsource and altered generated line locations. Compile the identical body directly and distribute the original C++ file.",
+    "Three identical immutable module metadata files were packaged separately. Scope hardlink consolidation to XML metadata, preserving all bytes/modes and module entries.",
+    "Legacy Autoconf/Libtool names trigger obsolete-macro diagnostics. Equivalent current probes remove those diagnostics; the unused TIME_WITH_SYS_TIME define is replaced by the actual sys/time.h probe.",
+    "Installed Qore reports a trailing user-module directory separator; the configure script compared the raw string. Normalize that separator in both comparisons, retaining genuine path mismatch warnings."
+  ],
+  "cpp_body_sha256": "56e46e84c6cdaf62015a1e9bba842534f55551bee0e87c9718fc154046fa36ed",
+  "qualification": {
+    "fedora": {
+      "build_exit_code": 0,
+      "suite_invocations": 304,
+      "rpm_count": 5,
+      "final_unit_methods": 13,
+      "catalogs": 65,
+      "module_metadata_records": 17,
+      "debugger_source_and_breakpoints": "pass"
+    },
+    "leap": {
+      "build_exit_code": 0,
+      "suite_invocations": 304,
+      "rpm_count": 5,
+      "final_unit_methods": 13,
+      "catalogs": 65,
+      "module_metadata_records": 17,
+      "debugger_source_and_breakpoints": "pass"
+    },
+    "el10": {
+      "build_exit_code": 0,
+      "suite_invocations": 304,
+      "rpm_count": 5,
+      "final_unit_methods": 13,
+      "catalogs": 65,
+      "module_metadata_records": 17,
+      "debugger_source_and_breakpoints": "pass"
+    }
+  },
+  "regressions": "Original source-location checks fail on all three old objects; corrected objects pass. Original configure comparisons fail the trailing-separator regression. Metadata tests cover content/mode distinctions, scope, symlinks, empty inputs, metacharacters and idempotence.",
+  "autotools": {
+    "configuration_targets": [
+      "fedora",
+      "leap",
+      "el10"
+    ],
+    "obsolete_diagnostics": 0,
+    "compile_targets": [
+      "leap"
+    ],
+    "modes": [
+      "separate",
+      "single-compilation-unit"
+    ],
+    "functional_cases": 74,
+    "functional_assertions": 896,
+    "source_survives_make_clean": true
+  },
+  "audit": {
+    "report": "rpm/audits/native-source.rst",
+    "checks": 62,
+    "pass": 15,
+    "not_applicable": 47,
+    "fail": 0
+  },
+  "pending_decisions": [
+    "evidence/xml-readelf-diagnostic-20261008.json",
+    "evidence/xml-pcre-diagnostics-20261008.json"
+  ],
+  "approved_diagnostics": [
+    "evidence/xml-catalog-directory-diagnostic-20261008.json",
+    "evidence/core-close-rpm-qualification-20261002.json"
+  ],
+  "limits": [
+    "The three full CMake RPM builds cover the native-source and metadata correction. Later changes only modernize Autotools, add its four path tests, and update documentation; final13-method runs pass on all distributions and both actual Autotools modes pass on Leap.",
+    "Initial validation fixtures omitted Fedora Valgrind, Leap/AlmaLinux headers, the native .qmod filename and local Qore module path. Corrected tool images retain all original package versions; failed attempts remain archived.",
+    "The final committed source must be prepared canonically, rebuilt on native x86_64/aarch64, and installed on native ARM before release. The current candidate is qualification-only.",
+    "The current develop checkout has unrelated newer WSDL changes; these have not been incorporated into this frozen source qualification."
+  ],
+  "files_sha256": {
+    "evidence/controls/xml-native-source-20261008/source/CMakeLists.txt": "38d1b597ba2ee18b5f85c1502ce8ef122cdbbecaf10b734754ba891e4e25e4fe",
+    "evidence/controls/xml-native-source-20261008/source/Makefile.am": "4bd3a97608841d7b96f10f8f39bbf9f5e0f7c624fe30d9f0e24fae6680ffe0ed",
+    "evidence/controls/xml-native-source-20261008/source/configure.ac": "73d9ae7b179bf5119cbda79c43872245e10ad4ad0f69ba172300e9b1945b4d06",
+    "evidence/controls/xml-native-source-20261008/source/docs/release-notes.doxygen.tmpl": "e08bbbd8d2d1c0f85285ca7854b5c22ad68674434ddf5071b6b5feff5f314b60",
+    "evidence/controls/xml-native-source-20261008/source/m4/acx_pthread.m4": "87b96adf946bd27bbac954b95d18f485ace6bcc71e1fdbfe90541bc3dfea5f3e",
+    "evidence/controls/xml-native-source-20261008/source/qore-xml-module.spec": "b1856a4b17989911922ed8701b573ed808360297110238b1e8ba6b479106e8dc",
+    "evidence/controls/xml-native-source-20261008/source/rpm/README.rst": "977e7fdcf6ba0dbf6122e8f14595e7f51afc7dc6c1fdc21b7646c9b7ba1d1722",
+    "evidence/controls/xml-native-source-20261008/source/rpm/audits/native-source.rst": "da8b58e490be72e00642eea5eef65f77a91a3d68356d5b85ba92c0bfcf2bc013",
+    "evidence/controls/xml-native-source-20261008/source/rpm/test-metadata.py": "66e5d628e6dc4f423a761e8898d1aa197649a0ad179adec1db65a7bec57008a7",
+    "evidence/controls/xml-native-source-20261008/source/src/MakeXmlOpts.cpp": "56e46e84c6cdaf62015a1e9bba842534f55551bee0e87c9718fc154046fa36ed",
+    "evidence/controls/xml-native-source-20261008/source/src/Makefile.am": "7049d375d11569bb4a57dbebf2a509e1bcb5451a60f7dfb31452edb40568f7d4",
+    "evidence/controls/xml-native-source-20261008/source/test/cmake/test_autotools_module_paths.py": "0994c90e89cc3bdc9b0d8d929d08a0ab2275f3a6466bbab03b7fea2a2295eab9",
+    "evidence/controls/xml-native-source-20261008/source/test/cmake/test_native_source_debug.py": "6c2b8c1031b5e84ab238b7a9068262764d0eb6beea48c69ed67dae94d35acd27",
+    "evidence/controls/xml-native-source-20261008/check-xml-native-source-payload-20261008.py": "a521caa5a2768f1e16bc58d39b8d6b9cf95910b3ab357154a610146a4a4e75e8",
+    "evidence/controls/xml-native-source-20261008/check-xml-native-debugsource-20261008.py": "d792100f983f84749765ceae643a30ed82b63d57ad0e6fc68e86c88a469a3fee",
+    "evidence/controls/xml-native-source-20261008/qualify-xml-native-autotools2-20261008.py": "1abec1917ea0e461d69fc8f40af7d583c4a86181c00af8ec61d41d5988f9a41a",
+    "evidence/controls/xml-native-source-20261008/inspect-xml-tls-dwarf-20261008.py": "77f801e5670aa203721d3f202252b6db6f5e878645a5152e2bc097f321241639",
+    "evidence/controls/xml-native-source-20261008/prepare-xml-native-source-candidate-20261008.py": "67501960111016dee3f2087d6420aed8cdf01ef5ed9e4fc6e344ed7616bc5d55",
+    "evidence/controls/xml-native-source-20261008/fedora/build.json": "d5c76ca76abe1e87de5729a28640f2603c8af854eb67ec54b9aed259aab62ded",
+    "evidence/controls/xml-native-source-20261008/fedora/build.log.gz": "d1c9d80fbe7c1542ee01d9cbab89c70493ad06d25d424e07be80a50aa4d5fc93",
+    "evidence/controls/xml-native-source-20261008/fedora/xml-native-final-units-20261008/units.log.gz": "4637c624be720c278a3999eb3b6332ed30c5985b26d9ee9fbe0813acb4d63565",
+    "evidence/controls/xml-native-source-20261008/fedora/xml-native-final-units-20261008/command.json": "5d7a605b579d70668ad23c7ae41550f9c75de74d100047f213210643c396001c",
+    "evidence/controls/xml-native-source-20261008/fedora/xml-native-source-payload-20261008/status.json": "f37b15baf2da20f6696d22a7202bcdaa41423469d7e7d4bcb211c2d5313dea52",
+    "evidence/controls/xml-native-source-20261008/fedora/xml-native-source-payload-20261008/payload.json": "f81845494b4b02cdf22de2b873748d3442809f2bc538c4b6f63f1cc4401be535",
+    "evidence/controls/xml-native-source-20261008/fedora/xml-native-source-payload-20261008/checks.log.gz": "c4b1e0985bca7f25086457dc98b9e2a82777e69426290737823c1ac81f0624ec",
+    "evidence/controls/xml-native-source-20261008/fedora/xml-native-debugsource-20261008/checks.json": "affb3a076803fb10dbd5aac94f3833c1d58a5c943143a82840b2d6a80db094bc",
+    "evidence/controls/xml-native-source-20261008/fedora/xml-native-debugsource-20261008/gdb.log.gz": "a46eefbe117ca883e664a80b7b26d03d0d8d045ccc179ace65c2e7ed83f59029",
+    "evidence/controls/xml-native-source-20261008/fedora/xml-native-debugsource-20261008/run.log.gz": "abca7c8891edb42ef5f1e019727e35b5c7a94b941bcb242eb8e9498ac35573ef",
+    "evidence/controls/xml-native-source-20261008/leap/build.json": "015ca8ceb0ec7d0558259d05a67eb5b04fc83c57bb85a2240be16dc93ff4550f",
+    "evidence/controls/xml-native-source-20261008/leap/build.log.gz": "e7b764a48d176efbb70322fb07244bd8480225f4129d0ddc19ce5741d69e8260",
+    "evidence/controls/xml-native-source-20261008/leap/xml-native-final-units-20261008/units.log.gz": "95a710ceb6c4d94302f6d442ece3681ea3c7aa65e03e8e36869da38ce7a2d638",
+    "evidence/controls/xml-native-source-20261008/leap/xml-native-final-units-20261008/command.json": "7ad30cde863631eed7adbc8a03a64ad9979ecfc6e82705b090a8c4190792d79c",
+    "evidence/controls/xml-native-source-20261008/leap/xml-native-source-payload-20261008/status.json": "21bdeadcd8466ef0df7e6b4feecc3e5b45469c5d3a587535888a9e05035a484c",
+    "evidence/controls/xml-native-source-20261008/leap/xml-native-source-payload-20261008/payload.json": "e03de40c64d4d70bb1ac3506ba2a8859ce0f8404a6a1856b4c13d488c021198d",
+    "evidence/controls/xml-native-source-20261008/leap/xml-native-source-payload-20261008/checks.log.gz": "c4b1e0985bca7f25086457dc98b9e2a82777e69426290737823c1ac81f0624ec",
+    "evidence/controls/xml-native-source-20261008/leap/xml-native-debugsource-20261008/checks.json": "54fbe18cf61caa309a91c864f16cb49c3b318497bbca3ce168a122f22a7c01c0",
+    "evidence/controls/xml-native-source-20261008/leap/xml-native-debugsource-20261008/gdb.log.gz": "53edf753d3074c1fd009d2a1474d5955558619209dbd4d05f3691b370b18652e",
+    "evidence/controls/xml-native-source-20261008/leap/xml-native-debugsource-20261008/run.log.gz": "2e1f7b233a5bcb999718a5a56cf792b54f1558921493f3c76b365c38c092d57c",
+    "evidence/controls/xml-native-source-20261008/el10/build.json": "2df8412d2ebbc995bfcac7f90008a372ff683d9c081dd0ead3938f80c58e2b14",
+    "evidence/controls/xml-native-source-20261008/el10/build.log.gz": "5d63e414febdd19e74bf0b2691c9ea38a9c24be8531f326f05c27fd8a4a591cb",
+    "evidence/controls/xml-native-source-20261008/el10/xml-native-final-units-20261008/units.log.gz": "09006ba513bcb5c2177ccefef8c8af8752039809a61d04a77790ed1823062ccf",
+    "evidence/controls/xml-native-source-20261008/el10/xml-native-final-units-20261008/command.json": "0ffb0002b839f7e83770251d9aa8a665a79f0e98a50c297de3b64ef75a5aa21a",
+    "evidence/controls/xml-native-source-20261008/el10/xml-native-source-payload-20261008/status.json": "fc2343790e6c0b977eda3e6b5f6d461952b33941abb947234be53e702ff75d7a",
+    "evidence/controls/xml-native-source-20261008/el10/xml-native-source-payload-20261008/payload.json": "27f7ed95e3432584a14246ae373d9274b606e5df78576b9714e7d41fcbcb501e",
+    "evidence/controls/xml-native-source-20261008/el10/xml-native-source-payload-20261008/checks.log.gz": "c4b1e0985bca7f25086457dc98b9e2a82777e69426290737823c1ac81f0624ec",
+    "evidence/controls/xml-native-source-20261008/el10/xml-native-debugsource-20261008/checks.json": "da13fd17391fe89241bdefdcd240f5e6cf7dfa62540f613250b5426a17016733",
+    "evidence/controls/xml-native-source-20261008/el10/xml-native-debugsource-20261008/gdb.log.gz": "fab93a1a23ca3015b736dd276b7790007d98fed0dbde6f14af9d6006752be817",
+    "evidence/controls/xml-native-source-20261008/el10/xml-native-debugsource-20261008/run.log.gz": "7bc92d1392f4195d0f8fdc0cdd42f0b3d9947e8478c68f31ef266a50e06ca059",
+    "evidence/controls/xml-native-source-20261008/xml-native-autotools2-20261008/negative.log.gz": "14e3dcf20ae6bfdab089ffca8fb297ae395db5a02ead8ee9c023ffbbf2355fd8",
+    "evidence/controls/xml-native-source-20261008/xml-native-autotools2-20261008/positive.log.gz": "3571f985d702280cf53b0ea02e0da628fc269105b696b9e9e0d41ae6641a61a4",
+    "evidence/controls/xml-native-source-20261008/xml-native-autotools2-20261008/build.log.gz": "6f5eaf48be15845dae251f457cf96fe0d2ae91e334bcfc9246e7f6604bfaf0f3",
+    "evidence/controls/xml-native-source-20261008/xml-native-autotools2-20261008/status.json": "d55d730bbe6a65ae10c927036de4f6d96c1221f4cdc54939d0dc901a72fca043",
+    "evidence/controls/xml-native-source-20261008/xml-native-autotools3-20261008/build.log.gz": "ce3f98edfeb4ae79becfbeff120d4d1484fabbc75cffbba85cb21f08855f8c1c",
+    "evidence/controls/xml-native-source-20261008/xml-native-autotools3-20261008/status.json": "4f74fddecad347279a92c2fd5f02e47ff4b672f90f12adc921ef942241c9ff06",
+    "evidence/controls/xml-native-source-20261008/xml-native-autotools4-20261008/build.log.gz": "3cbab02c5b57adf61c7e723cb90c95348e3fff90f3fc8c673dff298525bdc252",
+    "evidence/controls/xml-native-source-20261008/xml-native-autotools4-20261008/status.json": "81868a6e94ffc0178bf833deb1c9013d9fab4ee95ddb876a5e8ec4f1d26376d2",
+    "evidence/controls/xml-native-source-20261008/xml-native-autotools4-20261008/command.json": "b8ae3bb5e74b0983073665e99a1ea6513b33582b6e1dbacb033b86cf74d079af",
+    "evidence/controls/xml-native-source-20261008/fedora/configure/configure.log.gz": "0871de19c1f985829e19fac659cfc87dee66bc9c7d1107adbd8e010e0494c222",
+    "evidence/controls/xml-native-source-20261008/fedora/configure/status.json": "693f817aae44fa4509b12f476d5ede215b621f3a35538bfeead05fe80bae8516",
+    "evidence/controls/xml-native-source-20261008/el10/configure/configure.log.gz": "6dd4d874dffa5df361e5ad4a1d118eb7f5922289c43684cd504e0a9befc26521",
+    "evidence/controls/xml-native-source-20261008/el10/configure/status.json": "d15bd15e21bdbad340d7cd03fbd73bb009f01aa866ebe1357898baebdd8801fe",
+    "evidence/controls/xml-native-source-20261008/final-units-status.json": "cc77bd6a2a0107ea1e6cf4e9aa469d998620e78746815fb7890eba08833e6259",
+    "evidence/controls/xml-native-source-20261008/fedora/initial-tool-package-diff.json": "80bcbbbf53cafb09ed99ac76c261efcd5a3727e1d1d4453cfde1335cb673b16a",
+    "evidence/controls/xml-native-source-20261008/leap/initial-tool-package-diff.json": "1bcddeb8b8d2fbb04f9b5ccbb5f735ec49e48ef9fd567542e57986b3dd96965e",
+    "evidence/controls/xml-native-source-20261008/final-tool-images.json": "ac71681434ae70844bcab32e484ad89db7efe05710ceee2adfb2a18a1e60ffd5"
+  }
+}

@@ -1,0 +1,81 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Record API audit and benchmark resource context without changing assertions or timing bounds.
+--- a/server/jetstream_cluster_1_test.go
++++ b/server/jetstream_cluster_1_test.go
+@@ -6814,7 +6814,24 @@
+ 
+ 	// Client based API
+ 	s := c.randomServer()
+-	nc, js := jsClientConnect(t, s)
++	var apiCalls []string
++	trace := nats.ClientTrace{
++		RequestSent: func(subject string, data []byte) {
++			apiCalls = append(apiCalls, fmt.Sprintf("request %s %s", subject, data))
++		},
++		ResponseReceived: func(subject string, data []byte, _ nats.Header) {
++			apiCalls = append(apiCalls, fmt.Sprintf("response %s %s", subject, data))
++		},
++	}
++	nc, js := jsClientConnectEx(t, s, []nats.JSOpt{trace})
++	defer func() {
++		if t.Failed() {
++			for _, call := range apiCalls {
++				t.Log(call)
++			}
++		}
++	}()
++
+ 	defer nc.Close()
+ 
+ 	sub, err := nc.SubscribeSync("$JS.EVENT.ADVISORY.API")
+@@ -6835,6 +6852,30 @@
+ 	if err := js.DeleteStream("TEST"); err != nil {
+ 		t.Fatalf("Unexpected error: %v", err)
+ 	}
++
++	defer func() {
++		if !t.Failed() {
++			return
++		}
++		count, _, err := sub.Pending()
++		if err != nil {
++			t.Logf("audit pending: %v", err)
++			return
++		}
++		for i := 0; i < count; i++ {
++			m, err := sub.NextMsg(time.Second)
++			if err != nil {
++				t.Logf("audit read: %v", err)
++				return
++			}
++			var audit JSAPIAudit
++			if err := json.Unmarshal(m.Data, &audit); err != nil {
++				t.Logf("audit decode: %v", err)
++				return
++			}
++			t.Logf("audit operation: %s response: %s", audit.Subject, audit.Response)
++		}
++	}()
+ 
+ 	checkSubsPending(t, sub, 6)
+ 
+--- a/server/norace_1_test.go
++++ b/server/norace_1_test.go
+@@ -4390,6 +4390,8 @@
+ 			// Measure the complete sparse-delivery operation with calibrated
+ 			// samples. A single sample near the bound includes scheduler/GC
+ 			// variance; preserve the full data set and original 500 ms bound.
++			var resourcesBefore, resourcesAfter runtime.MemStats
++			runtime.ReadMemStats(&resourcesBefore)
+ 			result := testing.Benchmark(func(b *testing.B) {
+ 				defer func() {
+ 					if b.Failed() {
+@@ -4423,6 +4425,8 @@
+ 					b.StartTimer()
+ 				}
+ 			})
++			runtime.ReadMemStats(&resourcesAfter)
++			t.Logf("sparse resources: heap=%d->%d bytes, GC cycles=%d, pause=%s", resourcesBefore.HeapAlloc, resourcesAfter.HeapAlloc, resourcesAfter.NumGC-resourcesBefore.NumGC, time.Duration(resourcesAfter.PauseTotalNs-resourcesBefore.PauseTotalNs))
+ 			elapsed := time.Duration(result.NsPerOp())
+ 			t.Logf("sparse delivery calibrated: %d samples, %v/op", result.N, elapsed)
+ 			if elapsed > 500*time.Millisecond {

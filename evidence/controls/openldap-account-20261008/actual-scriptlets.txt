@@ -1,0 +1,66 @@
+preinstall scriptlet (using /bin/sh):
+
+	
+if [ -x /usr/lib/systemd/systemd-update-helper ]; then				
+	/usr/lib/systemd/systemd-update-helper mark-install-system-units slapd.service || : 
+fi
+postinstall scriptlet (using /bin/sh):
+if [ ${1:-0} -gt 1 ] && [ -f /usr/lib64/sasl2/slapd.conf ] ; then
+  cp /etc/sasl2/slapd.conf /etc/sasl2/slapd.conf.rpmnew
+  cp /usr/lib64/sasl2/slapd.conf /etc/sasl2/slapd.conf
+fi
+
+
+    PNAME=openldap 
+    SUBPNAME= 
+    SYSC_TEMPLATE=/usr/share/fillup-templates/sysconfig.$PNAME$SUBPNAME 
+    # If template not in new /usr/share/fillup-templates, fallback to old TEMPLATE_DIR 
+    if [ ! -f $SYSC_TEMPLATE ] ; then 
+        TEMPLATE_DIR=/var/adm/fillup-templates 
+        SYSC_TEMPLATE=$TEMPLATE_DIR/sysconfig.$PNAME$SUBPNAME 
+    fi 
+    SD_NAME="" 
+     
+    
+    if [ -x /bin/fillup ] ; then 
+	if [ -f $SYSC_TEMPLATE ] ; then 
+	    echo "Updating /etc/sysconfig/$SD_NAME$PNAME ..." 
+	    mkdir -p /etc/sysconfig/$SD_NAME 
+	    touch /etc/sysconfig/$SD_NAME$PNAME 
+	    /bin/fillup -q /etc/sysconfig/$SD_NAME$PNAME $SYSC_TEMPLATE 
+	fi 
+    else 
+	echo "ERROR: fillup not found. This should not happen. Please compare" 
+	echo "/etc/sysconfig/$PNAME and $TEMPLATE_DIR/sysconfig.$PNAME and" 
+	echo "update by hand." 
+    fi 
+    
+
+	
+:										
+
+
+	
+if [ -x /usr/lib/systemd/systemd-update-helper ]; then				
+	/usr/lib/systemd/systemd-update-helper install-system-units slapd.service || :	
+fi
+preuninstall scriptlet (using /bin/sh):
+
+	
+if [ $1 -eq 0 ] && [ -x /usr/lib/systemd/systemd-update-helper ]; then		
+	# Package removal, not upgrade						
+	/usr/lib/systemd/systemd-update-helper remove-system-units slapd.service || :	
+fi
+postuninstall scriptlet (using /bin/sh):
+
+	
+if [ $1 -ge 1 ] && [ -x /usr/lib/systemd/systemd-update-helper ]; then		
+	# Package upgrade, not uninstall					
+	DISABLE_RESTART_ON_UPDATE=no						
+	[ -e /etc/sysconfig/services ] && . /etc/sysconfig/services || :	
+										
+	case "$DISABLE_RESTART_ON_UPDATE" in					
+	yes|1)	;;								
+	*)	/usr/lib/systemd/systemd-update-helper mark-restart-system-units slapd.service || : 
+	esac									
+fi

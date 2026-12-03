@@ -1,0 +1,416 @@
+openldap2_6-2.6.13+157-160000.1.1.x86_64
+preinstall scriptlet (using /bin/sh):
+
+	
+if [ -x /usr/lib/systemd/systemd-update-helper ]; then				
+	/usr/lib/systemd/systemd-update-helper mark-install-system-units slapd.service || : 
+fi
+postinstall scriptlet (using /bin/sh):
+if [ ${1:-0} -gt 1 ] && [ -f /usr/lib64/sasl2/slapd.conf ] ; then
+  cp /etc/sasl2/slapd.conf /etc/sasl2/slapd.conf.rpmnew
+  cp /usr/lib64/sasl2/slapd.conf /etc/sasl2/slapd.conf
+fi
+
+
+    PNAME=openldap 
+    SUBPNAME= 
+    SYSC_TEMPLATE=/usr/share/fillup-templates/sysconfig.$PNAME$SUBPNAME 
+    # If template not in new /usr/share/fillup-templates, fallback to old TEMPLATE_DIR 
+    if [ ! -f $SYSC_TEMPLATE ] ; then 
+        TEMPLATE_DIR=/var/adm/fillup-templates 
+        SYSC_TEMPLATE=$TEMPLATE_DIR/sysconfig.$PNAME$SUBPNAME 
+    fi 
+    SD_NAME="" 
+     
+    
+    if [ -x /bin/fillup ] ; then 
+	if [ -f $SYSC_TEMPLATE ] ; then 
+	    echo "Updating /etc/sysconfig/$SD_NAME$PNAME ..." 
+	    mkdir -p /etc/sysconfig/$SD_NAME 
+	    touch /etc/sysconfig/$SD_NAME$PNAME 
+	    /bin/fillup -q /etc/sysconfig/$SD_NAME$PNAME $SYSC_TEMPLATE 
+	fi 
+    else 
+	echo "ERROR: fillup not found. This should not happen. Please compare" 
+	echo "/etc/sysconfig/$PNAME and $TEMPLATE_DIR/sysconfig.$PNAME and" 
+	echo "update by hand." 
+    fi 
+    
+
+	
+:										
+
+
+	
+if [ -x /usr/lib/systemd/systemd-update-helper ]; then				
+	/usr/lib/systemd/systemd-update-helper install-system-units slapd.service || :	
+fi
+preuninstall scriptlet (using /bin/sh):
+
+	
+if [ $1 -eq 0 ] && [ -x /usr/lib/systemd/systemd-update-helper ]; then		
+	# Package removal, not upgrade						
+	/usr/lib/systemd/systemd-update-helper remove-system-units slapd.service || :	
+fi
+postuninstall scriptlet (using /bin/sh):
+
+	
+if [ $1 -ge 1 ] && [ -x /usr/lib/systemd/systemd-update-helper ]; then		
+	# Package upgrade, not uninstall					
+	DISABLE_RESTART_ON_UPDATE=no						
+	[ -e /etc/sysconfig/services ] && . /etc/sysconfig/services || :	
+										
+	case "$DISABLE_RESTART_ON_UPDATE" in					
+	yes|1)	;;								
+	*)	/usr/lib/systemd/systemd-update-helper mark-restart-system-units slapd.service || : 
+	esac									
+fi
+/bin/bash
+/bin/sh
+/bin/sh
+/bin/sh
+/bin/sh
+/bin/sh
+/usr/bin/grep
+/usr/bin/mkdir
+/usr/bin/touch
+/usr/sbin/groupadd
+/usr/sbin/useradd
+config(openldap2_6) = 2.6.13+157-160000.1.1
+fillup
+gawk
+group(ldap)
+ld-linux-x86-64.so.2()(64bit)
+ld-linux-x86-64.so.2(GLIBC_2.3)(64bit)
+libargon2.so.1()(64bit)
+libc.so.6()(64bit)
+libc.so.6(GLIBC_2.14)(64bit)
+libc.so.6(GLIBC_2.17)(64bit)
+libc.so.6(GLIBC_2.2.5)(64bit)
+libc.so.6(GLIBC_2.3)(64bit)
+libc.so.6(GLIBC_2.3.2)(64bit)
+libc.so.6(GLIBC_2.3.4)(64bit)
+libc.so.6(GLIBC_2.32)(64bit)
+libc.so.6(GLIBC_2.33)(64bit)
+libc.so.6(GLIBC_2.34)(64bit)
+libc.so.6(GLIBC_2.38)(64bit)
+libc.so.6(GLIBC_2.4)(64bit)
+libc.so.6(GLIBC_2.7)(64bit)
+libcrypt.so.1()(64bit)
+libcrypt.so.1(XCRYPT_2.0)(64bit)
+libcrypto.so.3()(64bit)
+libcrypto.so.3(OPENSSL_3.0.0)(64bit)
+liblber.so.2()(64bit)
+liblber.so.2(OPENLDAP_2.200)(64bit)
+libldap.so.2()(64bit)
+libldap.so.2(OPENLDAP_2.200)(64bit)
+libltdl.so.7()(64bit)
+libodbc.so.2()(64bit)
+libperl.so()(64bit)
+libsasl2.so.3()(64bit)
+libslp.so.1()(64bit)
+rpmlib(CompressedFileNames) <= 3.0.4-1
+rpmlib(FileDigests) <= 4.6.0-1
+rpmlib(PayloadFilesHavePrefix) <= 4.0-1
+rpmlib(PayloadIsZstd) <= 5.4.18-1
+sysuser-shadow >= 3.2
+user(ldap)
+/etc/openldap root root
+/etc/openldap/schema root root
+/etc/openldap/schema/amavisd-new.ldif root root
+/etc/openldap/schema/collective.ldif root root
+/etc/openldap/schema/collective.schema root root
+/etc/openldap/schema/corba.ldif root root
+/etc/openldap/schema/corba.schema root root
+/etc/openldap/schema/core.ldif root root
+/etc/openldap/schema/core.schema root root
+/etc/openldap/schema/cosine.ldif root root
+/etc/openldap/schema/cosine.schema root root
+/etc/openldap/schema/dhcp.ldif root root
+/etc/openldap/schema/dlz.ldif root root
+/etc/openldap/schema/dnszone.ldif root root
+/etc/openldap/schema/dsee.ldif root root
+/etc/openldap/schema/dsee.schema root root
+/etc/openldap/schema/duaconf.ldif root root
+/etc/openldap/schema/duaconf.schema root root
+/etc/openldap/schema/dyngroup.ldif root root
+/etc/openldap/schema/dyngroup.schema root root
+/etc/openldap/schema/inetorgperson.ldif root root
+/etc/openldap/schema/inetorgperson.schema root root
+/etc/openldap/schema/java.ldif root root
+/etc/openldap/schema/java.schema root root
+/etc/openldap/schema/ldapns.ldif root root
+/etc/openldap/schema/ldapns.schema root root
+/etc/openldap/schema/misc.ldif root root
+/etc/openldap/schema/misc.schema root root
+/etc/openldap/schema/msuser.ldif root root
+/etc/openldap/schema/msuser.schema root root
+/etc/openldap/schema/namedobject.ldif root root
+/etc/openldap/schema/namedobject.schema root root
+/etc/openldap/schema/nis.ldif root root
+/etc/openldap/schema/nis.schema root root
+/etc/openldap/schema/openldap.ldif root root
+/etc/openldap/schema/openldap.schema root root
+/etc/openldap/schema/pmi.ldif root root
+/etc/openldap/schema/pmi.schema root root
+/etc/openldap/schema/rfc2307bis.ldif root root
+/etc/openldap/schema/rfc2307bis.schema root root
+/etc/openldap/schema/samba3.ldif root root
+/etc/openldap/schema/sudo.ldif root root
+/etc/openldap/schema/suse-mailserver.ldif root root
+/etc/openldap/schema/yast.ldif root root
+/etc/openldap/schema/yast.schema root root
+/etc/openldap/slapd.conf root ldap
+/etc/openldap/slapd.conf.default root ldap
+/etc/openldap/slapd.conf.example root ldap
+/etc/openldap/slapd.conf.olctemplate root ldap
+/etc/openldap/slapd.d ldap ldap
+/etc/sasl2 root root
+/etc/sasl2/slapd.conf root root
+/run/slapd ldap ldap
+/run/slapd/run ldap ldap
+/usr/lib/systemd/system/slapd.service root root
+/usr/lib/sysusers.d/ldap-user.conf root root
+/usr/lib/tmpfiles.d/openldap2.conf root root
+/usr/lib64/openldap root root
+/usr/lib64/openldap/accesslog.la root root
+/usr/lib64/openldap/accesslog.so root root
+/usr/lib64/openldap/accesslog.so.2 root root
+/usr/lib64/openldap/accesslog.so.2.0.200 root root
+/usr/lib64/openldap/argon2.la root root
+/usr/lib64/openldap/argon2.so root root
+/usr/lib64/openldap/argon2.so.2 root root
+/usr/lib64/openldap/argon2.so.2.0.200 root root
+/usr/lib64/openldap/auditlog.la root root
+/usr/lib64/openldap/auditlog.so root root
+/usr/lib64/openldap/auditlog.so.2 root root
+/usr/lib64/openldap/auditlog.so.2.0.200 root root
+/usr/lib64/openldap/autoca.la root root
+/usr/lib64/openldap/autoca.so root root
+/usr/lib64/openldap/autoca.so.2 root root
+/usr/lib64/openldap/autoca.so.2.0.200 root root
+/usr/lib64/openldap/back_ldap.la root root
+/usr/lib64/openldap/back_ldap.so root root
+/usr/lib64/openldap/back_ldap.so.2 root root
+/usr/lib64/openldap/back_ldap.so.2.0.200 root root
+/usr/lib64/openldap/back_mdb.la root root
+/usr/lib64/openldap/back_mdb.so root root
+/usr/lib64/openldap/back_mdb.so.2 root root
+/usr/lib64/openldap/back_mdb.so.2.0.200 root root
+/usr/lib64/openldap/back_meta.la root root
+/usr/lib64/openldap/back_meta.so root root
+/usr/lib64/openldap/back_meta.so.2 root root
+/usr/lib64/openldap/back_meta.so.2.0.200 root root
+/usr/lib64/openldap/back_perl.la root root
+/usr/lib64/openldap/back_perl.so root root
+/usr/lib64/openldap/back_perl.so.2 root root
+/usr/lib64/openldap/back_perl.so.2.0.200 root root
+/usr/lib64/openldap/back_relay.la root root
+/usr/lib64/openldap/back_relay.so root root
+/usr/lib64/openldap/back_relay.so.2 root root
+/usr/lib64/openldap/back_relay.so.2.0.200 root root
+/usr/lib64/openldap/back_sock.la root root
+/usr/lib64/openldap/back_sock.so root root
+/usr/lib64/openldap/back_sock.so.2 root root
+/usr/lib64/openldap/back_sock.so.2.0.200 root root
+/usr/lib64/openldap/back_sql.la root root
+/usr/lib64/openldap/back_sql.so root root
+/usr/lib64/openldap/back_sql.so.2 root root
+/usr/lib64/openldap/back_sql.so.2.0.200 root root
+/usr/lib64/openldap/collect.la root root
+/usr/lib64/openldap/collect.so root root
+/usr/lib64/openldap/collect.so.2 root root
+/usr/lib64/openldap/collect.so.2.0.200 root root
+/usr/lib64/openldap/constraint.la root root
+/usr/lib64/openldap/constraint.so root root
+/usr/lib64/openldap/constraint.so.2 root root
+/usr/lib64/openldap/constraint.so.2.0.200 root root
+/usr/lib64/openldap/dds.la root root
+/usr/lib64/openldap/dds.so root root
+/usr/lib64/openldap/dds.so.2 root root
+/usr/lib64/openldap/dds.so.2.0.200 root root
+/usr/lib64/openldap/deref.la root root
+/usr/lib64/openldap/deref.so root root
+/usr/lib64/openldap/deref.so.2 root root
+/usr/lib64/openldap/deref.so.2.0.200 root root
+/usr/lib64/openldap/dyngroup.la root root
+/usr/lib64/openldap/dyngroup.so root root
+/usr/lib64/openldap/dyngroup.so.2 root root
+/usr/lib64/openldap/dyngroup.so.2.0.200 root root
+/usr/lib64/openldap/dynlist.la root root
+/usr/lib64/openldap/dynlist.so root root
+/usr/lib64/openldap/dynlist.so.2 root root
+/usr/lib64/openldap/dynlist.so.2.0.200 root root
+/usr/lib64/openldap/homedir.la root root
+/usr/lib64/openldap/homedir.so root root
+/usr/lib64/openldap/homedir.so.2 root root
+/usr/lib64/openldap/homedir.so.2.0.200 root root
+/usr/lib64/openldap/memberof.la root root
+/usr/lib64/openldap/memberof.so root root
+/usr/lib64/openldap/memberof.so.2 root root
+/usr/lib64/openldap/memberof.so.2.0.200 root root
+/usr/lib64/openldap/nestgroup.la root root
+/usr/lib64/openldap/nestgroup.so root root
+/usr/lib64/openldap/nestgroup.so.2 root root
+/usr/lib64/openldap/nestgroup.so.2.0.200 root root
+/usr/lib64/openldap/otp.la root root
+/usr/lib64/openldap/otp.so root root
+/usr/lib64/openldap/otp.so.2 root root
+/usr/lib64/openldap/otp.so.2.0.200 root root
+/usr/lib64/openldap/pcache.la root root
+/usr/lib64/openldap/pcache.so root root
+/usr/lib64/openldap/pcache.so.2 root root
+/usr/lib64/openldap/pcache.so.2.0.200 root root
+/usr/lib64/openldap/ppolicy.la root root
+/usr/lib64/openldap/ppolicy.so root root
+/usr/lib64/openldap/ppolicy.so.2 root root
+/usr/lib64/openldap/ppolicy.so.2.0.200 root root
+/usr/lib64/openldap/refint.la root root
+/usr/lib64/openldap/refint.so root root
+/usr/lib64/openldap/refint.so.2 root root
+/usr/lib64/openldap/refint.so.2.0.200 root root
+/usr/lib64/openldap/remoteauth.la root root
+/usr/lib64/openldap/remoteauth.so root root
+/usr/lib64/openldap/remoteauth.so.2 root root
+/usr/lib64/openldap/remoteauth.so.2.0.200 root root
+/usr/lib64/openldap/retcode.la root root
+/usr/lib64/openldap/retcode.so root root
+/usr/lib64/openldap/retcode.so.2 root root
+/usr/lib64/openldap/retcode.so.2.0.200 root root
+/usr/lib64/openldap/rwm.la root root
+/usr/lib64/openldap/rwm.so root root
+/usr/lib64/openldap/rwm.so.2 root root
+/usr/lib64/openldap/rwm.so.2.0.200 root root
+/usr/lib64/openldap/seqmod.la root root
+/usr/lib64/openldap/seqmod.so root root
+/usr/lib64/openldap/seqmod.so.2 root root
+/usr/lib64/openldap/seqmod.so.2.0.200 root root
+/usr/lib64/openldap/sssvlv.la root root
+/usr/lib64/openldap/sssvlv.so root root
+/usr/lib64/openldap/sssvlv.so.2 root root
+/usr/lib64/openldap/sssvlv.so.2.0.200 root root
+/usr/lib64/openldap/syncprov.la root root
+/usr/lib64/openldap/syncprov.so root root
+/usr/lib64/openldap/syncprov.so.2 root root
+/usr/lib64/openldap/syncprov.so.2.0.200 root root
+/usr/lib64/openldap/translucent.la root root
+/usr/lib64/openldap/translucent.so root root
+/usr/lib64/openldap/translucent.so.2 root root
+/usr/lib64/openldap/translucent.so.2.0.200 root root
+/usr/lib64/openldap/unique.la root root
+/usr/lib64/openldap/unique.so root root
+/usr/lib64/openldap/unique.so.2 root root
+/usr/lib64/openldap/unique.so.2.0.200 root root
+/usr/lib64/openldap/valsort.la root root
+/usr/lib64/openldap/valsort.so root root
+/usr/lib64/openldap/valsort.so.2 root root
+/usr/lib64/openldap/valsort.so.2.0.200 root root
+/usr/lib64/slapd root root
+/usr/libexec/openldap root root
+/usr/libexec/openldap/fixup-modulepath root root
+/usr/libexec/openldap/start root root
+/usr/libexec/openldap/update-crc root root
+/usr/sbin/rcslapd root root
+/usr/sbin/slapacl root root
+/usr/sbin/slapadd root root
+/usr/sbin/slapauth root root
+/usr/sbin/slapcat root root
+/usr/sbin/slapd root root
+/usr/sbin/slapd-ldif-update-crc root root
+/usr/sbin/slapdn root root
+/usr/sbin/slapindex root root
+/usr/sbin/slapmodify root root
+/usr/sbin/slappasswd root root
+/usr/sbin/slapschema root root
+/usr/sbin/slaptest root root
+/usr/share/doc/packages/openldap2 root root
+/usr/share/doc/packages/openldap2/ANNOUNCEMENT root root
+/usr/share/doc/packages/openldap2/CHANGES root root
+/usr/share/doc/packages/openldap2/COPYRIGHT root root
+/usr/share/doc/packages/openldap2/README root root
+/usr/share/doc/packages/openldap2/README.module-loading root root
+/usr/share/doc/packages/openldap2/slapd.ldif.default root root
+/usr/share/doc/packages/openldap2_6 root root
+/usr/share/doc/packages/openldap2_6/bugs root root
+/usr/share/doc/packages/openldap2_6/examples root root
+/usr/share/doc/packages/openldap2_6/examples/README root root
+/usr/share/doc/packages/openldap2_6/examples/ibmdb2 root root
+/usr/share/doc/packages/openldap2_6/examples/mssql root root
+/usr/share/doc/packages/openldap2_6/examples/mysql root root
+/usr/share/doc/packages/openldap2_6/examples/oracle root root
+/usr/share/doc/packages/openldap2_6/examples/pgsql root root
+/usr/share/doc/packages/openldap2_6/examples/timesten root root
+/usr/share/doc/packages/openldap2_6/install root root
+/usr/share/fillup-templates/sysconfig.openldap root root
+/usr/share/licenses/openldap2_6 root root
+/usr/share/licenses/openldap2_6/LICENSE root root
+/usr/share/man/man5/lloadd.conf.5.gz root root
+/usr/share/man/man5/slapd-asyncmeta.5.gz root root
+/usr/share/man/man5/slapd-config.5.gz root root
+/usr/share/man/man5/slapd-dnssrv.5.gz root root
+/usr/share/man/man5/slapd-ldap.5.gz root root
+/usr/share/man/man5/slapd-ldif.5.gz root root
+/usr/share/man/man5/slapd-mdb.5.gz root root
+/usr/share/man/man5/slapd-meta.5.gz root root
+/usr/share/man/man5/slapd-monitor.5.gz root root
+/usr/share/man/man5/slapd-null.5.gz root root
+/usr/share/man/man5/slapd-passwd.5.gz root root
+/usr/share/man/man5/slapd-perl.5.gz root root
+/usr/share/man/man5/slapd-pw-pbkdf2.5.gz root root
+/usr/share/man/man5/slapd-pw-sha2.5.gz root root
+/usr/share/man/man5/slapd-relay.5.gz root root
+/usr/share/man/man5/slapd-sock.5.gz root root
+/usr/share/man/man5/slapd-sql.5.gz root root
+/usr/share/man/man5/slapd-wt.5.gz root root
+/usr/share/man/man5/slapd.access.5.gz root root
+/usr/share/man/man5/slapd.backends.5.gz root root
+/usr/share/man/man5/slapd.conf.5.gz root root
+/usr/share/man/man5/slapd.overlays.5.gz root root
+/usr/share/man/man5/slapd.plugin.5.gz root root
+/usr/share/man/man5/slapo-accesslog.5.gz root root
+/usr/share/man/man5/slapo-allop.5.gz root root
+/usr/share/man/man5/slapo-auditlog.5.gz root root
+/usr/share/man/man5/slapo-autoca.5.gz root root
+/usr/share/man/man5/slapo-autogroup.5.gz root root
+/usr/share/man/man5/slapo-chain.5.gz root root
+/usr/share/man/man5/slapo-cloak.5.gz root root
+/usr/share/man/man5/slapo-collect.5.gz root root
+/usr/share/man/man5/slapo-constraint.5.gz root root
+/usr/share/man/man5/slapo-dds.5.gz root root
+/usr/share/man/man5/slapo-deref.5.gz root root
+/usr/share/man/man5/slapo-dyngroup.5.gz root root
+/usr/share/man/man5/slapo-dynlist.5.gz root root
+/usr/share/man/man5/slapo-homedir.5.gz root root
+/usr/share/man/man5/slapo-lastbind.5.gz root root
+/usr/share/man/man5/slapo-memberof.5.gz root root
+/usr/share/man/man5/slapo-nestgroup.5.gz root root
+/usr/share/man/man5/slapo-nops.5.gz root root
+/usr/share/man/man5/slapo-otp.5.gz root root
+/usr/share/man/man5/slapo-pbind.5.gz root root
+/usr/share/man/man5/slapo-pcache.5.gz root root
+/usr/share/man/man5/slapo-ppolicy.5.gz root root
+/usr/share/man/man5/slapo-refint.5.gz root root
+/usr/share/man/man5/slapo-remoteauth.5.gz root root
+/usr/share/man/man5/slapo-retcode.5.gz root root
+/usr/share/man/man5/slapo-rwm.5.gz root root
+/usr/share/man/man5/slapo-smbk5pwd.5.gz root root
+/usr/share/man/man5/slapo-sock.5.gz root root
+/usr/share/man/man5/slapo-sssvlv.5.gz root root
+/usr/share/man/man5/slapo-syncprov.5.gz root root
+/usr/share/man/man5/slapo-translucent.5.gz root root
+/usr/share/man/man5/slapo-unique.5.gz root root
+/usr/share/man/man5/slapo-valsort.5.gz root root
+/usr/share/man/man5/slappw-argon2.5.gz root root
+/usr/share/man/man8/lloadd.8.gz root root
+/usr/share/man/man8/slapacl.8.gz root root
+/usr/share/man/man8/slapadd.8.gz root root
+/usr/share/man/man8/slapauth.8.gz root root
+/usr/share/man/man8/slapcat.8.gz root root
+/usr/share/man/man8/slapd.8.gz root root
+/usr/share/man/man8/slapdn.8.gz root root
+/usr/share/man/man8/slapindex.8.gz root root
+/usr/share/man/man8/slapmodify.8.gz root root
+/usr/share/man/man8/slappasswd.8.gz root root
+/usr/share/man/man8/slapschema.8.gz root root
+/usr/share/man/man8/slaptest.8.gz root root
+/var/lib/ldap ldap ldap

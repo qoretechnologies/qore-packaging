@@ -1,0 +1,18 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join the mirror consumer request subscription before the first pull.
+--- a/server/jetstream_cluster_4_test.go
++++ b/server/jetstream_cluster_4_test.go
+@@ -5761,6 +5761,13 @@
+ 		t.Run(stream, func(t *testing.T) {
+ 			sc, err := js.PullSubscribe("test", "consumer", nats.BindStream(stream))
+ 			require_NoError(t, err)
++
++			// The creation reply uses the API route; the pull subscription travels
++			// independently on the account route. Join the exact handler interest.
++			ingress := c.serverByName(nc.ConnectedServerName())
++			require_NotNil(t, ingress)
++			awaitExactSubjectInterest(t, ingress.GlobalAccount().sl,
++				fmt.Sprintf(JSApiRequestNextT, stream, "consumer"))
+ 
+ 			msgs, err := sc.Fetch(1)
+ 			require_NoError(t, err)

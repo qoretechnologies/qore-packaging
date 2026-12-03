@@ -1,0 +1,187 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join retained consumer application and MQTT handover route propagation; prove producer PING is not completion.
+--- a/server/mqtt_test.go
++++ b/server/mqtt_test.go
+@@ -3394,11 +3394,24 @@
+ 					testMQTTSub(t, 1, mc, r, []*mqttFilter{{filter: "foo/#", qos: test.subQos}}, []byte{test.subQos})
+ 					testMQTTFlush(t, mc, nil, r)
+ 
+-					check := func(mc net.Conn, r *mqttReader, o *Options, s *Server) {
++					check := func(mc net.Conn, r *mqttReader, o *Options, s, subscriber *Server) {
+ 						t.Helper()
+ 
+ 						nc := natsConnect(t, s.ClientURL())
+ 						defer nc.Close()
++						if s != subscriber {
++							match := s.GlobalAccount().sl.Match("foo.bar")
++							routes := 0
++							for _, sub := range match.psubs {
++								if sub.client.kind == ROUTER {
++									routes++
++								}
++							}
++							if routes == 0 {
++								t.Log("MQTT route was absent before ordered marker")
++							}
++							awaitConsumerRouteInterest(t, cl, nc, subscriber)
++						}
+ 
+ 						natsPub(t, nc, "foo.bar", []byte("fromNats"))
+ 						testMQTTCheckPubMsg(t, mc, r, "foo/bar", 0, []byte("fromNats"))
+@@ -3418,8 +3431,8 @@
+ 						testMQTTCheckPubMsg(t, mc, r, "foo/bat", expectedQoS, []byte("mqtt_qos1"))
+ 						testMQTTDisconnect(t, mpc, nil)
+ 					}
+-					check(mc, r, cl.opts[0], cl.servers[0])
+-					check(mc, r, cl.opts[1], cl.servers[1])
++					check(mc, r, cl.opts[0], cl.servers[0], cl.servers[0])
++					check(mc, r, cl.opts[1], cl.servers[1], cl.servers[0])
+ 
+ 					// Start the same subscription from the other server. It should disconnect
+ 					// the one connected in the first server.
+@@ -3433,8 +3446,8 @@
+ 					testMQTTExpectDisconnect(t, mc)
+ 
+ 					// Now re-run the checks
+-					check(mc2, r2, cl.opts[0], cl.servers[0])
+-					check(mc2, r2, cl.opts[1], cl.servers[1])
++					check(mc2, r2, cl.opts[0], cl.servers[0], cl.servers[1])
++					check(mc2, r2, cl.opts[1], cl.servers[1], cl.servers[1])
+ 
+ 					// Disconnect our sub and restart with clean session then disconnect again to clear the state.
+ 					testMQTTDisconnect(t, mc2, nil)
+@@ -9111,6 +9124,7 @@
+ 	mc, mr := testMQTTConnect(t, &mqttConnInfo{clientID: "first", cleanSess: true}, o.MQTT.Host, o.MQTT.Port)
+ 	defer mc.Close()
+ 	testMQTTCheckConnAck(t, mr, mqttConnAckRCConnectionAccepted, false)
++	awaitRetained := testMQTTObserveRetained(t, testMQTTGetAccountSessionManager(t, s, "first"), nil)
+ 
+ 	nc := natsConnect(t, s.ClientURL())
+ 	defer nc.Close()
+@@ -9144,6 +9158,7 @@
+ 	// The server must still be running, and the retained message machinery
+ 	// still functional, which means the internal loop did not go away.
+ 	testMQTTPublish(t, mc, mr, 0, false, true, "foo/bar", 0, []byte("msg"))
++	awaitRetained("msg")
+ 
+ 	sc, sr := testMQTTConnect(t, &mqttConnInfo{clientID: "sub", cleanSess: true}, o.MQTT.Host, o.MQTT.Port)
+ 	defer sc.Close()
+@@ -9370,6 +9385,7 @@
+ 	c, r := testMQTTConnect(t, &mqttConnInfo{clientID: "pub", cleanSess: true}, o.MQTT.Host, o.MQTT.Port)
+ 	defer c.Close()
+ 	testMQTTCheckConnAck(t, r, mqttConnAckRCConnectionAccepted, false)
++	awaitRetained := testMQTTObserveRetained(t, testMQTTGetAccountSessionManager(t, s, "pub"), nil)
+ 	testMQTTPublish(t, c, r, 0, false, true, "foo", 0, []byte("msg1"))
+ 	testMQTTFlush(t, c, nil, r)
+ 
+@@ -9385,11 +9401,13 @@
+ 			testMQTTCheckPubMsg(t, c, r, "foo", mqttPubFlagRetain, []byte(expected))
+ 		}
+ 	}
++	awaitRetained("msg1")
+ 	checkRetained("msg1")
+ 
+ 	testMQTTPublish(t, c, r, 0, false, true, "foo", 0, []byte("msg2"))
+ 	testMQTTFlush(t, c, nil, r)
+ 
++	awaitRetained("msg2")
+ 	checkRetained("msg2")
+ 
+ 	// Now we will get the current sequence for the retained message and
+@@ -10611,3 +10629,96 @@
+ 		})
+ 	}
+ }
++
++// testMQTTObserveRetained joins the actual retained callback. Producer PING and
++// JetStream PubAck do not imply that this independent consumer has applied it.
++func testMQTTObserveRetained(t testing.TB, as *mqttAccountSessionManager, before func(*mqttRetainedMsg)) func(string) {
++	t.Helper()
++	ic := as.jsa.c
++	var original *subscription
++	ic.mu.Lock()
++	for _, sub := range ic.subs {
++		if strings.HasPrefix(string(sub.subject), mqttSubPrefix) {
++			if original != nil {
++				ic.mu.Unlock()
++				t.Fatal("multiple retained consumers")
++			}
++			original = sub
++		}
++	}
++	ic.mu.Unlock()
++	require_NotNil(t, original)
++	events := make(chan string, 16)
++	require_NoError(t, ic.processUnsub(original.sid))
++	_, err := ic.processSub(original.subject, nil, original.sid,
++		func(sub *subscription, producer *client, acc *Account, subject, reply string, msg []byte) {
++			hdr, body := producer.msgParts(msg)
++			rm, err := mqttDecodeRetainedMessage(subject, hdr, bytes.TrimSuffix(body, []byte("\r\n")))
++			if err == nil && before != nil {
++				before(rm)
++			}
++			original.icb(sub, producer, acc, subject, reply, msg)
++			if err == nil {
++				events <- string(rm.Msg)
++			}
++		}, false)
++	require_NoError(t, err)
++	return func(expected string) {
++		t.Helper()
++		timer := time.NewTimer(2 * time.Second)
++		defer timer.Stop()
++		for {
++			select {
++			case value := <-events:
++				if value == expected {
++					return
++				}
++			case <-timer.C:
++				t.Fatalf("retained consumer did not apply %q", expected)
++			}
++		}
++	}
++}
++
++func TestMQTTRetainedPingIsNotConsumerCompletion(t *testing.T) {
++	o := testMQTTDefaultOptions()
++	s := testMQTTRunServer(t, o)
++	defer testMQTTShutdownServer(s)
++	mc, mr := testMQTTConnect(t, &mqttConnInfo{clientID: "pub", cleanSess: true}, o.MQTT.Host, o.MQTT.Port)
++	defer mc.Close()
++	testMQTTCheckConnAck(t, mr, mqttConnAckRCConnectionAccepted, false)
++	as := testMQTTGetAccountSessionManager(t, s, "pub")
++	entered, release := make(chan struct{}), make(chan struct{})
++	var once sync.Once
++	defer once.Do(func() { close(release) })
++	applied := testMQTTObserveRetained(t, as, func(rm *mqttRetainedMsg) {
++		if string(rm.Msg) == "msg2" {
++			close(entered)
++			<-release
++		}
++	})
++	testMQTTPublish(t, mc, mr, 0, false, true, "foo", 0, []byte("msg1"))
++	applied("msg1")
++	testMQTTPublish(t, mc, mr, 0, false, true, "foo", 0, []byte("msg2"))
++	select {
++	case <-entered:
++	case <-time.After(2 * time.Second):
++		t.Fatal("consumer did not receive update")
++	}
++	testMQTTFlush(t, mc, nil, mr)
++	sequence := func() uint64 {
++		as.mu.RLock()
++		ref, ok := as.retmsgs.Find([]byte("foo"))
++		var seq uint64
++		if ok {
++			seq = ref.sseq
++		}
++		as.mu.RUnlock()
++		require_True(t, ok)
++		return seq
++	}
++	require_Equal(t, sequence(), uint64(1))
++	once.Do(func() { close(release) })
++	applied("msg2")
++	require_Equal(t, sequence(), uint64(2))
++}

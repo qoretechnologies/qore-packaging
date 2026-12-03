@@ -1,0 +1,58 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Trigger the installed JWT expiry timer after authentication; avoid whole-second rounding.
+--- a/server/auth_callout_test.go
++++ b/server/auth_callout_test.go
+@@ -759,9 +759,9 @@
+ 	`
+ 	handler := func(m *nats.Msg) {
+ 		user, si, _, _, _ := decodeAuthRequest(t, m.Data)
+-		// Grant, mapping to FOO with a short JWT expiry so the server must
+-		// install and honor an expiration timer.
+-		ujwt := createAuthUser(t, user, "foo", "FOO", "", nil, time.Second, nil)
++		// Give authentication a valid JWT regardless of wall-clock rounding.
++		// The installed expiration timer is triggered after PONG below.
++		ujwt := createAuthUser(t, user, "foo", "FOO", "", nil, time.Hour, nil)
+ 		m.Respond(serviceResponse(t, user, si.ID, ujwt, "", 0))
+ 	}
+ 
+@@ -773,9 +773,12 @@
+ 	defer c.Close()
+ 
+ 	br := bufio.NewReader(c)
+-	// Read and discard the initial INFO line.
+-	_, err = br.ReadString('\n')
+-	require_NoError(t, err)
++	// Capture the server-side client ID from the initial INFO.
++	initial, err := br.ReadString('\n')
++	require_NoError(t, err)
++	require_True(t, strings.HasPrefix(initial, "INFO "))
++	var info Info
++	require_NoError(t, json.Unmarshal([]byte(strings.TrimSpace(initial[5:])), &info))
+ 
+ 	_, err = c.Write([]byte("PING\r\n"))
+ 	require_NoError(t, err)
+@@ -786,8 +789,22 @@
+ 	require_NoError(t, err)
+ 	require_True(t, strings.HasPrefix(line, "PONG"))
+ 
+-	// The JWT expires ~1s out. The expiration timer must survive and fire,
+-	// disconnecting us with an auth-expired error.
++	// The expiry timer must survive authentication. Reset its existing timer,
++	// retaining the actual callback, so this regression does not race a JWT's
++	// whole-second timestamp or depend on scheduler delays.
++	client := at.srv.getClient(info.CID)
++	require_NotNil(t, client)
++	client.mu.Lock()
++	expiration := client.atmr
++	active := false
++	if expiration != nil {
++		active = expiration.Reset(0)
++	}
++	client.mu.Unlock()
++	require_NotNil(t, expiration)
++	require_True(t, active)
++
++	// The actual expiration callback must disconnect with the correct error.
+ 	require_NoError(t, c.SetReadDeadline(time.Now().Add(5*time.Second)))
+ 	var expired bool
+ 	for {

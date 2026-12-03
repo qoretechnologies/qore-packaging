@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-03",
+  "status": "Focused and related fixture suites qualified on Fedora, openSUSE Leap and AlmaLinux; complete NATS RPM qualification remains pending.",
+  "root_causes": {
+    "authentication": "A one-second JWT expires at an integer Unix timestamp and can expire before the fixture reads PONG. The test concerns preservation of the expiration callback after pre-CONNECT authentication.",
+    "offline_peer": "Peer Shutdown returns before its asynchronous shutdown event is processed by the metadata leader. The fixture queried selection before the nodeInfo offline flag changed."
+  },
+  "changes": {
+    "authentication": "Use a one-hour JWT to authenticate, then reset the actual installed timer to zero under the client lock. Assert it existed and was active, and retain the exact auth-expired/disconnect assertions.",
+    "offline_peer": "Replace the shutdown subscription using ordinary subscription APIs, retain the production handler, and notify only after that handler returns for the target peer. Assert the resulting offline flag and retain the original selection checks."
+  },
+  "tests": {
+    "nats-preferred-offline-baseline-1": {
+      "exit_code": 1,
+      "top_level_pass": 199,
+      "top_level_fail": 1,
+      "expected_failure": true
+    },
+    "nats-preferred-offline-fixed-2": {
+      "exit_code": 0,
+      "top_level_pass": 200,
+      "top_level_fail": 0,
+      "expected_failure": false
+    },
+    "nats-auth-expiration-fixed-1": {
+      "exit_code": 0,
+      "top_level_pass": 200,
+      "top_level_fail": 0,
+      "expected_failure": false
+    },
+    "nats-auth-expiration-negative-missing-1": {
+      "exit_code": 1,
+      "top_level_pass": 0,
+      "top_level_fail": 1,
+      "expected_failure": true,
+      "mutation": "remove installed timer",
+      "diagnostic": [
+        "    auth_callout_test.go:805: require not nil, but got nil"
+      ]
+    },
+    "nats-auth-expiration-negative-wrong-callback-1": {
+      "exit_code": 1,
+      "top_level_pass": 0,
+      "top_level_fail": 1,
+      "expected_failure": true,
+      "mutation": "replace expiry callback with authentication-timeout callback",
+      "diagnostic": [
+        "    auth_callout_test.go:822: require true, but got false"
+      ]
+    },
+    "nats-auth-preferred-fedora-matrix-1": {
+      "exit_code": 0,
+      "top_level_pass": 39,
+      "top_level_fail": 0,
+      "expected_failure": false
+    },
+    "nats-auth-preferred-leap-matrix-1": {
+      "exit_code": 0,
+      "top_level_pass": 39,
+      "top_level_fail": 0,
+      "expected_failure": false
+    },
+    "nats-auth-preferred-el10-matrix-1": {
+      "exit_code": 0,
+      "top_level_pass": 39,
+      "top_level_fail": 0,
+      "expected_failure": false
+    }
+  },
+  "sha256": {
+    "results/nats-preferred-offline-baseline-1/status.json": "a38ce8ac60899fe4b000d64648d876642ba48db5d0db69cecd80b9ed739c8cc9",
+    "results/nats-preferred-offline-baseline-1/tests.log": "63e1b5393d943f5a930f90fc1ef7e0f34d677d8ee33f8040de242d015ee4f958",
+    "results/nats-preferred-offline-fixed-2/status.json": "3602c82b6a9a0b9cde77d1d02dee5006ab19a0529528bbf16af437862491e6ba",
+    "results/nats-preferred-offline-fixed-2/tests.log": "76b3cca2167e3b792432e30d8fd35200d68fe427184f23601a3b68b8892b6d9f",
+    "results/nats-auth-expiration-fixed-1/status.json": "c3d2110edf417bc800aec50b2f798c4a9932c828f2d7a2bbee043b1f7d2abd98",
+    "results/nats-auth-expiration-fixed-1/tests.log": "a523f97568a97348debacb063627d2946b6130a123cd2a65eb6ce9d4d98fe8b6",
+    "results/nats-auth-expiration-negative-missing-1/status.json": "71368258b6fb893217984c2872deae6a91c730fe18da2e0f6ad52fa3dcef7ba8",
+    "results/nats-auth-expiration-negative-missing-1/tests.log": "2fc4e868c06de39e1643f59a51011c4d20fff5e1a62edc59538fa398f504b833",
+    "results/nats-auth-expiration-negative-wrong-callback-1/status.json": "553e9a7c4087b5f69aff9b2bd49af4fedb7061b8f45ce48b72a7291d7a226676",
+    "results/nats-auth-expiration-negative-wrong-callback-1/tests.log": "18b761954443252017c621f391a734c427aca269d5ae12e7e7b3d90d63feb7f7",
+    "results/nats-auth-preferred-fedora-matrix-1/status.json": "74d25eecd2bb07852aafcc50d4e1a5dc8a762587bdc5d1a0675b142c538a4aec",
+    "results/nats-auth-preferred-fedora-matrix-1/tests.log": "5886cac5668408b347c8284d4cdfdd6793c565e6c7c1b78a01c4de4ef385e5e5",
+    "results/nats-auth-preferred-leap-matrix-1/status.json": "aed57201826d2e2da42b47c961c95fd59c91ad413058f28c96d57fa972ad837f",
+    "results/nats-auth-preferred-leap-matrix-1/tests.log": "a39ff638291f57f87b6aa13926008c64d569fc5493b69463c73b79c976e1ce80",
+    "results/nats-auth-preferred-el10-matrix-1/status.json": "607f078e3e127a8bc0f375699a4f06993a42f81e89d8dddf44b348742905078d",
+    "results/nats-auth-preferred-el10-matrix-1/tests.log": "c2abffa159ffd8c90d67933f4e8af6d7df028f04e31620e610884a454a602514",
+    "dependencies/nats-server-auth-expiration-tests.patch": "d094a326894533e321b29baaacab95b17f751ed48a41a2d7fa6c4cb745168e68",
+    "dependencies/nats-server-offline-peer-tests.patch": "c0f3f2e284219221d244e4d505c16c29e9c29ac04b3469fa0c8cf34254d92442"
+  },
+  "limits": [
+    "No timeout relaxation, manual offline-state mutation, warning suppression or skipped test.",
+    "An initial preferred fixture had an error-interface variable shadowing mistake and failed. The corrected fixture uses subscribeErr; only fixed-2 is qualified.",
+    "Complete candidate-14 failures outside this scope remain under investigation."
+  ]
+}

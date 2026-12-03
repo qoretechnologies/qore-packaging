@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "date": "2026-10-07",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Three-distribution focused race and full original-fixture tests pass; candidate41 full suites remain required.",
+  "root_causes": [
+    "The ghost-consumer fixture cancelled its replay context only on its successful path, and never joined workers. Fatal during restart left ten or more workers invoking the closed client repeatedly through later tests.",
+    "The restart fixture allowed one second for initial metadata leader contact, while the suite sets Raft election delays to 1.5\u20133.5 seconds. This was shorter than a valid election."
+  ],
+  "fixes": [
+    "Fixture-owned context and wait group register unconditional cleanup; explicit deferred Stop joins before client/server close. In-flight JetStream calls and pulls use that context. Normal completion joins before consumer-state assertions.",
+    "Restart readiness observes real AppendEntries/acknowledgement traffic and checks the same JSMetaOnly health predicate. The deadline covers two configured maximum election periods plus one second; it does not schedule retries or increase production API deadlines."
+  ],
+  "controls": [
+    "Workers handshake into cancellable requests before their owner subtest exits. Removing automatic cleanup reproduces failures at all four group sizes (0/1/10/25), on all three distributions; emergency cleanup keeps this negative control isolated.",
+    "100 race-enabled repetitions per distribution verify cleanup, repeated Stop, cancellation during in-flight cleanup, join completion, and no operations after cancellation.",
+    "10 further combined race repetitions per distribution include three real leader restarts, pre-cancelled contexts and rejection of standalone servers without a meta group.",
+    "The unchanged original ghost workload, with corrected lifetime/readiness only, passes three times per distribution. Existing soak duration and consumer agreement assertions remain."
+  ],
+  "limits": [
+    "The negative lifetime adapter omits the cleanup registration rather than rerunning a leaking full suite. It proves the lifecycle defect without claiming the observed downstream failures share one root cause.",
+    "Candidate40 Fedora and Leap full RPMs pass; AlmaLinux observed 12 failures beginning with this fixture. Candidate41 must determine which later failures were fallout.",
+    "No production server algorithm, timeout, retry policy or assertion threshold changes. Historical workqueue/atomic-batch/performance gates remain unresolved until separately established."
+  ],
+  "results": {
+    "fedora": {
+      "222-baseline": {
+        "exit_code": 1,
+        "reported_passes": 5
+      },
+      "222-fixed": {
+        "exit_code": 0,
+        "reported_passes": 1000
+      },
+      "223-race": {
+        "exit_code": 0,
+        "reported_passes": 110
+      },
+      "223-integration": {
+        "exit_code": 0,
+        "reported_passes": 3
+      }
+    },
+    "leap": {
+      "222-baseline": {
+        "exit_code": 1,
+        "reported_passes": 5
+      },
+      "222-fixed": {
+        "exit_code": 0,
+        "reported_passes": 1000
+      },
+      "223-race": {
+        "exit_code": 0,
+        "reported_passes": 110
+      },
+      "223-integration": {
+        "exit_code": 0,
+        "reported_passes": 3
+      }
+    },
+    "el10": {
+      "222-baseline": {
+        "exit_code": 1,
+        "reported_passes": 5
+      },
+      "222-fixed": {
+        "exit_code": 0,
+        "reported_passes": 1000
+      },
+      "223-race": {
+        "exit_code": 0,
+        "reported_passes": 110
+      },
+      "223-integration": {
+        "exit_code": 0,
+        "reported_passes": 3
+      }
+    }
+  },
+  "files_sha256": {
+    "evidence/controls/nats-ghost-fixture-20261007/222-config.json": "c7d8be607ec10b6ab9316dc443cd852ae548d87377855dbd644ac59f4687e7e3",
+    "evidence/controls/nats-ghost-fixture-20261007/223-config.json": "b581537dd301d519cdc3bf866e491ab64d8219bdaea5771ba6abbc0496a5948a",
+    "evidence/controls/nats-ghost-fixture-20261007/el10-222-baseline-status.json": "d92f8cfa55f6fb4dbd6088614e6f86c4650fbe8800a10e300202c88d2cced544",
+    "evidence/controls/nats-ghost-fixture-20261007/el10-222-baseline.log.gz": "6f70195fdf21dda659b1666fd3f6e24a0168240277b728c4c69229277fb9eb24",
+    "evidence/controls/nats-ghost-fixture-20261007/el10-222-fixed-status.json": "2280237f6b3e40cab66be8a9e44864f10590f1e44062a869059c94d09f0364d4",
+    "evidence/controls/nats-ghost-fixture-20261007/el10-222-fixed.log.gz": "685e10df255504aa3e9083fff5b15ce500aeeec8eee61dac5af034c855ec319f",
+    "evidence/controls/nats-ghost-fixture-20261007/el10-223-integration-status.json": "db4dd3f899268e5d372038d56fde4fd7d38391a8754e471570fdafe93d65d120",
+    "evidence/controls/nats-ghost-fixture-20261007/el10-223-integration.log.gz": "85d1a529eb430a179aedb9a3c83901e210691a04fec9bc8c729a8b425e98007f",
+    "evidence/controls/nats-ghost-fixture-20261007/el10-223-race-status.json": "e1ffad0a34d5074c178414d25f67ee9cde8cdea40acf319b8f24d857d2e4e5ee",
+    "evidence/controls/nats-ghost-fixture-20261007/el10-223-race.log.gz": "de34daa49bfa3ee5eadf63972e801a6cb47add4091b562248f2bd1b57bf8a95b",
+    "evidence/controls/nats-ghost-fixture-20261007/fedora-222-baseline-status.json": "5b7c87c34a973bd70567866cdd6cbd8e09baa98b5098b92ffe8abe79527dd740",
+    "evidence/controls/nats-ghost-fixture-20261007/fedora-222-baseline.log.gz": "d8fe0f64f32bdf9cf7923a177d378d26410feb825ed9059be3dfeaffdac14f73",
+    "evidence/controls/nats-ghost-fixture-20261007/fedora-222-fixed-status.json": "2d983aa6eac6ea4b6cf304d17c08480b1c864169474ee1f3c5994f1b074980a6",
+    "evidence/controls/nats-ghost-fixture-20261007/fedora-222-fixed.log.gz": "000dde2144dad71e3b83662c423cf7f2128df55ded20182065a791f5e8ea5d59",
+    "evidence/controls/nats-ghost-fixture-20261007/fedora-223-integration-status.json": "d36af728273cc2c2387a5af53befd0b8835293846068aab9bd7b43a95afaafc4",
+    "evidence/controls/nats-ghost-fixture-20261007/fedora-223-integration.log.gz": "a86f6c5969cf9b18ff90a3650b70ce009fb4d4dcf4dbe595d399e56c1a7c75ad",
+    "evidence/controls/nats-ghost-fixture-20261007/fedora-223-race-status.json": "b196da1422ad103c97842588e991d1967040448cfad2269187c9e77a6b487063",
+    "evidence/controls/nats-ghost-fixture-20261007/fedora-223-race.log.gz": "1e2732fed670edd4be3e1389569577a4a790938bb1d1a4ee29115c49f5afa475",
+    "evidence/controls/nats-ghost-fixture-20261007/leap-222-baseline-status.json": "0c790272e123e147fd6b6962a04f92d724f04165355eb769b15bc756939ec2d7",
+    "evidence/controls/nats-ghost-fixture-20261007/leap-222-baseline.log.gz": "3c741cf7628c9917e5266513b92de0070db13ce58e7bb4710167cc769e88f83f",
+    "evidence/controls/nats-ghost-fixture-20261007/leap-222-fixed-status.json": "74623c7ffe2bcbec563677bb1b99702ccccc61c8278b0e8b3f7b9c1e49f750b2",
+    "evidence/controls/nats-ghost-fixture-20261007/leap-222-fixed.log.gz": "663071f6780ea7b3c7e16277183b7087aa269de8b7526ee852bd4ccb68c500b6",
+    "evidence/controls/nats-ghost-fixture-20261007/leap-223-integration-status.json": "d5eccab34d2c5f5a01b5e43ba94ca8f9b6d60ed57e90145303db98b4daefb4c9",
+    "evidence/controls/nats-ghost-fixture-20261007/leap-223-integration.log.gz": "9ec67a6b91e26ae7d2f9f64b29ce57eaa2e7d6da0ab7db5b3a5874431b7fb078",
+    "evidence/controls/nats-ghost-fixture-20261007/leap-223-race-status.json": "09c4ccc1ae0d8910cea5c310abda34dee39971646778458de708f51757b99ea8",
+    "evidence/controls/nats-ghost-fixture-20261007/leap-223-race.log.gz": "54b443cd8b3333918d37bbb57665470abb184c52ab7adc274ee474490978383d",
+    "evidence/controls/nats-ghost-fixture-20261007/nats-server-ghost-replay-lifetime-tests.patch": "63715cea3e417f1941f19755c12f55ee07fe81b6bcb9e08883eae15643e00e7d",
+    "evidence/controls/nats-ghost-fixture-20261007/prepare-nats-ghost-health-223.py": "787950e912edf9c1a95dc19efc84d362f5976d62383d544a8e46089afc8adbf2",
+    "evidence/controls/nats-ghost-fixture-20261007/prepare-nats-ghost-replay-222.py": "03126f31a260a10d22c5b84127e821e68444f4b33490615f3f8aa52a9b9c9cd9"
+  }
+}

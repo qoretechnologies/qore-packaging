@@ -1,0 +1,241 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-06",
+  "status": "Candidate34 prepared; focused route and MQTT regressions pass under the race detector. Full candidate34 RPM builds and release gates remain pending.",
+  "root_causes": [
+    "Three fixtures publish/fetch before cluster route interest reaches every peer. Event-based stream/consumer readiness checks now precede the dependent actions.",
+    "Legacy MQTT transfer ran only for the creator of the shared session stream. A committed create with a lost reply, or restart before transfer, left legacy subscriptions behind and restored an empty session. A dropped-reply control reproduces this deterministically; the historical intermittent failure had insufficient logging to prove this was its particular trigger.",
+    "Unconditional legacy publishing could replace a newer current record. Use subject-sequence zero compare-and-set, reload the authoritative current record, validate identity, and delete the legacy stream only after persistence is confirmed. Reread current state if another migrator deleted the legacy stream between reads."
+  ],
+  "coverage": {
+    "fedora": {
+      "route": {
+        "top_level_passes": 120,
+        "race": true,
+        "exit_code": 0
+      },
+      "mqtt_regressions": {
+        "top_level_passes": 50,
+        "race": true,
+        "exit_code": 0
+      },
+      "mqtt_suite": {
+        "top_level_passes": 151,
+        "race": true,
+        "exit_code": 0
+      },
+      "lost_reply": {
+        "top_level_passes": 10,
+        "race": true,
+        "exit_code": 0
+      }
+    },
+    "leap": {
+      "route": {
+        "top_level_passes": 120,
+        "race": true,
+        "exit_code": 0
+      },
+      "mqtt_regressions": {
+        "top_level_passes": 50,
+        "race": true,
+        "exit_code": 0
+      },
+      "mqtt_suite": {
+        "top_level_passes": 151,
+        "race": true,
+        "exit_code": 0
+      },
+      "lost_reply": {
+        "top_level_passes": 10,
+        "race": true,
+        "exit_code": 0
+      }
+    },
+    "el10": {
+      "route": {
+        "top_level_passes": 120,
+        "race": true,
+        "exit_code": 0
+      },
+      "mqtt_regressions": {
+        "top_level_passes": 50,
+        "race": true,
+        "exit_code": 0
+      },
+      "mqtt_suite": {
+        "top_level_passes": 151,
+        "race": true,
+        "exit_code": 0
+      },
+      "lost_reply": {
+        "top_level_passes": 10,
+        "race": true,
+        "exit_code": 0
+      }
+    }
+  },
+  "failure_ordering": "Real asynchronous JS API codec and event-driven queue controls cover current/legacy read errors, write errors and lost replies, concurrent writer wins, deletion between reads, empty records, failed/unconfirmed deletion, deletion retry, malformed data and identity collisions. Real server controls cover 16 concurrent migrators, restart, idempotency and preservation of unrelated/empty streams.",
+  "cost": "Session restoration now checks the legacy record even when a current record exists, allowing cleanup retry. A missing current and legacy record requires a second current lookup to close the concurrent-migration race. These bounded additional metadata reads are required for recovery; no performance benchmark is claimed.",
+  "qualification_limits": [
+    "The full MQTT suite and lost-reply controls use the immediately preceding recovery revision; final focused controls add only bulk-scan guards for unrelated/deleted/empty streams. The final source will run all suites in candidate34.",
+    "Candidate33 full matrix still runs separately; earlier atomic-batch setup and sparse-consumer timing failures remain unresolved release gates. No NATS upload or publication yet."
+  ],
+  "patches": [
+    "nats-server-cluster-route-fixtures.patch",
+    "nats-server-mqtt-session-recovery.patch"
+  ],
+  "source_manifest": {
+    "schema": 1,
+    "name": "nats-server",
+    "version": "2.15.0",
+    "commit": null,
+    "source_date_epoch": 1789648165,
+    "spec": "nats-server.spec",
+    "upstream": {
+      "url": "https://codeload.github.com/nats-io/nats-server/tar.gz/refs/tags/v2.15.0",
+      "sha256": "24ce9fe9a069d049f6050231b81f2c9e00ad4f456801c002fb9a5bf15ebd6cc2"
+    },
+    "sources": {
+      "nats-server-2.15.0-vendor.tar.xz": "a8ef61b228396845736ff2cbc871d92b24764fd7043bd9eb2eda6cb2cbbee29a",
+      "nats-server-2.15.0.tar.gz": "24ce9fe9a069d049f6050231b81f2c9e00ad4f456801c002fb9a5bf15ebd6cc2",
+      "nats-server-GO-LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "nats-server-account-gateway-tests.patch": "7b5d28ce891cba1d33b23494c9657cedd12eee281a7bae325fd1973b14ad7ea0",
+      "nats-server-ack-batch-tests.patch": "2dae45f461b9cf742ceebfda3c84dfa98610fef142454534614f200854571f8a",
+      "nats-server-advisory-store-completion-tests.patch": "bab74259939cc2a182ae914b560a96b74d9e1eb8a4efad960b5cc4f256d3399c",
+      "nats-server-auth-expiration-tests.patch": "d094a326894533e321b29baaacab95b17f751ed48a41a2d7fa6c4cb745168e68",
+      "nats-server-auth-service-ready.patch": "d546723d9c16c4063d766ba865aa6f637cf18a0dcd5abe1be204dc5becf4359e",
+      "nats-server-batch-sequence-routes.patch": "02334a3868b9814d287d82a3e5b6895edda63c3ec76587e41ef42780ffba5b1c",
+      "nats-server-batch-workqueue-readiness-tests.patch": "72dc59381285afa8385217d25de950e020ede894dace335d3414ed959c382158",
+      "nats-server-candidate-term-tests.patch": "3750eed21809b8cab38df1282fce8e391c7a26d246f5c5e023d475247868cd89",
+      "nats-server-catchup-abort.patch": "5fb349d53127697b42d4307b52cc48a3d3e2d014382d9a979ec3248c1e6a0828",
+      "nats-server-client-close-tests.patch": "87685449223db0b7a245018cbff00393d52c9f28253a869b5610dcfc819bfcfd",
+      "nats-server-cluster-api-fixtures.patch": "ae933f283def81dfa125c44101da0d3bb03bf68d5acc18d335ad11281ba5af01",
+      "nats-server-cluster-readiness-tests.patch": "ca7ba7832d39e0f5d533865cdceaae28e9e09432d453e75e32c1af799fd477be",
+      "nats-server-cluster-route-fixtures.patch": "065514d41b82450a4daea0e7fc896268d991d01d853321c4a7f4c8809c2ada79",
+      "nats-server-connection-count.patch": "bc99715dfdb003277dbcbd41c8eed48ec4c2e572955342067c55a3efb6a4bfc5",
+      "nats-server-consumer-audit-completion-tests.patch": "127709d7aa9604095f5a7180f11126026d484e4c100c090f849dec679d5da8b9",
+      "nats-server-consumer-completion-tests.patch": "f53cab685cacb952462487cce6d0872a7cd81bbf801ef8422f59227cf08c394f",
+      "nats-server-consumer-info-startup.patch": "d9e189ad06f81d79e8a263daa5cb6a6cc8c6e72f77f7d18d04b58dbfcb87bda9",
+      "nats-server-consumer-move-tests.patch": "453c5f2e1c648df5cf779328229bd10dfde5171bbd197f906ec1f82096d4a7a7",
+      "nats-server-consumer-pause-tests.patch": "6d3e914fabb224b23a171bbc6acbea24a96ef2b3bfd0049f0a939d73a2ea1bea",
+      "nats-server-consumer-purge-readiness-tests.patch": "c6330b6e8e173fdbe94bf8b55466364678f2f0525dd53266ef9cfc918a936ab2",
+      "nats-server-consumer-quorum-fault-tests.patch": "a644f00cd5193c3f108739c012739d1113b8643a5410ca7dadb43f4585c64e4f",
+      "nats-server-consumer-resume.patch": "80cc86b9b9523794696ded59a4adf666f606d5f1dcd40653b7c4080be72ae352",
+      "nats-server-consumer-signal-tests.patch": "dbe48462dc926601ae15f94a89a73d172c684de9c26d6dbb306d4c52d0738492",
+      "nats-server-consumer-state-batch-tests.patch": "2744a7751c9e484029176a19d9233aa2855da90fdfe1b29c8656f034bfe14d41",
+      "nats-server-consumer-store-stop.patch": "cdb123385a9d9c1159536bf23a7ef587ad48a80fe06c404d7ec5949da9ead625",
+      "nats-server-delivery-interest-tests.patch": "4750608fa671265b28ddadc04dda859871980c49de2690c5e64ff197e59c7239",
+      "nats-server-election-tests.patch": "f9433e3ce3abcebd60b6fe438612c38ad6d0631676bf9160b7b0f2569e75ec09",
+      "nats-server-example.conf": "02ba7b3b4f20b901849afefd60fc49c005657c649062c643bcf6126329aa612a",
+      "nats-server-failure-context-tests.patch": "2bfc35a2aea22a16025ad20ee9491df68ffa5065265711010831391d261c9737",
+      "nats-server-fetch-tests.patch": "0f2e68fe6f042593ebe0938aeedce11103248e83be7015f083f3b03b28fc7728",
+      "nats-server-gateway-dns-listener-tests.patch": "1b2f1f506cfa1a205e4e68be168620f5dcb3dd65724c013ae3ecd834d2c2b6fd",
+      "nats-server-gateway-listener-lifetimes-tests.patch": "38729ce6ad24bbd221b5b28bd778e2c1abc304fb8d1684a79a253e59e0b86f98",
+      "nats-server-gateway-stream-observation-tests.patch": "3bc08e170f5826dc2c01c3bd1e88e7ba003475b2f3c6a03478a875d8c5b30cfa",
+      "nats-server-health-tests.patch": "9c08820e4e10e1f43889994f84821dcc956d376379aa959c8b88179774bb4a87",
+      "nats-server-implicit-route-pending.patch": "fde2810c5b7e9c950411e3c9f4f0831184aeb4994907529326d18ae564e21f37",
+      "nats-server-latency-expiry-tests.patch": "dd60ee434f1377814d6c5168053c83b30480bb668b679096d426f3b5803fae71",
+      "nats-server-leaf-drain-completion-tests.patch": "dfccb9d805b1a0a436f480762dd44f05a01a743bc5182b70315b9a20c36e57b2",
+      "nats-server-leaf-origin-count-tests.patch": "5c65e0654e03d70d1be56304db3f981b5ef0d66fb573489a1bd91843f3399ccf",
+      "nats-server-leaf-protocol-completion-tests.patch": "8f63ef98cadd638d9f5bb1ce70e935ad5aa913e33cd19073c22cc5374ee76aab",
+      "nats-server-leaf-queue-completion.patch": "a264115a50364e557087d34724516649533605e3c43f9c04d2692243a666b886",
+      "nats-server-leaf-slow-consumer-tests.patch": "500c3986e772b8617fc40a8ef2f2b0fe692556ef460323a7962ca64104f48c0c",
+      "nats-server-log-rotation-tests.patch": "2d2bfcf3c39f6087502674fdd0399bf8612b0e5361dfc11d6c3614e33006eaa7",
+      "nats-server-mapping-workqueue-completion-tests.patch": "40986c59b24663bd47f77e90c6a99c4fde0ba0b0ea8ab84b7addf5adaec362a7",
+      "nats-server-memory-setup-tests.patch": "af67edd5425a6968290e4cab7ed39aaeca6972b8b7840cc910ad4ddc6f89832f",
+      "nats-server-mqtt-completion-tests.patch": "3b3483756ff291524c76d1b8a9634e70314b5506397413c4c84d2aadccb4893d",
+      "nats-server-mqtt-readiness.patch": "52e72ebbedf737f24cb2865a42f1c32a32c8c9a64edd979967c8f3f24e0f6bea",
+      "nats-server-mqtt-retained-fixtures.patch": "bd756c07d8a39a71833cef7569a7d4273cb174ace9ce85c89f1dc3c6b92ce140",
+      "nats-server-mqtt-session-recovery.patch": "119261f9910590c2f100ee333980905ea8b197414c420286d6163b50e8338475",
+      "nats-server-mqtt-subscribe-completion.patch": "d21ec864bd4ae639573027119850e1f4e681a540e1ad2c1d4fe4942f8851267c",
+      "nats-server-no-interest-election-tests.patch": "5afa42de105ca28a8fbab52543cb56b370004ab62d885c26506e41b82a53ed67",
+      "nats-server-ocsp-completion-tests.patch": "813f2286cc09bfb5c1279b9786e14f0f1f7377f8b5b731492580966c977662f0",
+      "nats-server-ocsp-rejection-tests.patch": "d4f8820dc4496abf236b790d3a793e7b3c9eff5bda0182fe6a91a3342b20dc74",
+      "nats-server-ocsp-unknown-completion-tests.patch": "29da67e6e608e9e9f4f7c786110348e2ab1607764bb4a3d512d7b250d427b3f3",
+      "nats-server-offline-peer-tests.patch": "c0f3f2e284219221d244e4d505c16c29e9c29ac04b3469fa0c8cf34254d92442",
+      "nats-server-paging-budget-tests.patch": "aeca7279e7e24d70acb8d21dd7467de7e6a930303e0d069fbfb1084fc7314850",
+      "nats-server-performance-tests.patch": "81eb414836d4374e51562e923fa3a5474c6e6b5c096c736822e24b379bc96091",
+      "nats-server-process-memory.patch": "164411c0c0d8432bdc938123c39e72f813b74fbd8186c033c098fa54f633aa95",
+      "nats-server-producer-stall-clock-tests.patch": "8794247fa31d7c02e5d46aa4ce38e89d7197bd99f6ac4df58b13d87cd2369a36",
+      "nats-server-proxy-tunnel-buffer.patch": "8a71f727472130da0ab2a452f7a345210ac2b8591ec05c4223015e6d1724c197",
+      "nats-server-purge-tests.patch": "e000633d00136bcbacb74f7a8307253ab0dfbe0102fe95676ff23236fe47e54d",
+      "nats-server-raft-progress-tests.patch": "c25d1bd150ab1ccb69f6e06f7266e9f48ec3f1e12f288c150486d6bf6db42e3c",
+      "nats-server-replica-tests.patch": "81a9530c5bdec314fd8353eb861cf067a1ab71d980f9acb161568e4461c3361e",
+      "nats-server-reply-gateway-readiness-tests.patch": "84b1365117103c232500986ed93fac4af2e03ad7825c1396135149a3e5b9861e",
+      "nats-server-rescale-completion-tests.patch": "a2f710d70c25eed0efca67bb81bad7448de02d96983219a99590b944ac6c420a",
+      "nats-server-retained-observer-tests.patch": "ed287035a76ef8e8de94e008aa51c0321e86bbb544feca45d184c465f7cbc63a",
+      "nats-server-revocation-completion-tests.patch": "e18de58f9bea96d4089514752b944f21fd0fc229e3972b65b7e42d154882f960",
+      "nats-server-route-disconnect-tests.patch": "09208f22217d04d3775935dacbc92c7b0bff26199a06ae7cf6dfed9e3a55ee0a",
+      "nats-server-route-duplicate-budget-tests.patch": "ad155445ff5372850a4de5d5aeee70a9ca91905bda7b650dea27664c65080748",
+      "nats-server-route-interest-tests.patch": "cc85a2975f18427b05e58f9b6a6b60c5e88f2316e929637e7f00caa4f0a1f8bc",
+      "nats-server-route-pong-capacity.patch": "54247d9893e92fa76499dd0e82c1b1ee3d1c471ad36acf4ef62ce82cf9914fe0",
+      "nats-server-route-retry-capacity.patch": "9530659d78aac5fba2fc2e694fd6733253a2da0859694e02b3e5c9dfa61251cd",
+      "nats-server-route-tls-name-tests.patch": "eda59bd179aba92193ca140fb8c85488b237ad316bfb770c8eee50614afffeca",
+      "nats-server-service-expiry-tests.patch": "cb7414f5da5e274dd25979190488e477450d3212dd02f39c926736e044cbdd39",
+      "nats-server-shutdown-drain.patch": "80b9b28ae63d18fd49e991174bae7e271c9bd4d306e0b6994a139902fee40ca9",
+      "nats-server-slow-route-recovery-tests.patch": "5151ff966692b377dc3577fbf5df5a10bb5c22bc49ed02c603fdc792a3d5bb19",
+      "nats-server-snapshot-config-tests.patch": "6eaf9ad30d7881963a73aeba240216a51ea745fb383d0de760e9135c3557a7eb",
+      "nats-server-sparse-delivery-tests.patch": "b98c416521c9dcd43d99215aace5e255f8cf7b1005b2691d9dc0b00e29f0d984",
+      "nats-server-state-batch-completion-tests.patch": "27e8afca6f628f2a30cfed9c2767bc8969dd2142c8311d41466bfefe4e13281f",
+      "nats-server-storage-observer-tests.patch": "0032ff7a2226d3eed2d180f4436682ea1dec09cd6eaab42be80990ab59067cf2",
+      "nats-server-storage-recovery-tests.patch": "53c005732c8caab10498a6e7de3b974f9ac03e679d8b0479acad8c0d49901b64",
+      "nats-server-sublist-counts.patch": "b7f4c78597fa61f43e5aa58481f88372131033b7185317190fb98d0526e46a35",
+      "nats-server-sublist-notification.patch": "233a305f84e2610430b2bfdf36a4020cb79195c0ba95bed513252ae525f0b13c",
+      "nats-server-syslog-tests.patch": "982c9522f259eef13f95b23445c0d94027be3b993f85857ef83d78363b1d7224",
+      "nats-server-tests.py": "1cd1de07d4a7fc75ae201e3c0a2e38c6cb2fa9ad8fe0cc25e4837a84c3a2487e",
+      "nats-server-trace-gateway-completion-tests.patch": "5e2b4cf48b64692a184c78595ce3685e84bc72826753e533750f2c4971d5f2f1",
+      "nats-server-trace-response-dispatch.patch": "b30fcada1353f324ce4d514ad9264991d057522c0fc85c4e1f928b801b5eddb4",
+      "nats-server-ttl-tests.patch": "a23dae9ba87862dee74a00c5765ba5efd8686df3ea78170dd32ec9b02e4e7e2d",
+      "nats-server-vendor-licenses.json": "ad181a0e49aeb2b1b05fe3142803d3221c4319eb46c35aecc0b34da75d55351c",
+      "nats-server-watcher-tests.patch": "ccbbb847cd2cf3a40015c4518e9f0a224740e37f56376698c4dbacaf5687fb3c",
+      "nats-server-websocket-restart-tests.patch": "a813b0df7802689091ef9a5973ea46ce20d32e35c2c26e1548242a51da93d73b",
+      "nats-server-websocket-tests.patch": "891aa867b16ab96a267d686dc841880dbdbabd3faa7a14ccc6241ea9dbb5d503",
+      "nats-server.1": "b45f31b3d236ccb8218e50b98cf4c551671d29e229961d0251c782dcfcde2975",
+      "nats-server.changes": "aedc4f1241fcc74d1afef5431685314374fe97c2f18d4b6f6a197a396d8f906b",
+      "nats-server.spec": "e117874b48e0ee2efa0552d8eaefcea381e339bdce3e39811c4af93cd24f23ed",
+      "test_nats_server_tests.py": "4089c35060659ec157d5b6eb94bdc02dade18b3fbf007055b18d09078aecc49a"
+    },
+    "candidate": true,
+    "components": [
+      {
+        "archive": "nats-server-2.15.0-vendor.tar.xz",
+        "url": "https://github.com/nats-io/nats-server/blob/v2.15.0/go.sum",
+        "sha256": "a8ef61b228396845736ff2cbc871d92b24764fd7043bd9eb2eda6cb2cbbee29a",
+        "generated": "Exact upstream 2.15.0 go.mod/go.sum match the prior verified vendor input byte for byte; normalized vendor archive reused unchanged. See dependencies/nats-server.rst."
+      }
+    ]
+  },
+  "files_sha256": {
+    "evidence/controls/nats-candidate34/el10-lost_reply-status.json": "66424a35096ca4d16ec2a85e600bcaf257759ec6601118ab7e1781e6837da241",
+    "evidence/controls/nats-candidate34/el10-lost_reply-tests.log.gz": "203597eea86c78d49d03aab1877963858d76c2f4f3ea7a1319fb54345300ceb9",
+    "evidence/controls/nats-candidate34/el10-mqtt_regressions-status.json": "90e92de815b0194c28e0893c6ac282a5dbce2d57ef2726a15c43257e9197e112",
+    "evidence/controls/nats-candidate34/el10-mqtt_regressions-tests.log.gz": "8da365d5b8477273d84375d4d317897314c3c19c5a77d6e35499b4df295ce1c7",
+    "evidence/controls/nats-candidate34/el10-mqtt_suite-status.json": "bfdc44f01305cc5b0d76cb88caf4efffa3dc5c68489d91b17ad7b19c90322ace",
+    "evidence/controls/nats-candidate34/el10-mqtt_suite-tests.log.gz": "555a869289b5d353597339356b1a4497a5c609fdfcabfb17ed2601e680d61893",
+    "evidence/controls/nats-candidate34/el10-route-status.json": "a5341e40b6d06c729f9aa78fe53968624c8be56b6632200a2e53ff34c11ac574",
+    "evidence/controls/nats-candidate34/el10-route-tests.log.gz": "fd06467b25bf0f7f4d5f1ef5996def900b5fac783c26e632ee34fbdc00eb3c74",
+    "evidence/controls/nats-candidate34/fedora-lost_reply-status.json": "e53e5694ffa404ba47f6f6e2646d4b7d173f5d4a377965f481e780f8c9a7f4ad",
+    "evidence/controls/nats-candidate34/fedora-lost_reply-tests.log.gz": "5eddcec826184ee43267e9cff43813cd77909bf7c01cc45da8fb35ea99d7fef9",
+    "evidence/controls/nats-candidate34/fedora-mqtt_regressions-status.json": "fdc159182d7a6643c4a8c260e4c47a6420caa28ff69cdea2dbb5694d6407d30f",
+    "evidence/controls/nats-candidate34/fedora-mqtt_regressions-tests.log.gz": "ebfc3f2f50fbd94b16a5d8f0dcbf5a83dcea1982779a5037a9726296d4e05974",
+    "evidence/controls/nats-candidate34/fedora-mqtt_suite-status.json": "7e69e1637d9439f58b4e2268d0b14826e9584acc7c850c7529a102032a988104",
+    "evidence/controls/nats-candidate34/fedora-mqtt_suite-tests.log.gz": "6e814a538e7a2fe1e72646aedcd8fd270620029119703201dbb8c43a3d44394b",
+    "evidence/controls/nats-candidate34/fedora-route-status.json": "2a6e67287c9d52391dd26c6637d94c26d9a725db7d1729a20802485d3b80d37a",
+    "evidence/controls/nats-candidate34/fedora-route-tests.log.gz": "35117f4f023dfd14ada17844b0e31d9bbc2f7ec66ad6dd9fc5e96bf47acd6863",
+    "evidence/controls/nats-candidate34/leap-lost_reply-status.json": "9e976f44c987b34f30fcca7bd57990fb8b376236634191efe9adc0187cfdbcfc",
+    "evidence/controls/nats-candidate34/leap-lost_reply-tests.log.gz": "6d6c5a01a24c333b23199e39264599dafcff3c9c1f0b8d5be74768e3bee1909e",
+    "evidence/controls/nats-candidate34/leap-mqtt_regressions-status.json": "e977f483fe7294ded82623f71af9e46940134caf2ed1971424a3507d4e6cf6c0",
+    "evidence/controls/nats-candidate34/leap-mqtt_regressions-tests.log.gz": "02fb0fcb348da0eaa872e299be3009d857f3e47a43fc9e04746f6aa9a9964e36",
+    "evidence/controls/nats-candidate34/leap-mqtt_suite-status.json": "3791f9f906f2168239749c3cda8d82bb3e41f5349a8ba21855ee3950f659ab49",
+    "evidence/controls/nats-candidate34/leap-mqtt_suite-tests.log.gz": "62748c0f70b20330df00e868eccdbe926fc7e6525629677bb0b25b7622b6e5d4",
+    "evidence/controls/nats-candidate34/leap-route-status.json": "8a063890bf421055c96a9f9ebad53aaf04a5f207b83102ac2932e7a57a09d725",
+    "evidence/controls/nats-candidate34/leap-route-tests.log.gz": "98cfdba752ea519745b82da04c5c6d2ea83f5ae18c6d2ceb72c5189fd97d4f3c",
+    "evidence/controls/nats-candidate34/lost-reply-baseline.log.gz": "8729d3e3593837b680c70b8579ece905cabf5fa985326e6b5c8209e19d9a2d17",
+    "evidence/controls/nats-candidate34/mqtt-lost-reply-control.go": "a88381d48d54f2de006e94c48b1dbbb1b30a81a1958bf1b748adf98324c98198",
+    "evidence/controls/nats-candidate34/mqtt-lost-reply-control_test.go": "615708763528fd103184834d8a03a48611e8c15089e7c572d7cbe37429816981",
+    "evidence/controls/nats-candidate34/mqtt.go": "0c0b4a998669c148e569ee4ea77a44215bf0aece53746e8998c070c14f9e705c",
+    "evidence/controls/nats-candidate34/mqtt_migration_test.go": "7f4c93abce36cd2784a1fbcd7da43d6335b4742a9d1d68dc1f78ebfa04caaedb"
+  }
+}

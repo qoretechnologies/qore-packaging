@@ -1,0 +1,178 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join both queue groups and both directions of gateway interest before tracing responses.
+--- a/server/msgtrace_test.go
++++ b/server/msgtrace_test.go
+@@ -1080,7 +1080,7 @@
+ 			defer nc3.Close()
+ 			sub3 := natsQueueSubSync(t, nc3, "*.*", "my_queue_2")
+ 
+-			checkSubInterest(t, s1, acc, "foo.bar", time.Second)
++			awaitTraceQueueInterest(t, s1, acc, "foo.bar", "my_queue", "my_queue_2")
+ 
+ 			nc1 := natsConnect(t, s1.ClientURL(), nats.UserInfo(acc, "pwd"), nats.Name("sub1"))
+ 			defer nc1.Close()
+@@ -2971,6 +2971,18 @@
+ }
+ 
+ func TestMsgTraceResponsesServiceImport(t *testing.T) {
++	runObservedGateway := func(config string) (*Server, *Options) {
++		options := LoadConfig(config)
++		options.DisableShortFirstPing = true
++		options.PingInterval = time.Hour
++		srv, err := NewServer(options)
++		require_NoError(t, err)
++		srv.SetLogger(&DummyLogger{}, true, true)
++		srv.Start()
++		require_NoError(t, srv.readyForConnections(10*time.Second))
++		return srv, options
++	}
++
+ 	hubTmpl := `
+ 		listen: 127.0.0.1:-1
+ 		server_name: "%s"
+@@ -3005,12 +3017,12 @@
+ 		}
+ 	`
+ 	confa := createConfFile(t, fmt.Appendf(nil, hubTmpl, "A", _EMPTY_))
+-	sa, sao := RunServerWithConfig(confa)
++	sa, sao := runObservedGateway(confa)
+ 	defer sa.Shutdown()
+ 
+ 	confb := createConfFile(t, fmt.Appendf(nil, hubTmpl, "B",
+ 		fmt.Sprintf(`routes: ["nats://127.0.0.1:%d"]`, sao.Cluster.Port)))
+-	sb, sbo := RunServerWithConfig(confb)
++	sb, sbo := runObservedGateway(confb)
+ 	defer sb.Shutdown()
+ 
+ 	checkClusterFormed(t, sa, sb)
+@@ -3039,7 +3051,7 @@
+ 			]
+ 		}
+ 	`, p.port))
+-	gw, _ := RunServerWithConfig(gwconf)
++	gw, _ := runObservedGateway(gwconf)
+ 	defer gw.Shutdown()
+ 
+ 	waitForOutboundGateways(t, gw, 1, time.Second)
+@@ -3049,21 +3061,68 @@
+ 	// in the context of gateways before proceeding with the normal test.
+ 	tmp := natsConnect(t, gw.ClientURL(), nats.UserInfo("a", "pwd"))
+ 	defer tmp.Close()
+-	natsSub(t, tmp, "a.>", func(m *nats.Msg) {
++	responder := natsSub(t, tmp, "a.>", func(m *nats.Msg) {
+ 		m.Respond(nil)
+ 	})
+ 	natsFlush(t, tmp)
+ 
+-	var ok bool
+-	for range 5 {
+-		if _, err := nc.Request("c.test", []byte("test"), 500*time.Millisecond); err == nil {
+-			ok = true
+-			break
+-		}
+-	}
+-	require_True(t, ok)
++	// Each local server has its own outgoing gateway. Join the actual
++	// responder RS+ (and later RS-) on those parsers before using the fixture.
++	for _, srv := range []*Server{sa, sb} {
++		waitForOutboundGateways(t, srv, 1, time.Second)
++	}
++	waitForInboundGateways(t, gw, 2, time.Second)
++	joinResponder := func() {
++		var barriers []*testGatewayProtocolBarrier
++		for _, srv := range []*Server{sa, sb} {
++			outbound := srv.getOutboundGatewayConnection("rgw")
++			require_NotNil(t, outbound)
++			logger := &testGatewayProtocolBarrier{prefix: outbound.String() + " - <<- [PING]", arrived: make(chan struct{}, 1)}
++			srv.SetLogger(logger, true, true)
++			barriers = append(barriers, logger)
++		}
++		var inbound []*client
++		gw.getInboundGatewayConnections(&inbound)
++		require_Equal(t, len(inbound), 2)
++		for _, gateway := range inbound {
++			gateway.mu.Lock()
++			gateway.queueOutbound([]byte("PING\r\n"))
++			gateway.flushSignal()
++			gateway.mu.Unlock()
++		}
++		for _, barrier := range barriers {
++			select {
++			case <-barrier.arrived:
++			case <-time.After(time.Second):
++				t.Fatal("responder interest did not reach local gateway")
++			}
++		}
++	}
++	joinResponder()
++	_, err := nc.Request("c.test", []byte("test"), 500*time.Millisecond)
++	require_NoError(t, err)
++	// The warm-up creates service reply wildcards in the local accounts.
++	// Join their propagation in the opposite gateway direction as well.
++	replyGateway := gw.getOutboundGatewayConnection("local")
++	require_NotNil(t, replyGateway)
++	replyBarrier := &testGatewayProtocolBarrier{prefix: replyGateway.String() + " - <<- [PING]", arrived: make(chan struct{}, 1)}
++	gw.SetLogger(replyBarrier, true, true)
++	var replyInbound []*client
++	sa.getInboundGatewayConnections(&replyInbound)
++	require_Equal(t, len(replyInbound), 1)
++	replyInbound[0].mu.Lock()
++	replyInbound[0].queueOutbound([]byte("PING\r\n"))
++	replyInbound[0].flushSignal()
++	replyInbound[0].mu.Unlock()
++	select {
++	case <-replyBarrier.arrived:
++	case <-time.After(time.Second):
++		t.Fatal("service reply interest did not reach remote gateway")
++	}
++	require_NoError(t, responder.Unsubscribe())
++	natsFlush(t, tmp)
++	joinResponder()
+ 	tmp.Close()
+-	time.Sleep(250 * time.Millisecond)
+ 	// Resume with the normal test...
+ 
+ 	leafTmpl := `
+@@ -6799,3 +6858,42 @@
+ 		})
+ 	}
+ }
++
++// The trace requires both queue groups, not merely any matching subscription.
++func awaitTraceQueueInterest(t *testing.T, srv *Server, account, subject string, queues ...string) {
++	t.Helper()
++	acc, err := srv.lookupAccount(account)
++	require_NoError(t, err)
++	list := acc.sl
++	changed := make(chan struct{}, 1)
++	list.Lock()
++	if list.changeC != nil {
++		list.Unlock()
++		t.Fatal("sublist already observed")
++	}
++	list.changeC = changed
++	list.Unlock()
++	defer func() { list.Lock(); list.changeC = nil; list.Unlock() }()
++	deadline := time.NewTimer(time.Second)
++	defer deadline.Stop()
++	for {
++		present := make(map[string]bool)
++		for _, group := range list.Match(subject).qsubs {
++			if len(group) > 0 {
++				present[string(group[0].queue)] = true
++			}
++		}
++		ready := true
++		for _, queue := range queues {
++			ready = ready && present[queue]
++		}
++		if ready {
++			return
++		}
++		select {
++		case <-changed:
++		case <-deadline.C:
++			t.Fatalf("trace queues not ready on %s: want %v, got %v", srv.Name(), queues, present)
++		}
++	}
++}

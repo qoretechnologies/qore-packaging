@@ -1,0 +1,27 @@
+{
+  "source": "work/nats-prepared-24/nats-server-2.15.0",
+  "cases": [
+    {
+      "target": "fedora",
+      "name": "fedora-nats-negative-143-retained",
+      "count": 1,
+      "race": true,
+      "pattern": "^TestMQTTRetainedObserverCompletion$",
+      "sublist": "work/nats-prepared-24/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-negative-143/mqtt_test.go": "server/mqtt_test.go"
+      }
+    },
+    {
+      "target": "fedora",
+      "name": "fedora-nats-negative-143-queues",
+      "count": 1,
+      "race": true,
+      "pattern": "^TestMsgTraceWithRoutes$",
+      "sublist": "work/nats-prepared-24/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-negative-143/msgtrace_test.go": "server/msgtrace_test.go"
+      }
+    }
+  ]
+}

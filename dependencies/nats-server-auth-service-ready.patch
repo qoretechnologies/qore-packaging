@@ -1,0 +1,21 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join authorization service and error-event subscription registration before starting clients.
+--- a/server/auth_callout_test.go
++++ b/server/auth_callout_test.go
+@@ -211,6 +211,8 @@
+ 	a.authClient = a.ConnectCallout(clientOptions...)
+ 	_, err = a.authClient.Subscribe(AuthCalloutSubject, authHandler)
+ 	require_NoError(t, err)
++	// A second client can authenticate immediately; join the service SUB first.
++	natsFlush(t, a.authClient)
+ 	return a
+ }
+ 
+@@ -2034,6 +2036,7 @@
+ 	// This is where the event fires, in this account.
+ 	sub, err := ac.authClient.SubscribeSync(authErrorAccountEventSubj)
+ 	require_NoError(t, err)
++	natsFlush(t, ac.authClient)
+ 
+ 	checkAuthErrEvent := func(user, pass, reason string) {
+ 		ac.RequireConnectError(nats.UserInfo(user, pass))

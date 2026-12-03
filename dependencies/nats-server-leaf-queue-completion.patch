@@ -1,0 +1,157 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe complete queue-weight propagation before removing subscribers and publishing.
+--- a/server/sublist.go
++++ b/server/sublist.go
+@@ -73,8 +73,11 @@
+ 	root      *level
+ 	cache     map[string]*SublistResult
+ 	ccSweep   int32
+-	notify    *notifyMaps
+-	count     uint32
++	// Optional coalescing observer of completed subscription/weight changes.
++	// Protected by the sublist lock and nil in ordinary server operation.
++	changeC chan struct{}
++	notify  *notifyMaps
++	count   uint32
+ }
+ 
+ // notifyMaps holds maps of arrays of channels for notifications
+@@ -455,6 +458,7 @@
+ 	if s.notify != nil && isnew && !haswc && len(s.notify.insert) > 0 {
+ 		s.chkForInsertNotification(subject, string(sub.queue))
+ 	}
++	s.notifyChangeLocked()
+ 	s.Unlock()
+ 
+ 	return nil
+@@ -721,6 +725,7 @@
+ 	s.Lock()
+ 	s.removeFromCache(string(sub.subject))
+ 	atomic.AddUint64(&s.genid, 1)
++	s.notifyChangeLocked()
+ 	s.Unlock()
+ }
+ 
+@@ -931,6 +936,7 @@
+ 		s.chkForRemoveNotification(subject, string(sub.queue))
+ 	}
+ 
++	s.notifyChangeLocked()
+ 	return nil
+ }
+ 
+@@ -1752,3 +1758,14 @@
+ 		getAllNodes(n.next, results)
+ 	}
+ }
++
++// notifyChangeLocked never adds backpressure to subscription propagation.
++// The sublist lock must be held.
++func (s *Sublist) notifyChangeLocked() {
++	if s.changeC != nil {
++		select {
++		case s.changeC <- struct{}{}:
++		default:
++		}
++	}
++}
+--- a/server/leafnode_test.go
++++ b/server/leafnode_test.go
+@@ -6077,12 +6077,23 @@
+ 	checkLeafNodeConnected(t, ln1)
+ 	checkSubInterest(t, ln1, globalAccountName, "foo", time.Second)
+ 
++	// A PONG from the subscribing client joins only its local server. Join
++	// all four queue recipients throughout the topology before removing three.
++	for _, srv := range []*Server{c1, c2, ln1, ln2, ln3} {
++		awaitLeafQueueWeight(t, srv, "foo", "qgroup", 4)
++	}
++
+ 	sln3.Unsubscribe()
+ 	natsFlush(t, cln3)
+ 	sc2.Unsubscribe()
+ 	natsFlush(t, cc2)
+ 	sc1.Unsubscribe()
+ 	natsFlush(t, cc1)
++
++	// Do not publish while any hop can still select a removed queue recipient.
++	for _, srv := range []*Server{c1, c2, ln1, ln2, ln3} {
++		awaitLeafQueueWeight(t, srv, "foo", "qgroup", 1)
++	}
+ 
+ 	cln1 := natsConnect(t, ln1.ClientURL())
+ 	defer cln1.Close()
+@@ -13025,3 +13036,73 @@
+ 		})
+ 	}
+ }
++
++func awaitLeafQueueWeight(t *testing.T, srv *Server, subject, queue string, expected int) {
++	t.Helper()
++	list := srv.GlobalAccount().sl
++	changed := make(chan struct{}, 1)
++	list.Lock()
++	if list.changeC != nil {
++		list.Unlock()
++		t.Fatal("sublist already observed")
++	}
++	list.changeC = changed
++	list.Unlock()
++	defer func() { list.Lock(); list.changeC = nil; list.Unlock() }()
++	deadline := time.NewTimer(time.Second)
++	defer deadline.Stop()
++	actual := 0
++	for {
++		actual = 0
++		for _, group := range list.Match(subject).qsubs {
++			if len(group) > 0 && string(group[0].queue) == queue {
++				actual += len(group)
++			}
++		}
++		if actual == expected {
++			return
++		}
++		select {
++		case <-changed:
++		case <-deadline.C:
++			t.Fatalf("queue weight on %s: expected %d, got %d", srv.Name(), expected, actual)
++		}
++	}
++}
++
++func TestSublistQueueCompletionSignals(t *testing.T) {
++	for _, cached := range []bool{false, true} {
++		t.Run(fmt.Sprintf("cache=%v", cached), func(t *testing.T) {
++			list := NewSublist(cached)
++			changed := make(chan struct{}, 1)
++			list.changeC = changed
++			check := func(expected bool) {
++				t.Helper()
++				select {
++				case <-changed:
++					require_True(t, expected)
++				default:
++					require_False(t, expected)
++				}
++			}
++			sub := &subscription{subject: []byte("foo"), queue: []byte("workers"), client: &client{kind: LEAF}, qw: 3}
++			require_NoError(t, list.Insert(sub))
++			check(true)
++			require_Equal(t, len(list.Match("foo").qsubs[0]), 3)
++			atomic.StoreInt32(&sub.qw, 1)
++			list.UpdateRemoteQSub(sub)
++			check(true)
++			require_Equal(t, len(list.Match("foo").qsubs[0]), 1)
++			// Multiple mutations coalesce instead of blocking the routing loop.
++			list.UpdateRemoteQSub(sub)
++			require_NoError(t, list.Remove(sub))
++			check(true)
++			require_Equal(t, len(list.Match("foo").qsubs), 0)
++			require_Error(t, list.Remove(sub))
++			check(false)
++			list.changeC = nil
++			require_NoError(t, list.Insert(sub))
++			require_NoError(t, list.Remove(sub))
++		})
++	}
++}

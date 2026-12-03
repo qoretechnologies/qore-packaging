@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-04",
+  "status": "All three full RPM checks failed; installed and C-client handoff stopped before execution.",
+  "source": {
+    "candidate": "work/nats-server-candidate-20",
+    "manifest": "work/nats-server-candidate-20/source-manifest.json",
+    "preparation_log": "work/nats-candidate-20-preparation.log",
+    "patches": 43,
+    "new_patches": 8,
+    "preparation": "All patches applied with --fuzz=0; all nine newly affected files match the tested frozen overlays."
+  },
+  "focused_qualification": {
+    "nats-completion-fedora-matrix-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 220,
+      "race_detector": true
+    },
+    "nats-completion-fedora-broader-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 31,
+      "race_detector": true
+    },
+    "nats-rescale-fedora-completion-control-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 6,
+      "race_detector": true
+    },
+    "nats-route-empty-fedora-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 3,
+      "race_detector": true
+    },
+    "nats-completion-leap-matrix-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 220,
+      "race_detector": true
+    },
+    "nats-completion-leap-broader-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 31,
+      "race_detector": true
+    },
+    "nats-rescale-leap-completion-control-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 6,
+      "race_detector": true
+    },
+    "nats-route-empty-leap-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 3,
+      "race_detector": true
+    },
+    "nats-completion-el10-matrix-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 220,
+      "race_detector": true
+    },
+    "nats-completion-el10-broader-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 31,
+      "race_detector": true
+    },
+    "nats-rescale-el10-completion-control-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 6,
+      "race_detector": true
+    },
+    "nats-route-empty-el10-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 3,
+      "race_detector": true
+    }
+  },
+  "packaging_tests": {
+    "dependency_tests": 14,
+    "dependency_log": "results/nats-candidate20-registered-dependency-tests.log",
+    "test_inventory_harness_tests": 7,
+    "harness_log": "results/nats-candidate20-harness-tests.log"
+  },
+  "handoff": {
+    "pid": 1943670,
+    "broker_driver_pid": 1850901,
+    "script": "work/nats-candidate20-handoff.py",
+    "script_sha256": "7b3229f5ea4c6ff7ec6411ccbdf3826f82cce27c0a6bcf4cecfb5654a7780104",
+    "log": "work/nats-candidate20-handoff.driver.log",
+    "completion_record": "results/nats-candidate20-handoff-status.json",
+    "gates": [
+      "all three broker RPM builds complete with exit_code 0",
+      "source and four artifact digests match each target build",
+      "installed GDB, source, config and messaging checks pass",
+      "Fedora and official-scope Leap lint has zero errors and warnings"
+    ],
+    "next_action": "create offline SDK images from exact broker RPMs and build/test the C client; no git commit, upload or publication"
+  },
+  "remaining": [
+    "Complete all three full broker RPM checks.",
+    "Review exact installed artifacts, debugger checks and target package lint.",
+    "Build and qualify the shared/static C-client SDK with its upstream tests.",
+    "Create and qualify the Qore NATS module RPM; its official CLI interoperability fixture needs a target-compatible CLI package.",
+    "Upload qualified source packages to OBS and qualify both architectures.",
+    "Complete repository installation and upgrade checks before publication."
+  ],
+  "cli_inventory": {
+    "module_test": "../module-nats/test/nats-interop.qtest",
+    "finding": "The interop suite calls the official nats CLI and otherwise skips. It is not listed in the current Debian build dependencies. OBS published-binary search found natscli only in an unrelated Tumbleweed home project and no binary named nats; target availability or a reproducible source package remains to be established.",
+    "search_logs": [
+      "work/obs-natscli-search-20261004.txt",
+      "work/obs-nats-cli-search-20261004.txt"
+    ]
+  },
+  "sha256": {
+    "results/nats-completion-fedora-matrix-23/status.json": "3f257773dce73ed41bc3a324102183c9b02973e2322802380d3db522fa7ce18e",
+    "results/nats-completion-fedora-matrix-23/tests.log": "b5284bc335cda905e7c1e5b6c6156d650e30d77ef25431e57ec98d561a0c93ae",
+    "results/nats-completion-fedora-broader-23/status.json": "b39adf8082115a2bf3da6fb44705c3fa56e813c62ab4e82da67e0f9fb4785a14",
+    "results/nats-completion-fedora-broader-23/tests.log": "dcf7f5fbe9f5b2c43670bc39264c01b7ce0769f00aff0c88df6bf417e3d3f254",
+    "results/nats-rescale-fedora-completion-control-23/status.json": "39b26f92ee83136a28779833eb919791bae5ac223a002589f0349f1a9bb7ff64",
+    "results/nats-rescale-fedora-completion-control-23/tests.log": "836da391a943f59ea52752c2344d43b6d9b1df42c0df4c4d980bf4f6082e797f",
+    "results/nats-route-empty-fedora-23/status.json": "3e680649204f77b659a1e078fb43aeaf01d9d37b322c5ae4407c092f079c5c21",
+    "results/nats-route-empty-fedora-23/tests.log": "da8000e3257ba9f0043eaae4bf54db66e698384d13439ef543061a1842eb377a",
+    "results/nats-completion-leap-matrix-23/status.json": "cb4dba2194da66e5f5ba6dfee51eb712f52bbe21c777bd2b7487a65022130bb2",
+    "results/nats-completion-leap-matrix-23/tests.log": "ad96d3fd6d220779fe16ce3d52c3a83977935e79f444392da49fd98bf3db8b27",
+    "results/nats-completion-leap-broader-23/status.json": "b54711265df0e23ef835924bbad22abf900bbb4088360c84e6053c3f6232d99f",
+    "results/nats-completion-leap-broader-23/tests.log": "72d7a9bd0b9350dafae81afb2b5b9c4c4f5ed6d7dbe11e062225d1ab5893ede3",
+    "results/nats-rescale-leap-completion-control-23/status.json": "8febade6868c6b288bd355d29d15b3d4e53f2373aca30a135097ef59b36044b4",
+    "results/nats-rescale-leap-completion-control-23/tests.log": "f33242b2c22a6b60555fb94d3da9e754b8de42948bbe308e91545442e495a077",
+    "results/nats-route-empty-leap-23/status.json": "38030280672d548016ea16f958520fbf508134280608229a65ce116c812933b5",
+    "results/nats-route-empty-leap-23/tests.log": "3e258253cf61c482984e4d1f257a868e3720318d75d593f3a14cd73e5c5a5c8a",
+    "results/nats-completion-el10-matrix-23/status.json": "14124bcda2bf111f7ae947efe6db608e74f368270ac027940adbb7283504d587",
+    "results/nats-completion-el10-matrix-23/tests.log": "b6fc724c9a42902bbb630cab798354d5523aa2e12021a1111230894bbea371a5",
+    "results/nats-completion-el10-broader-23/status.json": "88008d5698cfa5e4d3720b8f1a183a436bf96be0d7c86df9af346530de8e7aae",
+    "results/nats-completion-el10-broader-23/tests.log": "75430b76a312761814e7fbeed4d475e029a5d8ff694059c854fe93e4edb66ae0",
+    "results/nats-rescale-el10-completion-control-23/status.json": "80196eaeb02f5308973ffffced0e84c27263388d02efd47fc11b2821a2c9ca03",
+    "results/nats-rescale-el10-completion-control-23/tests.log": "837a20ab003a303e80284b2ff27654374dba46da045ce6003fbe6d4fed203b0e",
+    "results/nats-route-empty-el10-23/status.json": "3fb971af4c6b4193ed36e1ecb9d05814c8eaa83386f2a477a35d9c2026a583fe",
+    "results/nats-route-empty-el10-23/tests.log": "29665db69d4dcc427e978f217b73f435ae361ab51499b281efa719557fe3bb85",
+    "work/nats-server-candidate-20/source-manifest.json": "a0faf16b6e7db5c4dc9835abae5f97193734a38f11b755fdba5c11086e2bfa6f",
+    "work/nats-candidate-20-preparation.log": "93e6963635611d3edf5f6c5de638be0447f247ec8da7252a0117440c4b96b123",
+    "results/nats-candidate20-registered-dependency-tests.log": "1aa3b6c128030c83e0b3a6df364534dfa385546d17085c11fc9eff1a5e030ce7",
+    "results/nats-candidate20-harness-tests.log": "903722637bdc5f88198d8b622e74990b77f24bb47bccbcbe3a8e6735e5942592",
+    "work/nats-candidate20-handoff.py": "7b3229f5ea4c6ff7ec6411ccbdf3826f82cce27c0a6bcf4cecfb5654a7780104",
+    "work/run-nats-candidate20-installed.py": "68cf600cccd6d87e95b571376d68417fd9944751d4851e735ac1188183c1df58",
+    "results/nats-handoff-tagged-base-probe.log": "673d1831626b86baf7ff7935a4bb286fa2fd2006b39685622073cab445b1b9ad"
+  },
+  "full_matrix_review": "evidence/nats-candidate20-review-20261005.json"
+}

@@ -1,0 +1,72 @@
+{
+  "source": "work/nats-prepared-38/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "name": "fedora-nats-compression-accounting-215-fixed-formatted",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-38/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-compression-accounting-215/routes_test.go": "server/routes_test.go"
+      },
+      "race": true,
+      "count": 1,
+      "pattern": "^TestCompressionSentBytesSnapshotOrdering$"
+    },
+    {
+      "name": "fedora-nats-compression-accounting-215-integration-formatted",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-38/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-compression-accounting-215/routes_test.go": "server/routes_test.go"
+      },
+      "race": true,
+      "count": 1,
+      "pattern": "^Test(LeafNodeCompression|RouteCompression)$"
+    },
+    {
+      "name": "leap-nats-compression-accounting-215-fixed-formatted",
+      "target": "leap",
+      "sublist": "work/nats-prepared-38/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-compression-accounting-215/routes_test.go": "server/routes_test.go"
+      },
+      "race": true,
+      "count": 1,
+      "pattern": "^TestCompressionSentBytesSnapshotOrdering$"
+    },
+    {
+      "name": "leap-nats-compression-accounting-215-integration-formatted",
+      "target": "leap",
+      "sublist": "work/nats-prepared-38/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-compression-accounting-215/routes_test.go": "server/routes_test.go"
+      },
+      "race": true,
+      "count": 1,
+      "pattern": "^Test(LeafNodeCompression|RouteCompression)$"
+    },
+    {
+      "name": "el10-nats-compression-accounting-215-fixed-formatted",
+      "target": "el10",
+      "sublist": "work/nats-prepared-38/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-compression-accounting-215/routes_test.go": "server/routes_test.go"
+      },
+      "race": true,
+      "count": 1,
+      "pattern": "^TestCompressionSentBytesSnapshotOrdering$"
+    },
+    {
+      "name": "el10-nats-compression-accounting-215-integration-formatted",
+      "target": "el10",
+      "sublist": "work/nats-prepared-38/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-compression-accounting-215/routes_test.go": "server/routes_test.go"
+      },
+      "race": true,
+      "count": 1,
+      "pattern": "^Test(LeafNodeCompression|RouteCompression)$"
+    }
+  ]
+}

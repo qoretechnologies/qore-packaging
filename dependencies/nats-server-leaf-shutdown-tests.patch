@@ -1,0 +1,65 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Coordinate graceful leaf shutdown with actual hub event processing.
+--- a/server/jetstream_cluster_2_test.go
++++ b/server/jetstream_cluster_2_test.go
+@@ -497,7 +497,59 @@
+ 	// Wait on all peers.
+ 	c.waitOnPeerCount(12)
+ 
+-	// Make sure shrinking works.
++	// Shutdown events may traverse another member of the leaf cluster. Wait
++	// for every hub to process each event before shutting down the next relay.
++	// Closing the whole cluster in a burst can drop an in-flight best-effort
++	// event, leaving the peer online until the normal orphan expiry (150 s).
++	type shutdownSeen struct { observer, server string }
++	shrinking := lnc3.servers
++	processed := make(chan shutdownSeen, len(c.servers)*len(shrinking))
++	shutdownSubject := fmt.Sprintf(shutdownEventSubj, "*")
++	for _, observer := range c.servers {
++		observer.mu.RLock()
++		sysc := observer.sys.client
++		observer.mu.RUnlock()
++		var original *subscription
++		sysc.mu.Lock()
++		for _, sub := range sysc.subs {
++			if string(sub.subject) == shutdownSubject {
++				original = sub
++				break
++			}
++		}
++		sysc.mu.Unlock()
++		require_NotNil(t, original)
++		_, err := observer.sysSubscribe(shutdownSubject, observer.noInlineCallback(
++			func(sub *subscription, client *client, acc *Account, subject, reply string, hdr, msg []byte) {
++				observer.remoteServerShutdown(sub, client, acc, subject, reply, hdr, msg)
++				for _, target := range shrinking {
++					if subject == fmt.Sprintf(shutdownEventSubj, target.ID()) {
++						select {
++						case processed <- shutdownSeen{observer.ID(), target.ID()}:
++						default:
++						}
++					}
++				}
++			}))
++		require_NoError(t, err)
++		observer.sysUnsubscribe(original)
++	}
++	// Keep the original 30-second budget for the complete shrink operation.
++	timer := time.NewTimer(30 * time.Second)
++	defer timer.Stop()
++	for _, target := range shrinking {
++		target.Shutdown()
++		target.WaitForShutdown()
++		seen := make(map[string]bool)
++		for len(seen) < len(c.servers) {
++			select {
++			case event := <-processed:
++				if event.server == target.ID() { seen[event.observer] = true }
++			case <-timer.C:
++				t.Fatalf("shutdown for %s reached only %d hubs", target.Name(), len(seen))
++			}
++		}
++	}
+ 	lnc3.shutdown()
+ 	c.waitOnPeerCount(9)
+ 

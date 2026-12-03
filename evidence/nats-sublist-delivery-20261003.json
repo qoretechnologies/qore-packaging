@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-03",
+  "status": "Focused tests qualified on all three targets; full NATS RPM qualification pending.",
+  "root_causes": {
+    "notification": "Matching outside the sublist lock can lose concurrent insert/remove transitions before registration. Sending the initial notification after unlocking can also reorder it after a later transition.",
+    "restore": "API replies and delivery interest travel over different routes. The fixture previously ignored failed chunk requests; a diagnostic reproduced no responders in 9 of 100 runs.",
+    "batch_flow": "The flow-control fixture has the same account-route propagation prerequisite as other batch fixtures. Its original candidate failed with no responders; 50 focused repetitions did not reproduce that timing."
+  },
+  "changes": [
+    "Hold the sublist lock across match, registration and the nonblocking initial notification.",
+    "Test 40000 concurrent registration/transition combinations with and without cache/queue interest; verify event order, final state, next transition and deregistration.",
+    "Wait on delivery interest events and validate every snapshot chunk, retaining one-second request deadlines.",
+    "Use the existing ordered stream-route marker before flow-control publishing."
+  ],
+  "limitations": [
+    "The restore fixture alone passed 99/100 with one interest deadline failure. The combined notification fix passes all three matrices, but that individual timeout had no state capture and is not independently proven to share the notification race.",
+    "Failed read-only mount harness attempts numbered 1 are excluded; baseline/fixed controls numbered 2 ran the tests."
+  ],
+  "tests": {
+    "nats-sublist-notification-baseline-2": {
+      "exit_code": 1,
+      "top_level_pass": 63,
+      "top_level_fail": 1,
+      "subcase_pass": 2,
+      "subcase_fail": 8
+    },
+    "nats-sublist-notification-fixed-2": {
+      "exit_code": 0,
+      "top_level_pass": 64,
+      "top_level_fail": 0,
+      "subcase_pass": 10,
+      "subcase_fail": 0
+    },
+    "nats-restore-interest-diagnostic-1": {
+      "exit_code": 1,
+      "top_level_pass": 91,
+      "top_level_fail": 9,
+      "subcase_pass": 291,
+      "subcase_fail": 9
+    },
+    "nats-restore-interest-fixed-1": {
+      "exit_code": 1,
+      "top_level_pass": 99,
+      "top_level_fail": 1,
+      "subcase_pass": 299,
+      "subcase_fail": 1
+    },
+    "nats-flow-route-baseline-1": {
+      "exit_code": 0,
+      "top_level_pass": 50,
+      "top_level_fail": 0,
+      "subcase_pass": 100,
+      "subcase_fail": 0
+    },
+    "nats-flow-route-fixed-1": {
+      "exit_code": 0,
+      "top_level_pass": 50,
+      "top_level_fail": 0,
+      "subcase_pass": 100,
+      "subcase_fail": 0
+    },
+    "nats-sublist-restore-fedora-matrix-1": {
+      "exit_code": 0,
+      "top_level_pass": 124,
+      "top_level_fail": 0,
+      "subcase_pass": 160,
+      "subcase_fail": 0
+    },
+    "nats-sublist-restore-leap-matrix-1": {
+      "exit_code": 0,
+      "top_level_pass": 124,
+      "top_level_fail": 0,
+      "subcase_pass": 160,
+      "subcase_fail": 0
+    },
+    "nats-sublist-restore-el10-matrix-1": {
+      "exit_code": 0,
+      "top_level_pass": 124,
+      "top_level_fail": 0,
+      "subcase_pass": 160,
+      "subcase_fail": 0
+    }
+  },
+  "sha256": {
+    "results/nats-sublist-notification-baseline-2/status.json": "2273f1df763abfe86ca4c45ecf07ff690d816975bfe40bcfa394e4601384e384",
+    "results/nats-sublist-notification-baseline-2/tests.log": "67798570b474ac4db72bc977ee48e9d7d0eacfbbce953dc4aed5685cdea6f2a2",
+    "results/nats-sublist-notification-fixed-2/status.json": "98437ecabfe002e4806f87d40295d7056bc4b76f528b829cc52d10e132d8595b",
+    "results/nats-sublist-notification-fixed-2/tests.log": "20fe87decbff68aff076e27c62b56261bce02008a6b4a6af872e7d176e324f07",
+    "results/nats-restore-interest-diagnostic-1/status.json": "0c653f6200b4ab1dc883c0e4e30e0f8d2a5cb0aaebd71b3df77ed88b30fcc359",
+    "results/nats-restore-interest-diagnostic-1/tests.log": "a1f634a9606cb02b82558afc9988a0c0b561d38409b996b94a4bd4ec210d8998",
+    "results/nats-restore-interest-fixed-1/status.json": "645d1571be343bd0718aee6ec2806c9e1d08dda578e5eb943941dfa2a2464ec3",
+    "results/nats-restore-interest-fixed-1/tests.log": "1bfcfcd4dac5e6cfb92bfc80f3a1f0d65535de725bced18a924d515fbe5a5362",
+    "results/nats-flow-route-baseline-1/status.json": "f423a80c3221b8eecc0f680b1af895801c0364157c4c3bb4e5ac64d137360d67",
+    "results/nats-flow-route-baseline-1/tests.log": "ed474558f9cadf453167bddcf794f3398219620092aa3c25930bb09cd3edb836",
+    "results/nats-flow-route-fixed-1/status.json": "4ad978d327f419b9397f75edf50dbfef0e3e8430b346f4ba9a007d46297778ea",
+    "results/nats-flow-route-fixed-1/tests.log": "318398fb9a10f1cbc64aa987c1d31ca46fe3d74f46e9356282fbbbd045752378",
+    "results/nats-sublist-restore-fedora-matrix-1/status.json": "b2eeb7ba27eafec12fc9c9c383e1fb055e255b22a38a735b23f5eac95bed8d65",
+    "results/nats-sublist-restore-fedora-matrix-1/tests.log": "1315c3a948fac8cf7271caa5c7651500708c2fbd7c58e6e74835ea80dbc149a3",
+    "results/nats-sublist-restore-leap-matrix-1/status.json": "274c10ea908ee22d4b42d071626f87b3375ebebd9b8c0e04fd9c4eec1511d5dd",
+    "results/nats-sublist-restore-leap-matrix-1/tests.log": "19753fb563e44b107b6f039f3f94fa35510db2d058b637f55ed593c0099d94ae",
+    "results/nats-sublist-restore-el10-matrix-1/status.json": "1e8e9e20d155ada86a25afb4624c2a76f98c3502db5c1a09eddaf5a5d8cfbe8c",
+    "results/nats-sublist-restore-el10-matrix-1/tests.log": "3f8dbe66ab277d820deb2038b5144a15b4406084157c18abbba361e3b9563493",
+    "dependencies/nats-server-sublist-notification.patch": "233a305f84e2610430b2bfdf36a4020cb79195c0ba95bed513252ae525f0b13c",
+    "dependencies/nats-server-delivery-interest-tests.patch": "4750608fa671265b28ddadc04dda859871980c49de2690c5e64ff197e59c7239"
+  }
+}

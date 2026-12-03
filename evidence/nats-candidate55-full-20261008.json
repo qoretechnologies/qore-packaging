@@ -1,0 +1,217 @@
+{
+  "schema": 1,
+  "date": "2026-10-08",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "All three full candidate55 RPM builds passed. Exact expected diagnostics and historical unresolved timeout disposition remain pending before dependency commit.",
+  "results": {
+    "fedora": {
+      "build_exit_code": 0,
+      "top_level_tests": 4322,
+      "top_level_and_subtest_counts": {
+        "pass": 10171,
+        "skip": 72
+      },
+      "observed_diagnostics": [
+        {
+          "test": "TestJetStreamClusterDoubleAckRedelivery",
+          "family": "deliberate leader-change/restart acknowledgement timeout",
+          "output": "    jetstream_cluster_4_test.go:1135: Error: A:14931 nats: timeout\n"
+        },
+        {
+          "test": "TestJetStreamClusterDoubleAckRedelivery",
+          "family": "deliberate leader-change/restart acknowledgement timeout",
+          "output": "    jetstream_cluster_4_test.go:1135: Error: C:17933 nats: timeout\n"
+        },
+        {
+          "test": "TestAuthorizationTimeoutConfigParsing/bare_values_could_be_parsed_as_integers",
+          "family": "deliberately oversized authorization timeout",
+          "output": "    opts_test.go:3694: WARNING: :3:5: invalid use of field \"timeout\": timeout of 1000000 (1000000.000000 seconds) is high, consider keeping it under 60 seconds. possibly caused by unquoted duration; use '1m' instead of 1m, for example\n"
+        },
+        {
+          "test": "TestAuthorizationTimeoutConfigParsing/human_readable_minutes_quoted",
+          "family": "deliberately oversized authorization timeout",
+          "output": "    opts_test.go:3694: WARNING: :3:5: invalid use of field \"timeout\": timeout of 10m5s30ms (605.030000 seconds) is high, consider keeping it under 60 seconds. possibly caused by unquoted duration; use '1m' instead of 1m, for example\n"
+        },
+        {
+          "test": "TestLeafnodeAuthorizationTimeoutConfigParsing/bare_values_could_be_parsed_as_integers",
+          "family": "deliberately oversized authorization timeout",
+          "output": "    opts_test.go:3816: WARNING: :4:6: invalid use of field \"timeout\": timeout of 1000000 (1000000.000000 seconds) is high, consider keeping it under 60 seconds. possibly caused by unquoted duration; use '1m' instead of 1m, for example\n"
+        },
+        {
+          "test": "TestLeafnodeAuthorizationTimeoutConfigParsing/human_readable_minutes_quoted",
+          "family": "deliberately oversized authorization timeout",
+          "output": "    opts_test.go:3816: WARNING: :4:6: invalid use of field \"timeout\": timeout of 10m5s30ms (605.030000 seconds) is high, consider keeping it under 60 seconds. possibly caused by unquoted duration; use '1m' instead of 1m, for example\n"
+        }
+      ],
+      "artifacts": {
+        "rpmbuild/RPMS/x86_64/nats-server-2.15.0-1.qore.fc44.x86_64.rpm": "0176da087277d7b58ca48c7f6bb5deebda6df444f7d6256e403f6f6a1fc010a3",
+        "rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.15.0-1.qore.fc44.x86_64.rpm": "19a3521e1a809b1bf237e37ea699f98d337cda1af8a638a668ffc273ac267bc0",
+        "rpmbuild/RPMS/x86_64/nats-server-debugsource-2.15.0-1.qore.fc44.x86_64.rpm": "b238ac20d97663206d71d32b2182940c8926556749c0708c7eb871d125361a96",
+        "rpmbuild/SRPMS/nats-server-2.15.0-1.qore.fc44.src.rpm": "f38fbd52dd308fa0fefe82176acc7b60257a0b6f84c76f6d5f79fd35188ee90b"
+      }
+    },
+    "leap": {
+      "build_exit_code": 0,
+      "top_level_tests": 4322,
+      "top_level_and_subtest_counts": {
+        "pass": 10171,
+        "skip": 72
+      },
+      "observed_diagnostics": [
+        {
+          "test": "TestJetStreamClusterDoubleAckRedelivery",
+          "family": "deliberate leader-change/restart acknowledgement timeout",
+          "output": "    jetstream_cluster_4_test.go:1135: Error: B:30997 nats: timeout\n"
+        },
+        {
+          "test": "TestJetStreamClusterDoubleAckRedelivery",
+          "family": "deliberate leader-change/restart acknowledgement timeout",
+          "output": "    jetstream_cluster_4_test.go:1135: Error: A:33061 nats: timeout\n"
+        },
+        {
+          "test": "TestJetStreamClusterDoubleAckRedelivery",
+          "family": "deliberate leader-change/restart acknowledgement timeout",
+          "output": "    jetstream_cluster_4_test.go:1135: Error: A:48964 nats: timeout\n"
+        },
+        {
+          "test": "TestJetStreamClusterDoubleAckRedelivery",
+          "family": "deliberate leader-change/restart acknowledgement timeout",
+          "output": "    jetstream_cluster_4_test.go:1135: Error: A:50926 nats: timeout\n"
+        },
+        {
+          "test": "TestJetStreamClusterDoubleAckRedelivery",
+          "family": "deliberate leader-change/restart acknowledgement timeout",
+          "output": "    jetstream_cluster_4_test.go:1135: Error: B:66874 nats: timeout\n"
+        },
+        {
+          "test": "TestAuthorizationTimeoutConfigParsing/bare_values_could_be_parsed_as_integers",
+          "family": "deliberately oversized authorization timeout",
+          "output": "    opts_test.go:3694: WARNING: :3:5: invalid use of field \"timeout\": timeout of 1000000 (1000000.000000 seconds) is high, consider keeping it under 60 seconds. possibly caused by unquoted duration; use '1m' instead of 1m, for example\n"
+        },
+        {
+          "test": "TestAuthorizationTimeoutConfigParsing/human_readable_minutes_quoted",
+          "family": "deliberately oversized authorization timeout",
+          "output": "    opts_test.go:3694: WARNING: :3:5: invalid use of field \"timeout\": timeout of 10m5s30ms (605.030000 seconds) is high, consider keeping it under 60 seconds. possibly caused by unquoted duration; use '1m' instead of 1m, for example\n"
+        },
+        {
+          "test": "TestLeafnodeAuthorizationTimeoutConfigParsing/bare_values_could_be_parsed_as_integers",
+          "family": "deliberately oversized authorization timeout",
+          "output": "    opts_test.go:3816: WARNING: :4:6: invalid use of field \"timeout\": timeout of 1000000 (1000000.000000 seconds) is high, consider keeping it under 60 seconds. possibly caused by unquoted duration; use '1m' instead of 1m, for example\n"
+        },
+        {
+          "test": "TestLeafnodeAuthorizationTimeoutConfigParsing/human_readable_minutes_quoted",
+          "family": "deliberately oversized authorization timeout",
+          "output": "    opts_test.go:3816: WARNING: :4:6: invalid use of field \"timeout\": timeout of 10m5s30ms (605.030000 seconds) is high, consider keeping it under 60 seconds. possibly caused by unquoted duration; use '1m' instead of 1m, for example\n"
+        }
+      ],
+      "artifacts": {
+        "rpmbuild/RPMS/x86_64/nats-server-2.15.0-1.qore.x86_64.rpm": "0ad475c3367e36e6575e7af80c31f13d887b7ce9013500e240b397d7cd005fde",
+        "rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.15.0-1.qore.x86_64.rpm": "5118ca5f21681bbb83955087a5dbc356665d71c001634ebd95370e63a84750ab",
+        "rpmbuild/RPMS/x86_64/nats-server-debugsource-2.15.0-1.qore.x86_64.rpm": "a2f5be939da13dbd7dc46aba6fa689e2c1ca56e5dc445e0044653f87d7bf321a",
+        "rpmbuild/SRPMS/nats-server-2.15.0-1.qore.src.rpm": "f77a67cf6941697dbfe8ee82cd35f07718274412bbe396cc4037b36b6171fb6e"
+      }
+    },
+    "el10": {
+      "build_exit_code": 0,
+      "top_level_tests": 4322,
+      "top_level_and_subtest_counts": {
+        "pass": 10171,
+        "skip": 72
+      },
+      "observed_diagnostics": [
+        {
+          "test": "TestJetStreamClusterDoubleAckRedelivery",
+          "family": "deliberate leader-change/restart acknowledgement timeout",
+          "output": "    jetstream_cluster_4_test.go:1135: Error: A:14960 nats: timeout\n"
+        },
+        {
+          "test": "TestJetStreamClusterDoubleAckRedelivery",
+          "family": "deliberate leader-change/restart acknowledgement timeout",
+          "output": "    jetstream_cluster_4_test.go:1135: Error: C:34237 nats: timeout\n"
+        },
+        {
+          "test": "TestJetStreamClusterDoubleAckRedelivery",
+          "family": "deliberate leader-change/restart acknowledgement timeout",
+          "output": "    jetstream_cluster_4_test.go:1135: Error: B:51745 nats: timeout\n"
+        },
+        {
+          "test": "TestAuthorizationTimeoutConfigParsing/bare_values_could_be_parsed_as_integers",
+          "family": "deliberately oversized authorization timeout",
+          "output": "    opts_test.go:3694: WARNING: :3:5: invalid use of field \"timeout\": timeout of 1000000 (1000000.000000 seconds) is high, consider keeping it under 60 seconds. possibly caused by unquoted duration; use '1m' instead of 1m, for example\n"
+        },
+        {
+          "test": "TestAuthorizationTimeoutConfigParsing/human_readable_minutes_quoted",
+          "family": "deliberately oversized authorization timeout",
+          "output": "    opts_test.go:3694: WARNING: :3:5: invalid use of field \"timeout\": timeout of 10m5s30ms (605.030000 seconds) is high, consider keeping it under 60 seconds. possibly caused by unquoted duration; use '1m' instead of 1m, for example\n"
+        },
+        {
+          "test": "TestLeafnodeAuthorizationTimeoutConfigParsing/bare_values_could_be_parsed_as_integers",
+          "family": "deliberately oversized authorization timeout",
+          "output": "    opts_test.go:3816: WARNING: :4:6: invalid use of field \"timeout\": timeout of 1000000 (1000000.000000 seconds) is high, consider keeping it under 60 seconds. possibly caused by unquoted duration; use '1m' instead of 1m, for example\n"
+        },
+        {
+          "test": "TestLeafnodeAuthorizationTimeoutConfigParsing/human_readable_minutes_quoted",
+          "family": "deliberately oversized authorization timeout",
+          "output": "    opts_test.go:3816: WARNING: :4:6: invalid use of field \"timeout\": timeout of 10m5s30ms (605.030000 seconds) is high, consider keeping it under 60 seconds. possibly caused by unquoted duration; use '1m' instead of 1m, for example\n"
+        }
+      ],
+      "artifacts": {
+        "rpmbuild/RPMS/x86_64/nats-server-2.15.0-1.qore.el10.x86_64.rpm": "be70e4b918cf7b011d8b9fb1232b325a5e45bcf3eb291e6f9dfa25023cfb5880",
+        "rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.15.0-1.qore.el10.x86_64.rpm": "0f45b28e0c15efc507ffd218b3978a7549c284e5914b629c876136328b2e8fdc",
+        "rpmbuild/RPMS/x86_64/nats-server-debugsource-2.15.0-1.qore.el10.x86_64.rpm": "f7bab3d58215e81ca24f50c8511dcecc6394f5ad0d64a359efb1848ed6da65c9",
+        "rpmbuild/SRPMS/nats-server-2.15.0-1.qore.el10.src.rpm": "4bc9c43daffa41a0996bf8094e43f8237e486f57da9ea3a64f049ce0a468db09"
+      }
+    }
+  },
+  "upstream_skips": {
+    "count": 72,
+    "unchanged_from_candidate53": true
+  },
+  "diagnostic_review": {
+    "acknowledgement_timeout": "The unchanged upstream test deliberately steps down stream leaders and restarts all servers under load. It logs failed 500 ms acknowledgement requests with t.Logf, retries as designed upstream, and fails any redelivery after a successful acknowledgement. The exact diagnostic occurs in all three successful full runs.",
+    "authorization_timeout": "The unchanged parser tests intentionally pass bare 1m (one million seconds) and quoted 10m5s30ms. parseConfigTolerantly logs returned configuration warnings, then the tests assert both parsed and running timeout values. All four exact warning sites pass on all three targets.",
+    "proposal": "Retain only these two exact diagnostic families without filtering, changing tests or increasing timeouts; approval pending."
+  },
+  "historical_unresolved": [
+    {
+      "test": "TestJetStreamAtomicBatchPublishCommitEob/Memory/Limits/R1",
+      "scope": "Prior initial stream-creation timeout lacks a trace and remains unrooted. Extensive isolated and race controls plus current complete runs pass. Bounded API/assignment instrumentation is now present.",
+      "evidence": [
+        "evidence/nats-candidate29-qualification-20261006.json",
+        "evidence/nats-create-diagnostics-20261008.json"
+      ]
+    },
+    {
+      "test": "TestNoRaceJetStreamClusterMemoryStreamLastSequenceResetAfterRestart",
+      "scope": "Candidate46 Leap failed during initial creation of 250 streams. The old failure has no API/assignment trace; current full runs and all instrumented controls pass. It is not claimed fixed.",
+      "evidence": [
+        "evidence/nats-candidate46-final-20261008.json",
+        "evidence/nats-create-diagnostics-20261008.json"
+      ]
+    }
+  ],
+  "proposal": "Permit the exact two historical unreproduced failure records to remain documented while proceeding with the now-passing candidate and native/installed qualification. Preserve failure-context instrumentation and unchanged assertions/deadlines. Approval pending; this does not claim their root causes are established.",
+  "remaining": [
+    "Approval or resolution of the exact expected diagnostics and historical failures.",
+    "Commit/re-prepare canonical sources; native OBS, installed server/client/module and lifecycle/signing/publication qualification."
+  ],
+  "files_sha256": {
+    "evidence/controls/nats-candidate55-full-20261008/el10-build.json": "f7a8f03ec8a38c5a1db46d72e8b0c26bac715da1d9eb183332eb94fabd740f11",
+    "evidence/controls/nats-candidate55-full-20261008/el10-build.log.gz": "18fa4f7b3e0f73f4e217b0c931dba3305d9317aa22270f6baf94bbfd57eaa41d",
+    "evidence/controls/nats-candidate55-full-20261008/el10-diagnostics.json": "ca6e533c1867667471dd19aa40bf98896e9b8b1987ee718bb1b83e2dd07fb602",
+    "evidence/controls/nats-candidate55-full-20261008/el10-terminal-tests.json": "e5efb4b58b5bb961e49edac6da8ff75993ca6e3233036e0f022936b6fc702ffe",
+    "evidence/controls/nats-candidate55-full-20261008/fedora-build.json": "2cb755898e8b741d4b0ff0879ef154aeb5e2363c74e9de714d98cbc30e55f11a",
+    "evidence/controls/nats-candidate55-full-20261008/fedora-build.log.gz": "4f968e079ed81de815e5fbfef1a589ebd3bb7ffc0c271d5d4d7ce4faeed25807",
+    "evidence/controls/nats-candidate55-full-20261008/fedora-diagnostics.json": "a4a142cf098bb120c8ddddc976c89aec0daa1f66730d747ab2b8efef7849b33d",
+    "evidence/controls/nats-candidate55-full-20261008/fedora-terminal-tests.json": "79d169e6a3367e5f0551a5a1b00531f070e513487e480c09cbac89d0c52090ab",
+    "evidence/controls/nats-candidate55-full-20261008/jetstream_cluster_4_test.go.gz": "25b5006f5d9de777321eb158a2d66c490c497005ab38670d953d79a2ed231b81",
+    "evidence/controls/nats-candidate55-full-20261008/leap-build.json": "bfa7e6cf4dbc46cb424919f3e5a3d5b364077e9663e4acbd6744178b626f3698",
+    "evidence/controls/nats-candidate55-full-20261008/leap-build.log.gz": "d67440a745a2efba57047937c851b4b3594605aa735535e2071b1d0f7645486f",
+    "evidence/controls/nats-candidate55-full-20261008/leap-diagnostics.json": "5763b0c04d7ca07f8ca6153fd567da26e6faf65eab325e46f47ff755ac1d33e3",
+    "evidence/controls/nats-candidate55-full-20261008/leap-terminal-tests.json": "94395ae44a03fbf0477355473bff7c5778ef8870e277beb2fb6798dd21905db9",
+    "evidence/controls/nats-candidate55-full-20261008/opts_test.go.gz": "c893016cf22152c5744f5c4c8b4778dc55d7a545038d93837b10c8c4086dd647",
+    "evidence/controls/nats-candidate55-full-20261008/record.py": "307425869f1e7204dc268561d921750625ca36a8b37d666de531beeaece56d6d",
+    "evidence/controls/nats-candidate55-full-20261008/source-manifest.json": "c4e2ff1c5fc97dfd6c6274938e7ab26c99c7bb0f31e470a8fb7c23d199f24de1",
+    "evidence/controls/nats-candidate55-full-20261008/upstream-skips.json": "4f73951ac6f007dafa4d7ace26d11fa7ed35c15f93dcdb98672705c7ae949c74"
+  }
+}

@@ -1,0 +1,149 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Move chunked expiry to internal network/callback tests with logical aging and explicit idle/EOF assertions.
+--- a/server/accounts_test.go
++++ b/server/accounts_test.go
+@@ -4623,3 +4623,72 @@
+ 		}
+ 	}
+ }
++
++// Exercise chunked refresh, EOF cleanup and idle expiry with the real network
++// path and expiry callback. Logical aging keeps scheduler latency out of the
++// ten-chunk protocol assertion while preserving the expiry mechanism.
++func TestServiceExportsResponseThresholdChunked(t *testing.T) {
++	conf := createConfFile(t, []byte(`
++ listen: 127.0.0.1:-1
++ accounts: {
++  A: { users:[{user:a,password:pwd}], exports:[{service:foo,response:chunked,threshold:"1h"}] },
++  B: { users:[{user:b,password:pwd}], imports:[{service:{account:A,subject:foo}}] }
++ }`))
++	srv, _ := RunServerWithConfig(conf)
++	defer srv.Shutdown()
++	nc := natsConnect(t, srv.ClientURL(), nats.UserInfo("a", "pwd"))
++	defer nc.Close()
++	nc2 := natsConnect(t, srv.ClientURL(), nats.UserInfo("b", "pwd"))
++	defer nc2.Close()
++	responder, err := nc.SubscribeSync("foo")
++	require_NoError(t, err)
++	require_NoError(t, nc.FlushTimeout(time.Second))
++	acc, err := srv.LookupAccount("A")
++	require_NoError(t, err)
++	makeRequest := func() (*nats.Msg, *nats.Subscription, *serviceImport) {
++		t.Helper()
++		reply := nats.NewInbox()
++		sub, err := nc2.SubscribeSync(reply)
++		require_NoError(t, err)
++		require_NoError(t, nc2.PublishRequest("foo", reply, nil))
++		req, err := responder.NextMsg(time.Second)
++		require_NoError(t, err)
++		acc.mu.Lock()
++		si := acc.exports.responses[req.Reply]
++		if si != nil {
++			si.se.clearResponseThresholdTimer()
++		}
++		acc.mu.Unlock()
++		require_NotNil(t, si)
++		return req, sub, si
++	}
++	req, sub, si := makeRequest()
++	defer sub.Unsubscribe()
++	age := func() { acc.mu.Lock(); si.ts = time.Now().Add(-2 * time.Hour).UnixNano(); acc.mu.Unlock() }
++	count := func() int { acc.mu.RLock(); defer acc.mu.RUnlock(); return len(acc.exports.responses) }
++	for i := 1; i <= 10; i++ {
++		age()
++		payload := fmt.Sprintf("chunk-%d", i)
++		require_NoError(t, req.Respond([]byte(payload)))
++		require_NoError(t, nc.FlushTimeout(time.Second))
++		chunk, err := sub.NextMsg(time.Second)
++		require_NoError(t, err)
++		require_Equal(t, string(chunk.Data), payload)
++		si.se.checkExpiredResponses()
++		require_Equal(t, count(), 1)
++	}
++	require_NoError(t, req.Respond(nil))
++	require_NoError(t, nc.FlushTimeout(time.Second))
++	eof, err := sub.NextMsg(time.Second)
++	require_NoError(t, err)
++	require_Equal(t, len(eof.Data), 0)
++	require_Equal(t, count(), 0)
++	// With no new chunk, the same callback must remove an idle mapping.
++	_, idle, idleSI := makeRequest()
++	defer idle.Unsubscribe()
++	acc.mu.Lock()
++	idleSI.ts = time.Now().Add(-2 * time.Hour).UnixNano()
++	acc.mu.Unlock()
++	idleSI.se.checkExpiredResponses()
++	require_Equal(t, count(), 0)
++}
+--- a/test/services_test.go
++++ b/test/services_test.go
+@@ -505,67 +505,8 @@
+ 	}
+ }
+ 
+-func TestServiceExportsResponseThresholdChunked(t *testing.T) {
+-	conf := createConfFile(t, []byte(`
+-		listen: 127.0.0.1:-1
+-		accounts: {
+-		    A: {
+-		        users: [ {user: a, password: pwd} ]
+-		        exports: [ {service: "foo", response: chunked, threshold: "10ms"} ]
+-		    },
+-		    B: {
+-		        users: [{user: b, password: pwd} ]
+-			    imports: [ {service: { account: A, subject: "foo"}} ]
+-		    }
+-		}
+-	`))
+-
+-	srv, opts := RunServerWithConfig(conf)
+-	defer srv.Shutdown()
+-
+-	// Responder.
+-	nc, err := nats.Connect(fmt.Sprintf("nats://a:pwd@%s:%d", opts.Host, opts.Port))
+-	if err != nil {
+-		t.Fatalf("Error on connect: %v", err)
+-	}
+-	defer nc.Close()
+-
+-	numChunks := 10
+-
+-	// Respond with 5ms gaps for total response time for all chunks and EOF > 50ms.
+-	nc.Subscribe("foo", func(msg *nats.Msg) {
+-		// Streamed response.
+-		for i := 1; i <= numChunks; i++ {
+-			time.Sleep(5 * time.Millisecond)
+-			msg.Respond([]byte(fmt.Sprintf("chunk-%d", i)))
+-		}
+-		msg.Respond(nil)
+-	})
+-	nc.Flush()
+-
+-	// Now setup requester.
+-	nc2, err := nats.Connect(fmt.Sprintf("nats://b:pwd@%s:%d", opts.Host, opts.Port))
+-	if err != nil {
+-		t.Fatalf("Error on connect: %v", err)
+-	}
+-	defer nc2.Close()
+-
+-	// Create an inbox
+-	reply := nats.NewInbox()
+-	sub, _ := nc2.SubscribeSync(reply)
+-	defer sub.Unsubscribe()
+-
+-	if err := nc2.PublishRequest("foo", reply, nil); err != nil {
+-		t.Fatalf("Error sending request: %v", err)
+-	}
+-
+-	checkFor(t, 250*time.Millisecond, 10*time.Millisecond, func() error {
+-		if nmsgs, _, _ := sub.Pending(); err != nil || nmsgs != numChunks+1 {
+-			return fmt.Errorf("Did not receive correct number of chunks: %d vs %d", nmsgs, numChunks+1)
+-		}
+-		return nil
+-	})
+-}
++// TestServiceExportsResponseThresholdChunked lives in server/accounts_test.go
++// so it can drive the expiry callback directly instead of racing 5/10 ms clocks.
+ 
+ func TestServiceAllowResponsesPerms(t *testing.T) {
+ 	conf := createConfFile(t, []byte(`

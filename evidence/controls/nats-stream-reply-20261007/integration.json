@@ -1,0 +1,42 @@
+{
+  "source": "work/nats-prepared-39/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "name": "fedora-nats-stream-reply-220-integration",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-39/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stream-reply-220/jetstream_cluster.go": "server/jetstream_cluster.go",
+        "work/nats-stream-reply-220/jetstream_cluster_4_test4.go": "server/jetstream_cluster_4_test.go"
+      },
+      "race": true,
+      "count": 20,
+      "pattern": "^TestJetStreamCluster(StreamFailTracking.*|StreamLeaderChangeDedupeCleanupRace)$"
+    },
+    {
+      "name": "leap-nats-stream-reply-220-integration",
+      "target": "leap",
+      "sublist": "work/nats-prepared-39/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stream-reply-220/jetstream_cluster.go": "server/jetstream_cluster.go",
+        "work/nats-stream-reply-220/jetstream_cluster_4_test4.go": "server/jetstream_cluster_4_test.go"
+      },
+      "race": true,
+      "count": 20,
+      "pattern": "^TestJetStreamCluster(StreamFailTracking.*|StreamLeaderChangeDedupeCleanupRace)$"
+    },
+    {
+      "name": "el10-nats-stream-reply-220-integration",
+      "target": "el10",
+      "sublist": "work/nats-prepared-39/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stream-reply-220/jetstream_cluster.go": "server/jetstream_cluster.go",
+        "work/nats-stream-reply-220/jetstream_cluster_4_test4.go": "server/jetstream_cluster_4_test.go"
+      },
+      "race": true,
+      "count": 20,
+      "pattern": "^TestJetStreamCluster(StreamFailTracking.*|StreamLeaderChangeDedupeCleanupRace)$"
+    }
+  ]
+}

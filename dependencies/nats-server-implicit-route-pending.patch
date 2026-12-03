@@ -1,0 +1,335 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/route.go
++++ b/server/route.go
+@@ -54,6 +54,14 @@
+ )
+ 
+ const leafNoOriginCluster = "_"
++
++
++// One in-progress implicit route per remote and account. The allocated key's
++// pointer identifies the attempt, so an old connection cannot clear a newer one.
++type implicitRouteKey struct {
++	remoteID string
++	account  string
++}
+ 
+ type route struct {
+ 	remoteID     string
+@@ -94,6 +102,8 @@
+ 	// the creation of the next after receiving a PONG, ensuring
+ 	// that authentication did not fail.
+ 	startNewRoute *routeInfo
++	// Immutable after construction; released at registration or disconnect.
++	pendingImplicit *implicitRouteKey
+ }
+ 
+ // This contains the information required to create a new route.
+@@ -1092,7 +1102,7 @@
+ 	if info.AuthRequired {
+ 		r.User = url.UserPassword(opts.Cluster.Username, opts.Cluster.Password)
+ 	}
+-	s.startGoRoutine(func() { s.connectToRoute(r, Implicit, true, info.GossipMode, info.RouteAccount) })
++	s.startImplicitRoute(r, remoteID, info.GossipMode, info.RouteAccount)
+ 	// If we are processing an implicit route from a route that does not
+ 	// support pooling/pinned-accounts, we won't receive an INFO for each of
+ 	// the pinned-accounts that we would normally receive. In that case, just
+@@ -1102,8 +1112,36 @@
+ 		rURL := r
+ 		for _, an := range opts.Cluster.PinnedAccounts {
+ 			accName := an
+-			s.startGoRoutine(func() { s.connectToRoute(rURL, Implicit, true, info.GossipMode, accName) })
+-		}
++			s.startImplicitRoute(rURL, remoteID, info.GossipMode, accName)
++		}
++	}
++}
++
++// Server lock held on entry. Keep the reservation through the entire route
++// handshake, not only the TCP dial; compression/authentication can still be pending.
++func (s *Server) startImplicitRoute(r *url.URL, remoteID string, gossipMode byte, accName string) {
++	key := implicitRouteKey{remoteID: remoteID, account: accName}
++	if s.implicitRoutes[key] != nil {
++		return
++	}
++	if s.implicitRoutes == nil {
++		s.implicitRoutes = make(map[implicitRouteKey]*implicitRouteKey)
++	}
++	pending := &key
++	s.implicitRoutes[key] = pending
++	if !s.startGoRoutine(func() {
++		s.connectToRouteWithPending(r, Implicit, true, gossipMode, accName, pending)
++	}) {
++		s.removePendingImplicitRoute(pending)
++	}
++}
++
++// Server lock held on entry. Failed/rejected attempts and successfully registered
++// routes release the reservation. Identity protects a subsequent retry from an
++// older connection's delayed close.
++func (s *Server) removePendingImplicitRoute(pending *implicitRouteKey) {
++	if pending != nil && s.implicitRoutes[*pending] == pending {
++		delete(s.implicitRoutes, *pending)
+ 	}
+ }
+ 
+@@ -1959,11 +1997,15 @@
+ }
+ 
+ func (s *Server) createRoute(conn net.Conn, rURL *url.URL, rtype RouteType, gossipMode byte, accName string) *client {
++	return s.createRouteWithPending(conn, rURL, rtype, gossipMode, accName, nil)
++}
++
++func (s *Server) createRouteWithPending(conn net.Conn, rURL *url.URL, rtype RouteType, gossipMode byte, accName string, pending *implicitRouteKey) *client {
+ 	// Snapshot server options.
+ 	opts := s.getOpts()
+ 
+ 	didSolicit := rURL != nil
+-	r := &route{routeType: rtype, didSolicit: didSolicit, poolIdx: -1, gossipMode: gossipMode}
++	r := &route{routeType: rtype, didSolicit: didSolicit, poolIdx: -1, gossipMode: gossipMode, pendingImplicit: pending}
+ 
+ 	c := &client{srv: s, nc: conn, opts: ClientOpts{}, kind: ROUTER, msubs: -1, mpay: -1, route: r, start: time.Now()}
+ 
+@@ -2151,6 +2193,7 @@
+ 	}
+ 
+ 	s.mu.Lock()
++	s.removePendingImplicitRoute(c.route.pendingImplicit)
+ 	if !s.isRunning() || s.routesReject {
+ 		s.mu.Unlock()
+ 		return false
+@@ -2921,7 +2964,19 @@
+ }
+ 
+ func (s *Server) connectToRoute(rURL *url.URL, rtype RouteType, firstConnect bool, gossipMode byte, accName string) {
++	s.connectToRouteWithPending(rURL, rtype, firstConnect, gossipMode, accName, nil)
++}
++
++func (s *Server) connectToRouteWithPending(rURL *url.URL, rtype RouteType, firstConnect bool, gossipMode byte, accName string, pending *implicitRouteKey) {
+ 	defer s.grWG.Done()
++	handedOff := false
++	defer func() {
++		if pending != nil && !handedOff {
++			s.mu.Lock()
++			s.removePendingImplicitRoute(pending)
++			s.mu.Unlock()
++		}
++	}()
+ 	if rURL == nil {
+ 		return
+ 	}
+@@ -3008,7 +3063,7 @@
+ 
+ 		// We have a route connection here.
+ 		// Go ahead and create it and exit this func.
+-		s.createRoute(conn, rURL, rtype, gossipMode, accName)
++		handedOff = s.createRouteWithPending(conn, rURL, rtype, gossipMode, accName, pending) != nil
+ 		return
+ 	}
+ }
+@@ -3180,6 +3235,7 @@
+ 	cid := c.cid
+ 	r := c.route
+ 	if r != nil {
++		s.removePendingImplicitRoute(r.pendingImplicit)
+ 		rID = r.remoteID
+ 		lnURL = r.leafnodeURL
+ 		idHash = r.idHash
+--- a/server/server.go
++++ b/server/server.go
+@@ -200,12 +200,13 @@
+ 	accResolver         AccountResolver
+ 	clients             map[uint64]*client
+ 	routes              map[string][]*client
+-	remoteRoutePoolSize map[string]int                // Map for remote's configure route pool size
+-	routesPoolSize      int                           // Configured pool size
+-	routesReject        bool                          // During reload, we may want to reject adding routes until some conditions are met
+-	routesNoPool        int                           // Number of routes that don't use pooling (connecting to older server for instance)
+-	accRoutes           map[string]map[string]*client // Key is account name, value is key=remoteID/value=route connection
+-	accRouteByHash      sync.Map                      // Key is account name, value is nil or a pool index
++	implicitRoutes      map[implicitRouteKey]*implicitRouteKey // Pending gossip dials, protected by mu.
++	remoteRoutePoolSize map[string]int                         // Map for remote's configure route pool size
++	routesPoolSize      int                                    // Configured pool size
++	routesReject        bool                                   // During reload, we may want to reject adding routes until some conditions are met
++	routesNoPool        int                                    // Number of routes that don't use pooling (connecting to older server for instance)
++	accRoutes           map[string]map[string]*client          // Key is account name, value is key=remoteID/value=route connection
++	accRouteByHash      sync.Map                               // Key is account name, value is nil or a pool index
+ 	accAddedCh          chan struct{}
+ 	accAddedReqID       string
+ 	leafs               map[uint64]*client
+--- a/server/routes_test.go
++++ b/server/routes_test.go
+@@ -5965,3 +5965,173 @@
+ 	}
+ 	t.Logf("%d legitimate dedicated-route rejections from %d crossed peer pairs; the aggregate upstream limit is 20", duplicates, nodes*(nodes-1)/2)
+ }
++
++// Copyright 2026 Qore Technologies, s.r.o.
++type testImplicitRouteResolver struct {
++	calls   atomic.Int32
++	entered chan struct{}
++	release chan struct{}
++}
++
++func (r *testImplicitRouteResolver) LookupHost(ctx context.Context, host string) ([]string, error) {
++	r.calls.Add(1)
++	r.entered <- struct{}{}
++	<-r.release
++	// The test excludes this address so the route exits without using a socket.
++	return []string{"127.0.0.1"}, nil
++}
++
++func TestRouteImplicitCoalescesPendingGossip(t *testing.T) {
++	for _, account := range []string{"", "$SYS"} {
++		t.Run("account="+account, func(t *testing.T) {
++			resolver := &testImplicitRouteResolver{entered: make(chan struct{}, 16), release: make(chan struct{})}
++			opts := DefaultOptions()
++			opts.Cluster.PoolSize = 3
++			s := &Server{
++				opts:          opts,
++				routes:        make(map[string][]*client),
++				accRoutes:     map[string]map[string]*client{"$SYS": {}},
++				routeResolver: resolver,
++				routesToSelf:  map[string]struct{}{"127.0.0.1:6222": {}},
++				grRunning:     true,
++			}
++			s.running.Store(true)
++			defer s.running.Store(false)
++			info := &Info{ID: "remote", IP: "nats://route.test:6222", Host: "route.test", Port: 6222, RouteAccount: account}
++			s.processImplicitRoute(info, false)
++			<-resolver.entered
++			// The first attempt cannot finish until after all duplicate INFOs.
++			for n := 0; n < 9; n++ {
++				s.processImplicitRoute(info, false)
++			}
++			close(resolver.release)
++			s.grWG.Wait()
++			if got := resolver.calls.Load(); got != 1 {
++				t.Errorf("concurrent attempts for one remote/account: got %d, want 1", got)
++			}
++			// A completed failed attempt must not suppress a later retry.
++			s.processImplicitRoute(info, false)
++			s.grWG.Wait()
++			if got := resolver.calls.Load(); got != 2 {
++				t.Errorf("attempts after retry: got %d, want 2", got)
++			}
++		})
++	}
++}
++
++func TestRouteImplicitPendingIndependentKeys(t *testing.T) {
++	resolver := &testImplicitRouteResolver{entered: make(chan struct{}, 16), release: make(chan struct{})}
++	s := &Server{
++		opts: DefaultOptions(), routeResolver: resolver,
++		routesToSelf: map[string]struct{}{"127.0.0.1:6222": {}}, grRunning: true,
++	}
++	s.running.Store(true)
++	defer s.running.Store(false)
++	u := &url.URL{Scheme: "nats", Host: "route.test:6222"}
++	keys := []implicitRouteKey{{"one", ""}, {"one", "$SYS"}, {"two", ""}, {"two", "$SYS"}}
++	s.mu.Lock()
++	for _, key := range keys {
++		s.startImplicitRoute(u, key.remoteID, gossipDefault, key.account)
++		s.startImplicitRoute(u, key.remoteID, gossipDefault, key.account)
++	}
++	if got := len(s.implicitRoutes); got != len(keys) {
++		t.Errorf("pending keys: got %d, want %d", got, len(keys))
++	}
++	s.mu.Unlock()
++	for range keys {
++		<-resolver.entered
++	}
++	close(resolver.release)
++	s.grWG.Wait()
++	if got := resolver.calls.Load(); got != int32(len(keys)) {
++		t.Errorf("independent attempts: got %d, want %d", got, len(keys))
++	}
++	if len(s.implicitRoutes) != 0 {
++		t.Fatal("failed attempts retained reservations")
++	}
++}
++
++func TestRouteImplicitPendingStoppedServer(t *testing.T) {
++	s := &Server{}
++	s.mu.Lock()
++	s.startImplicitRoute(&url.URL{Scheme: "nats", Host: "route.test:6222"}, "remote", gossipDefault, "")
++	remaining := len(s.implicitRoutes)
++	s.mu.Unlock()
++	if remaining != 0 {
++		t.Fatal("rejected goroutine retained a reservation")
++	}
++}
++
++func TestRouteImplicitPendingHandshakeLifecycle(t *testing.T) {
++	for _, account := range []string{"", "$SYS"} {
++		for _, action := range []string{"close", "register", "reject", "stale-close"} {
++			t.Run("account="+account+"/"+action, func(t *testing.T) {
++				opts := DefaultOptions()
++				opts.Cluster.PoolSize = 1
++				s := RunServer(opts)
++				defer s.Shutdown()
++				pending := &implicitRouteKey{"remote", account}
++				s.mu.Lock()
++				s.implicitRoutes = map[implicitRouteKey]*implicitRouteKey{*pending: pending}
++				s.mu.Unlock()
++				local, peer := net.Pipe()
++				defer peer.Close()
++				c := s.createRouteWithPending(local, &url.URL{Scheme: "nats", Host: "route.test:6222"}, Implicit, gossipDefault, account, pending)
++				require_NotNil(t, c)
++				c.setNoReconnect()
++				s.mu.RLock()
++				retained := s.implicitRoutes[*pending] == pending
++				s.mu.RUnlock()
++				if !retained {
++					t.Fatal("TCP creation released reservation before INFO handshake")
++				}
++				if action == "register" || action == "reject" {
++					c.mu.Lock()
++					c.route.remoteID = "remote"
++					c.route.idHash = "remote-id-hash"
++					c.route.hash = "remote-hash"
++					c.mu.Unlock()
++					s.mu.Lock()
++					s.routesReject = action == "reject"
++					s.mu.Unlock()
++					info := &Info{ID: "remote", RoutePoolSize: 1}
++					got := s.addRoute(c, true, false, gossipDefault, info, account)
++					if got != (action == "register") {
++						t.Fatalf("route registration: got %v for %s", got, action)
++					}
++					s.mu.RLock()
++					remaining := len(s.implicitRoutes)
++					s.mu.RUnlock()
++					if remaining != 0 {
++						t.Fatal("completed registration retained reservation")
++					}
++				}
++				if action == "stale-close" {
++					// A previous registration released the old attempt. A later
++					// retry now owns the same key while the old client closes.
++					s.mu.Lock()
++					s.removePendingImplicitRoute(pending)
++					retry := *pending
++					s.implicitRoutes[retry] = &retry
++					s.mu.Unlock()
++					c.closeConnection(ClientClosed)
++					s.mu.Lock()
++					preserved := s.implicitRoutes[retry] == &retry
++					s.removePendingImplicitRoute(&retry)
++					s.mu.Unlock()
++					if !preserved {
++						t.Fatal("old connection removed a subsequent reservation")
++					}
++				} else {
++					c.closeConnection(ClientClosed)
++				}
++				s.mu.RLock()
++				remaining := len(s.implicitRoutes)
++				s.mu.RUnlock()
++				if remaining != 0 {
++					t.Fatal("closed route retained reservation")
++				}
++			})
++		}
++	}
++}

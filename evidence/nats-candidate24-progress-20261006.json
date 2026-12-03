@@ -1,0 +1,399 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-06",
+  "status": "Candidate25 passes Fedora but fails Leap/EL10 on two listener lifetimes and consumer route readiness. Candidate26 fixes those and roots the earlier audit count failure with deterministic delayed-peer controls. MQTT migration and sparse-memory timing remain unresolved.",
+  "base": "work/nats-prepared-24/nats-server-2.15.0",
+  "consumer_signal_completion": {
+    "root_cause": "Stream persistence/PubAck and consumer signaling run independently. NumPending can precede the final notification; the R3 no-wait request can reach a consumer on a replica before its stream notification arrives.",
+    "fix": "Use the existing awaitStreamConsumerSignals test barrier after the exact stored sequence, and join consumer request-route interest. No production code changes.",
+    "proof": "Existing TestJetStreamConsumerSignalCompletion holds the consumer dispatch lock, proves PubAck arrives before notification, then joins notifications for 0, 1, 5 and 100 messages and an empty repeated barrier.",
+    "original_reproduction": {
+      "fedora": {
+        "exit_code": 1,
+        "passed_results": 116,
+        "failures": [
+          "TestJetStreamConsumerPullNoWaitBatchLargerThanPending (0.70s)",
+          "TestJetStreamConsumerPullNoWaitBatchLargerThanPending/R3 (0.39s)",
+          "TestJetStreamConsumerPullNoWaitBatchLargerThanPending (0.68s)",
+          "TestJetStreamConsumerPullNoWaitBatchLargerThanPending/R3 (0.41s)"
+        ],
+        "log": "results/fedora-nats-c24-original-api-rerun-20261006/tests.log",
+        "log_sha256": "3769c45ff6194db89a3dca981698fa03db20ffcf17012cc12ffde8b7f963cc50"
+      },
+      "leap": {
+        "exit_code": 1,
+        "passed_results": 117,
+        "failures": [
+          "TestJetStreamConsumerInfoNumPending (0.28s)",
+          "TestJetStreamConsumerPullNoWaitBatchLargerThanPending (0.69s)",
+          "TestJetStreamConsumerPullNoWaitBatchLargerThanPending/R3 (0.44s)"
+        ],
+        "log": "results/leap-nats-c24-original-api-rerun-20261006/tests.log",
+        "log_sha256": "5870b1cb024155f74622292a1fe1e446b9f76a1639899acef0f67761c1273982"
+      },
+      "el10": {
+        "exit_code": 1,
+        "passed_results": 117,
+        "failures": [
+          "TestJetStreamConsumerInfoNumPending (0.29s)",
+          "TestJetStreamConsumerPullNoWaitBatchLargerThanPending (0.65s)",
+          "TestJetStreamConsumerPullNoWaitBatchLargerThanPending/R3 (0.40s)"
+        ],
+        "log": "results/el10-nats-c24-original-api-rerun-20261006/tests.log",
+        "log_sha256": "e5c9eca7f83cba5bdb09f434973c062525dd9792c37821775e1cbf22c606aa5e"
+      }
+    },
+    "fixed": {
+      "fedora": {
+        "exit_code": 0,
+        "passed_results": 450,
+        "failures": [],
+        "log": "results/fedora-nats-consumer-signals-131/tests.log",
+        "log_sha256": "c45ad4ebc696b96633f0c4ed5df04c69088b40d82f69e76ddff2e3ae213ebbad"
+      },
+      "leap": {
+        "exit_code": 0,
+        "passed_results": 450,
+        "failures": [],
+        "log": "results/leap-nats-consumer-signals-131/tests.log",
+        "log_sha256": "a62e262d8ec79a1f18ca62dc25e4155de4fb9c40d6436e101d30b362d4043adb"
+      },
+      "el10": {
+        "exit_code": 0,
+        "passed_results": 450,
+        "failures": [],
+        "log": "results/el10-nats-consumer-signals-131/tests.log",
+        "log_sha256": "9e338dc993e3caecb8ef760676deea5501530436220f2fc684a193eb620496c6"
+      }
+    },
+    "overlay": "work/nats-consumer-signals-131",
+    "limits": [
+      "Only the two named failing families are covered by these checks.",
+      "The 126 launch did not run tests: a new overlay filename could not be mounted into a read-only source tree. 127 appends the fixture tests to the existing test file.",
+      "Initial original-api run was interrupted and is excluded; rerun completed all three targets.",
+      "127 passed but introduced an unnecessary production observer; it is superseded by the test-only 131 overlay and must not be packaged."
+    ],
+    "repetitions_per_test": 50
+  },
+  "subscription_and_replica_completion": {
+    "overlay": "work/nats-interest-128",
+    "scope": [
+      "TestJetStreamClusterConsumerPauseResumeViaEndpoint",
+      "TestJetStreamClusterKeyValueDesyncAfterHardKill"
+    ],
+    "root_cause": [
+      "The subscription write/flush is local; the consumer leader may emit an advisory before its account route learns the subscription.",
+      "Raft currentness can precede application to the stream store; state comparison must join the already-committed sequence on every replica."
+    ],
+    "fix": [
+      "Join the exact advisory subject with the existing Sublist notification API on all potential leaders.",
+      "Use the existing store callback observer for sequence2 on all three replicas before comparing state."
+    ],
+    "validation": {
+      "fedora": {
+        "race": true,
+        "repetitions_per_test": 100,
+        "passed_results": 200,
+        "log_sha256": "b10e7735087ef43fc214609029dba4b11f9a99a14914c329ec61f292fc16ca65"
+      },
+      "leap": {
+        "race": true,
+        "repetitions_per_test": 100,
+        "passed_results": 200,
+        "log_sha256": "2a22f18b5220ef08fb79ae82a95287ae4ac64422eadfe002901e3c4cfdef0391"
+      },
+      "el10": {
+        "race": true,
+        "repetitions_per_test": 100,
+        "passed_results": 200,
+        "log_sha256": "2804287d59e816728161fbfe17035fbf709704d5ddd615a27e364e1a0537fe19"
+      }
+    }
+  },
+  "audit_count_investigation": {
+    "overlay": "work/nats-audit-diagnostic-129",
+    "result": "All three distributions pass 100 repetitions; candidate24 seven-versus-six failure not reproduced by these isolated runs. Diagnostic capture is present but not triggered. Root cause remains unqualified."
+  },
+  "request_routes_and_queue_groups": {
+    "overlay": "work/nats-route-132",
+    "root_cause": [
+      "The consumer creation reply does not join propagation of its request subscription to the publishing server.",
+      "The trace test needs two queue groups; its original predicate checked only whether any interest existed."
+    ],
+    "fix": [
+      "Join the existing route-interest barrier for each new consumer.",
+      "Join both exact queue groups with the existing Sublist change notification."
+    ],
+    "race": true,
+    "repetitions_per_test": 30,
+    "validation": {
+      "fedora": {
+        "exit_code": 0,
+        "passed_results": 240,
+        "failures": [],
+        "log": "results/fedora-nats-route-132/tests.log",
+        "log_sha256": "507df74e288acc1dde64f646743a0b6966d39e81e51706ed0fb8ac173277384a"
+      },
+      "leap": {
+        "exit_code": 0,
+        "passed_results": 240,
+        "failures": [],
+        "log": "results/leap-nats-route-132/tests.log",
+        "log_sha256": "6e3569bd59411ff8a66b361960e70be6b9945f55d387a19a59c95189478db570"
+      },
+      "el10": {
+        "exit_code": 0,
+        "passed_results": 240,
+        "failures": [],
+        "log": "results/el10-nats-route-132/tests.log",
+        "log_sha256": "cf8f79440e9ff05c7ec6425d045771c66e672144802277dfedf13d052c71dac6"
+      }
+    }
+  },
+  "retained_observer": {
+    "overlay": "work/nats-retained-133",
+    "root_cause": "The bounded callback channel could block the retained consumer after the test stopped draining it. Producer PING is not completion of the independently processed retained callback.",
+    "fix": "Observe applied retained messages with a locked count map and coalesced nonblocking notifications. Join the exact payload before cache assertions.",
+    "race": true,
+    "repetitions_per_test": 50,
+    "validation": {
+      "fedora": {
+        "exit_code": 0,
+        "passed_results": 100,
+        "failures": [],
+        "log": "results/fedora-nats-retained-133/tests.log",
+        "log_sha256": "867dda22314e52ee7861f52abbc222bf066d4e4e7c23b9bcf57cb4ba71393205"
+      },
+      "leap": {
+        "exit_code": 0,
+        "passed_results": 100,
+        "failures": [],
+        "log": "results/leap-nats-retained-133/tests.log",
+        "log_sha256": "01cf2b6aee995e2a9d7692bc09a1505d03f4730f7a71ef008333005ca011a0e2"
+      },
+      "el10": {
+        "exit_code": 0,
+        "passed_results": 100,
+        "failures": [],
+        "log": "results/el10-nats-retained-133/tests.log",
+        "log_sha256": "005138596ac28b8d6961fd24a7cc80d8cf12124be6467671f0f6c742485291d4"
+      }
+    },
+    "limits": [
+      "The first 130 regression incorrectly required every intermediate retained update on the same topic. MaxMsgsPerSubject=1 intentionally replaces these records; 133 uses 1000 distinct topics with equal payloads.",
+      "The full NoMsgBodyCorruption and existing helper users still need consolidated qualification.",
+      "138 subsequently passed five race repetitions of all retained-observer test users: 225 reported results per distribution."
+    ],
+    "initial_130_results": {
+      "fedora": {
+        "exit_code": 1,
+        "passed_results": 60,
+        "failed_results": 30,
+        "log": "results/fedora-nats-retained-130/tests.log",
+        "log_sha256": "dfb7f9695c740f59c5e97f417aa707025310d306b7609a2f5516b3e6728e5af1"
+      },
+      "leap": {
+        "exit_code": 1,
+        "passed_results": 60,
+        "failed_results": 30,
+        "log": "results/leap-nats-retained-130/tests.log",
+        "log_sha256": "d329caeed0e9d23b762aac96bf66126b64a39822644b65274e3eec2205651c49"
+      },
+      "el10": {
+        "exit_code": 1,
+        "passed_results": 60,
+        "failed_results": 30,
+        "log": "results/el10-nats-retained-130/tests.log",
+        "log_sha256": "f83091c13a9efd4753d2b2186b1583ecbb035bf5329656fc57101f035ef934b5"
+      }
+    },
+    "initial_130_interpretation": "Each target passed all 30 NoMsgBodyCorruption and all 30 existing PingIsNotConsumerCompletion runs. All 30 new observer tests failed due to the incorrect single-topic retention assumption. This run is not a passing qualification.",
+    "consolidated_users": {
+      "fedora": {
+        "exit_code": 0,
+        "passed_results": 225,
+        "failed_results": 0,
+        "log": "results/fedora-nats-retained-138/tests.log",
+        "log_sha256": "262d902b2ad0f21da4f239cf27e94742432da54db36ddbce507f5cae6607ee36"
+      },
+      "leap": {
+        "exit_code": 0,
+        "passed_results": 225,
+        "failed_results": 0,
+        "log": "results/leap-nats-retained-138/tests.log",
+        "log_sha256": "81867e76eeecf3dac6e8a008c2ab3864f41a9246a4c97bf315f6be6d3105308c"
+      },
+      "el10": {
+        "exit_code": 0,
+        "passed_results": 225,
+        "failed_results": 0,
+        "log": "results/el10-nats-retained-138/tests.log",
+        "log_sha256": "46e2b13ccb77fc22b43e20d35aea699876aecddfcb4ef0cdd2b21e8718731336"
+      }
+    }
+  },
+  "ocsp_rejection": {
+    "overlay": "work/nats-ocsp-134",
+    "root_cause": "TLS 1.3 client Handshake completion precedes server-side client-certificate verification. Subsequent NATS I/O may see the alert or a connection-close error; exact client error wording does not identify the certificate decision.",
+    "fix": "Require a failed client connection, the server's exact OCSP rejection, preservation of the exact revoked certificate fingerprint, and the expected OCSP cache statistics. Accepted certificates remain a separate positive case.",
+    "controls": [
+      "TestOCSPPostHandshakeRejection deterministically blocks server verification and proves that a successful client Handshake is followed by the exact server rejection and bad-certificate alert.",
+      "TestOCSPRejectionObserverScope rejects unrelated transport and cache diagnostics."
+    ],
+    "race": true,
+    "repetitions_per_test": 30,
+    "validation": {
+      "fedora": {
+        "exit_code": 0,
+        "passed_results": 150,
+        "failed_results": 0,
+        "log": "results/fedora-nats-ocsp-134/tests.log",
+        "log_sha256": "d2bb83dba51ff761705f26630b1544f58764adff9507a9fc806bca6cef09a146"
+      },
+      "leap": {
+        "exit_code": 0,
+        "passed_results": 150,
+        "failed_results": 0,
+        "log": "results/leap-nats-ocsp-134/tests.log",
+        "log_sha256": "1d253d1409b3bacf84c473932759bce99ee7eb1a378333e3e9d4d6707b8fc614"
+      },
+      "el10": {
+        "exit_code": 0,
+        "passed_results": 150,
+        "failed_results": 0,
+        "log": "results/el10-nats-ocsp-134/tests.log",
+        "log_sha256": "7b4cecd5b696874d49c0e764424c6bfb8845ee07b2ea96584a72fd279833032b"
+      }
+    }
+  },
+  "gateway_readiness": {
+    "overlay": "work/nats-gateway-141",
+    "root_cause": "The fixture must join interest in both directions: remote responder subscriptions and local service-reply wildcards created by the warm-up request. Local client flush and successful warm-up do not join remote gateway parser completion.",
+    "fix": "Queue protocol barriers after the corresponding subscription announcements in both gateway directions, then join actual parser events. Remove the immediate retry loop and guessed 250ms sleep.",
+    "negative": "135 joins only the responder direction; all 30 repetitions fail the later trace/response cleanup checks on each distribution. Diagnostic139 identifies the missing first GW trace response.",
+    "race": true,
+    "repetitions_per_test": 30,
+    "validation": {
+      "fedora": {
+        "exit_code": 0,
+        "passed_results": 90,
+        "failed_results": 0,
+        "log": "results/fedora-nats-gateway-141/tests.log",
+        "log_sha256": "4ec1851e85c76cd1cbcc41aee4694f9fd51c0a4159d34710ac5af7c451c8e750"
+      },
+      "leap": {
+        "exit_code": 0,
+        "passed_results": 90,
+        "failed_results": 0,
+        "log": "results/leap-nats-gateway-141/tests.log",
+        "log_sha256": "c6be1748ff8e1995d023cf5b1d35bb3ff9bc84bbc9cf8a1ad911323924183680"
+      },
+      "el10": {
+        "exit_code": 0,
+        "passed_results": 90,
+        "failed_results": 0,
+        "log": "results/el10-nats-gateway-141/tests.log",
+        "log_sha256": "d086dc5b05030704a86ccedf7f89cdff3f22a97aae407e51ed7f448079f129a6"
+      }
+    }
+  },
+  "session_migration_investigation": {
+    "overlay": "work/nats-migration-diagnostic-136",
+    "validation": {
+      "fedora": {
+        "exit_code": 0,
+        "passed_results": 100,
+        "failed_results": 0,
+        "log": "results/fedora-nats-migration-diagnostic-136/tests.log",
+        "log_sha256": "31c71f1ce2a4f897c61e43f783338602b4d621a501f250f391281df411e12362"
+      },
+      "leap": {
+        "exit_code": 0,
+        "passed_results": 100,
+        "failed_results": 0,
+        "log": "results/leap-nats-migration-diagnostic-136/tests.log",
+        "log_sha256": "815036f91fb6f5ae9bd832e6fba112d369b96521600bf4286e21596025889154"
+      },
+      "el10": {
+        "exit_code": 0,
+        "passed_results": 100,
+        "failed_results": 0,
+        "log": "results/el10-nats-migration-diagnostic-136/tests.log",
+        "log_sha256": "e67ef38e505dd5a19b1d700c45760999c3120942500cd46f99ab3f017a8cd4f1"
+      }
+    },
+    "result": "100 race repetitions per target passed. Existing full-matrix failure remains unrooted; captured error logs did not trigger."
+  },
+  "combined_142": {
+    "source": "work/nats-combined-142",
+    "server": {
+      "fedora": {
+        "exit_code": 0,
+        "passed_results": 81,
+        "failed_results": 0,
+        "log": "results/fedora-nats-combined-142-server/tests.log",
+        "log_sha256": "7ee374bb8e5921ed7c8e59b5ac6ef6bd9358117fdabe17746a3dfdbb31fa1dc9"
+      },
+      "leap": {
+        "exit_code": 0,
+        "passed_results": 81,
+        "failed_results": 0,
+        "log": "results/leap-nats-combined-142-server/tests.log",
+        "log_sha256": "ce86f9ad769b6d0fe8cb96db8dddc923b1ca31436b448e5533e20c31fa1a93ce"
+      },
+      "el10": {
+        "exit_code": 0,
+        "passed_results": 81,
+        "failed_results": 0,
+        "log": "results/el10-nats-combined-142-server/tests.log",
+        "log_sha256": "4f417e567a07b78d6ede88d348e08004cee2efe13dc736301901937a689a26d0"
+      }
+    },
+    "ocsp": {
+      "fedora": {
+        "exit_code": 0,
+        "passed_results": 50,
+        "failed_results": 0,
+        "log": "results/fedora-nats-combined-142-test/tests.log",
+        "log_sha256": "9d87aaadbebcf89f06b8ee9a6952d2f66af2d435792041e725dd013313a7af3e"
+      },
+      "leap": {
+        "exit_code": 0,
+        "passed_results": 50,
+        "failed_results": 0,
+        "log": "results/leap-nats-combined-142-test/tests.log",
+        "log_sha256": "2d37e9c78c98de8ba439673bbeab9e4ff716fbad2794e6ab59fbee4742140414"
+      },
+      "el10": {
+        "exit_code": 0,
+        "passed_results": 50,
+        "failed_results": 0,
+        "log": "results/el10-nats-combined-142-test/tests.log",
+        "log_sha256": "caac7bc4f49adf13d496c1d83c3dd18cb5ae28cb281d5fa82a7dcc6957c8d5d3"
+      }
+    },
+    "scope": "Combined nine fixes, unchanged audit/migration assertions with failure-only diagnostic capture, and sparse resource observations outside the measured operation. No full RPM qualification yet."
+  },
+  "remaining_unrooted": [
+    "TestJetStreamClusterCreateResponseAdvisoriesHaveSubject: full candidate24 saw seven advisories instead of six; isolated repetitions pass.",
+    "TestMQTTTransferSessionStreamsToMuxed: full candidate24 failed session restoration; isolated repetitions pass.",
+    "TestNoRaceJetStreamSparseConsumers/MemoryStore: full candidate24 exceeded its unchanged 500ms bound; three fresh complete profiled runs pass."
+  ],
+  "candidate25": "evidence/nats-candidate25-qualification-20261006.json",
+  "negative_143": {
+    "retained": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "log": "results/fedora-nats-negative-143-retained/tests.log",
+      "sha256": "0a725052baa816baaea3680cb953248e4920e3017f36299573fc4f99b11eb637"
+    },
+    "queues": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "log": "results/fedora-nats-negative-143-queues/tests.log",
+      "sha256": "3a97d31eca4ea025c4207a5aef3c48a046800683cd350d2f5e3765f0cb09ace7"
+    }
+  },
+  "candidate26": "evidence/nats-candidate26-qualification-20261006.json"
+}
