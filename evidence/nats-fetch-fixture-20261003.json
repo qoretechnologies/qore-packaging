@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-03",
+  "status": "Focused and related tests qualified; full NATS RPM pending.",
+  "root_cause": "nats.go Subscription.Fetch first issues no_wait=true and returns any collected messages without error when the server reports no further immediately available messages. On the deliberately unbalanced cluster the consumer can lag behind publication acknowledgements. This is an allowed partial batch, not lost data.",
+  "change": "Use Subscription.FetchBatch, which issues an expiring request without no_wait and delivers via a channel until completion. Retain the one-second budget, exact 100-message requirement, error checks and all subsequent state/acknowledgement assertions.",
+  "tests": {
+    "nats-fetch-completion-baseline-1": {
+      "exit_code": 1,
+      "pass": 41,
+      "fail": 59
+    },
+    "nats-fetch-completion-fixed-1": {
+      "exit_code": 0,
+      "pass": 100,
+      "fail": 0
+    },
+    "nats-fetch-completion-fedora-matrix-1": {
+      "exit_code": 0,
+      "pass": 20,
+      "fail": 0
+    },
+    "nats-fetch-completion-leap-matrix-1": {
+      "exit_code": 0,
+      "pass": 20,
+      "fail": 0
+    },
+    "nats-fetch-completion-el10-matrix-1": {
+      "exit_code": 0,
+      "pass": 20,
+      "fail": 0
+    }
+  },
+  "sha256": {
+    "results/nats-fetch-completion-baseline-1/status.json": "f213e79127b6bfda1fadda76816bcfdc01018d44a961210b734f88d960b3eabf",
+    "results/nats-fetch-completion-baseline-1/tests.log": "9f3534b87aa0320be6ccc7ff74a4bb1eeca9fabb885274bbb541fce96081d7f3",
+    "results/nats-fetch-completion-fixed-1/status.json": "634873a1ac023f40bde7acb7cf87e6afc49a772c3fc2ea104ae8f6f9ff10bbe1",
+    "results/nats-fetch-completion-fixed-1/tests.log": "f2481432d31f2f3f8348e91976076aa12c309f2fe2e7f1aca9557327240b5040",
+    "results/nats-fetch-completion-fedora-matrix-1/status.json": "2967cc7bf5fd31fa0d3d7e1ed7d84038b64765acea715984a6a6cdfbe185ebc2",
+    "results/nats-fetch-completion-fedora-matrix-1/tests.log": "f9b450bba8732bb04df77762bf185aadf38b1c8b79af7477f6441dcc49225113",
+    "results/nats-fetch-completion-leap-matrix-1/status.json": "045d8e667a40e25276f5b957c96245af54704466d946016b45c9d401497ea4ca",
+    "results/nats-fetch-completion-leap-matrix-1/tests.log": "875bab2a40aa48356ceefa3d4b69f9e438dab493eaa3c8a38217faa2cad0451b",
+    "results/nats-fetch-completion-el10-matrix-1/status.json": "6b30c91a4817ba04e8cb4a7785eaa7ba9206f90f5e0f82d132a4735149bd5d05",
+    "results/nats-fetch-completion-el10-matrix-1/tests.log": "1ab091a5c7a0e52f76b2d7803366e7e7837a420320e0e6520f2a4d0454bdb727",
+    "dependencies/nats-server-fetch-tests.patch": "0f2e68fe6f042593ebe0938aeedce11103248e83be7015f083f3b03b28fc7728"
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "source": "work/nats-prepared-26/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "target": "el10",
+      "name": "el10-nats-stall-negative-156-minimum",
+      "count": 1,
+      "race": true,
+      "pattern": "^TestClientProducerStallBudgets$/^minimum$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stall-155/client_test.go": "server/client_test.go",
+        "work/nats-stall-negative-156/minimum-client.go": "server/client.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-stall-negative-156-budget",
+      "count": 1,
+      "race": true,
+      "pattern": "^TestClientProducerStallBudgets$/^remaining-budget$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stall-155/client_test.go": "server/client_test.go",
+        "work/nats-stall-negative-156/budget-client.go": "server/client.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-stall-negative-156-release",
+      "count": 1,
+      "race": true,
+      "pattern": "^TestClientProducerStallBudgets$/^released-before-deadline$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stall-155/client_test.go": "server/client_test.go",
+        "work/nats-stall-negative-156/release-client.go": "server/client.go"
+      }
+    },
+    {
+      "target": "fedora",
+      "name": "fedora-nats-stall-negative-156-roundtrip",
+      "count": 1,
+      "race": false,
+      "pattern": "^TestNoRaceProducerStallLimits$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stall-negative-156/latency-norace_2_test.go": "server/norace_2_test.go"
+      }
+    },
+    {
+      "target": "leap",
+      "name": "leap-nats-stall-negative-156-roundtrip",
+      "count": 1,
+      "race": false,
+      "pattern": "^TestNoRaceProducerStallLimits$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stall-negative-156/latency-norace_2_test.go": "server/norace_2_test.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-stall-negative-156-roundtrip",
+      "count": 1,
+      "race": false,
+      "pattern": "^TestNoRaceProducerStallLimits$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stall-negative-156/latency-norace_2_test.go": "server/norace_2_test.go"
+      }
+    }
+  ]
+}

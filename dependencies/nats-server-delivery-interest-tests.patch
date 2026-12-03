@@ -1,0 +1,52 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe delivery-subject propagation and validate every snapshot chunk.
+--- a/server/jetstream_cluster_2_test.go
++++ b/server/jetstream_cluster_2_test.go
+@@ -5197,6 +5197,26 @@
+ 			t.Fatalf("Got an unexpected error response: %+v", resresp.Error)
+ 		}
+ 
++		// The restore response travels on the API route. Its new delivery
++		// subject must also reach this client's account route before chunks.
++		interest := make(chan bool, 2)
++		list := s.GlobalAccount().sl
++		require_NoError(t, list.RegisterNotification(resresp.DeliverSubject, interest))
++		defer list.ClearNotification(resresp.DeliverSubject, interest)
++		timer := time.NewTimer(time.Second)
++		defer timer.Stop()
++	ready:
++		for {
++			select {
++			case present := <-interest:
++				if present {
++					break ready
++				}
++			case <-timer.C:
++				t.Fatal("restore delivery interest did not reach the client server")
++			}
++		}
++
+ 		// Send our snapshot back in to restore the stream.
+ 		// Can be any size message.
+ 		var chunk [1024]byte
+@@ -5205,7 +5225,8 @@
+ 			if err != nil {
+ 				break
+ 			}
+-			nc.Request(resresp.DeliverSubject, chunk[:n], time.Second)
++			_, err = nc.Request(resresp.DeliverSubject, chunk[:n], time.Second)
++			require_NoError(t, err)
+ 		}
+ 		rmsg, err = nc.Request(resresp.DeliverSubject, nil, time.Second)
+ 		if err != nil {
+--- a/server/jetstream_batching_test.go
++++ b/server/jetstream_batching_test.go
+@@ -3950,6 +3950,8 @@
+ 		})
+ 		require_NoError(t, err)
+ 
++		awaitStreamRouteInterest(t, c, nc, "TEST")
++
+ 		inbox := nats.NewInbox()
+ 		sub, err := nc.SubscribeSync(fmt.Sprintf("%s.>", inbox))
+ 		require_NoError(t, err)

@@ -1,0 +1,539 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-05",
+  "status": "Candidate21 assembled with 49 zero-fuzz patches; all final focused controls and 21 packaging tests pass. Full RPM matrix is running on all three distributions; installed/C-client handoff is gated on success.",
+  "candidate20_review": "evidence/nats-candidate20-review-20261005.json",
+  "changes": {
+    "consumer_storage": {
+      "source": "work/nats-storage-33",
+      "root_cause": "writeState clears dirty before the disk write. Stop previously skipped joining clean in-flight writes, and its dirty-write join used a 100 ms polling deadline. Concurrent Stop could also return before the first call finished.",
+      "fix": "Capture final state; join a worker completion channel; serialize concurrent Stop results; retain write failures. Initialize/capture completion and quit channels before publishing the consumer, and join the writer before deletion.",
+      "controls": [
+        "results/nats-storage-fedora-negative-27",
+        "results/nats-storage-fedora-fixed-27"
+      ],
+      "qualification": "New regressions and original delivered/ack updates pass 20 repetitions on each distribution: 1020 terminal top-level/subtest results per target.",
+      "discarded_probe": "work/nats-storage-25 initially put the process-wide access-time service inside synctest, whose external shutdown channel prevented durable blocking. SIGQUIT stacks record the fixture mistake. The corrected regression registers that service outside the synctest bubble."
+    },
+    "cluster_fixtures": {
+      "source": "work/nats-fixtures-26",
+      "fix": "Account-route barriers after creation; isolate the stale health-check assignment snapshot from asynchronous deletion; close all clients in three leaf isolation fixtures.",
+      "qualification": "180 passing top-level/subtest results per distribution under the race detector. Lifetime control detects 12 leaked connections with the original fixtures and none after cleanup.",
+      "limits": "The lifetime control proves a matching reconnect leak; the original unexpected HA connection was not individually tagged."
+    },
+    "rss": {
+      "source": "work/nats-pse-41",
+      "root_cause": "The kernel stat RSS value uses batched counters; ps RSS uses status summed counters. A Python-only CPU-affinity control retains identical pages while stat underreports by over 6 MiB.",
+      "fix": "Read and validate VmRSS/VmSize from status. Preserve the original one-MiB integration comparison threshold.",
+      "control": "results/nats-rss-kernel-control-20261005.json",
+      "sources": [
+        "https://raw.githubusercontent.com/torvalds/linux/master/fs/proc/array.c",
+        "https://raw.githubusercontent.com/torvalds/linux/master/fs/proc/task_mmu.c",
+        "https://raw.githubusercontent.com/procps-ng/procps/master/src/ps/output.c",
+        "https://docs.kernel.org/filesystems/proc.html"
+      ],
+      "qualification": "Final source41 passes 100 complete race-enabled PSE repetitions per distribution (2600 terminal results each). The split test package cross-compiles for Darwin, FreeBSD and Windows amd64 with CGO disabled. CPU runtime calculation is unchanged; exact interval-counter cases replace an invalid comparison against ps lifetime CPU.",
+      "discarded_probe": "Changing GC placement alone did not fix the counter discrepancy (work/nats-measurement-28). Do not ship that proposal."
+    },
+    "performance": {
+      "source": "work/nats-performance-47",
+      "fix": "Use calibrated Go benchmarks for deletion and reverse-walk costs, retaining five million sequence advances, one million deletions, the 100x consumer threshold and original reverse-walk improvement factors.",
+      "qualification": "Final source47 passes three runs of both tests per distribution. Final-source49 slow deletion and reverse-walk controls fail the original thresholds; a deliberately injected benchmark error fails its enclosing test.",
+      "negative_controls": "work/nats-performance-control-49"
+    },
+    "ocsp_cache": {
+      "source": "work/nats-ocsp-44",
+      "fix": "Observe the existing successful atomic-save diagnostic before checking cache contents and growth, instead of assuming two timer ticks completed persistence.",
+      "qualification": "All OCSP tests pass with the race detector on all three distributions (123 terminal results per target); earlier cache-only checks pass ten repetitions per target."
+    },
+    "ocsp_timeouts": {
+      "source": "work/nats-ocsp-44",
+      "finding": "Affected fixtures allow five seconds for TLS on the server but default to a two-second NATS client deadline encompassing certificate-loading callbacks and the handshake.",
+      "controls": "A real-TLS net.Pipe/synctest control compares 1, 3 and 6 second certificate-loading delays against the original and aligned client budgets. Both accept 1 second; only the aligned client accepts 3; both reject 6 because the server retains its five-second limit. Twenty race-enabled repetitions pass per distribution (140 terminal results each). Certificate verification uses real fixture roots and the real test date; network deadlines use virtual time.",
+      "proposal": "Align only these fixture client budgets with the configured TLS budget plus the ordinary NATS protocol exchange; server/production timeouts unchanged.",
+      "limits": "Natural failures did not recur in focused, complete-package, or five-repeat disk-backed controls. No original stack was captured, so exact scheduling/stall site remains unproven."
+    },
+    "consumer_move": {
+      "source": "work/nats-move-48",
+      "finding": "Stream update returns before the separate moved-consumer leader initialization. A state-only query can even return the preserved assignment state before the destination becomes leader. The fixture must observe completed leader startup before asserting migration.",
+      "fix": "Observe the existing consumer-leader startup diagnostic and join that exact startup generation. Assert destination leadership and the unchanged acknowledgement floor. No production scheduling or protocol deadline changes.",
+      "controls": "On all three distributions, a controlled pause before the destination leader notice allows the original state-only assertion to finish prematurely. The added destination-leadership assertion detects that gap. The completion-aware fixture passes ten paused-startup repetitions and ten repetitions of both related scale tests per target.",
+      "limits": "The original natural ConsumerInfo deadline failure has not recurred in isolation; no original stack proves its precise scheduling site. The controlled ordering test proves the missing completion precondition, not the original exact stall."
+    }
+  },
+  "tests": {
+    "nats-storage-el10-final-33": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 1020,
+      "fail": 0,
+      "log_sha256": "952f514bfd6bc3866a22d4dd724dd73e15cb659641524ea35f6c530e0b566c2f",
+      "status_sha256": "02dd145a41b5bf6f5e332d63f157fa5448ae6aeaf53696ea6cffad61c8d9ab88"
+    },
+    "nats-storage-fedora-final-33": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 1020,
+      "fail": 0,
+      "log_sha256": "2ced8a61d497375f930b4b6898a7ae2665b13b544df2fe3959a98599b1939556",
+      "status_sha256": "a7144f9e0186ba29899d50cd018cdd36cfc2815feb76f67aed8ed43b01b86346"
+    },
+    "nats-storage-leap-final-33": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 1020,
+      "fail": 0,
+      "log_sha256": "bc86c26f73914812fc88fca7b5aaa7d62452c155175d72fd421ae9cec5536ebd",
+      "status_sha256": "5e11983ccbb514ef688ff916ad0359d436298419a9b5b29a6c4ea89394e32d4e"
+    },
+    "nats-fixtures-el10-readiness-26": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 180,
+      "fail": 0,
+      "log_sha256": "df37e7fb22a743843fdec1ed61bc6d9af476f0ae7a44ef8f3f13e8d9c6e86fc5",
+      "status_sha256": "c4d2029aaf25ce99c2d08645183157359f7fc0da2dc1b10d25a2f5e36c89115f"
+    },
+    "nats-fixtures-fedora-lifetimes-fixed-26": {
+      "exit_code": 0,
+      "pass": 9,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-fixtures-fedora-lifetimes-negative-26": {
+      "exit_code": 1,
+      "pass": 0,
+      "fail": 9,
+      "race_reports": 0
+    },
+    "nats-fixtures-fedora-readiness-26": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 180,
+      "fail": 0,
+      "log_sha256": "b49b14236526adaa8c7657373f04143c1a2a47b91eb8a11a4a536fda587ba78f",
+      "status_sha256": "69286e780b0cc1c8d2564c09bf88ec1b3b2c57bba47e2b8124d807f5d44a8b83"
+    },
+    "nats-fixtures-leap-readiness-26": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 180,
+      "fail": 0,
+      "log_sha256": "9d76550701e7004d98f1abd9ab621be739c99243e9e9f0fc5f3d06ce19517b04",
+      "status_sha256": "42aea7731e466f769e63796afa0f7e8f113bdf893727e2da2dbfd01c7665d1c6"
+    },
+    "nats-pse-el10-runtime-31": {
+      "exit_code": 0,
+      "pass": 3600,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-pse-fedora-runtime-31": {
+      "exit_code": 0,
+      "pass": 3600,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-pse-leap-runtime-31": {
+      "exit_code": 0,
+      "pass": 3600,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-pse-el10-race-37": {
+      "exit_code": 1,
+      "pass": 361,
+      "fail": 19,
+      "race_reports": 0
+    },
+    "nats-pse-fedora-race-37": {
+      "exit_code": 1,
+      "pass": 363,
+      "fail": 17,
+      "race_reports": 0
+    },
+    "nats-pse-leap-race-37": {
+      "exit_code": 1,
+      "pass": 362,
+      "fail": 18,
+      "race_reports": 0
+    },
+    "nats-performance-el10-calibrated-35": {
+      "exit_code": 0,
+      "pass": 6,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-performance-fedora-calibrated-35": {
+      "exit_code": 0,
+      "pass": 6,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-performance-leap-calibrated-35": {
+      "exit_code": 0,
+      "pass": 6,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-performance-leap-delete-negative-36": {
+      "exit_code": 1,
+      "pass": 0,
+      "fail": 1,
+      "race_reports": 0
+    },
+    "nats-performance-leap-reverse-negative-36": {
+      "exit_code": 1,
+      "pass": 0,
+      "fail": 1,
+      "race_reports": 0
+    },
+    "nats-ocsp-el10-save-32": {
+      "exit_code": 0,
+      "pass": 20,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-ocsp-fedora-save-32": {
+      "exit_code": 0,
+      "pass": 20,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-ocsp-leap-save-32": {
+      "exit_code": 0,
+      "pass": 20,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-ocsp-el10-full-diagnostic-32": {
+      "exit_code": 0,
+      "pass": 526,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-ocsp-fedora-full-diagnostic-32": {
+      "exit_code": 0,
+      "pass": 526,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-ocsp-leap-full-diagnostic-32": {
+      "exit_code": 0,
+      "pass": 526,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-ocsp-el10-disk-diagnostic-38": {
+      "exit_code": 0,
+      "pass": 100,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-ocsp-fedora-disk-diagnostic-38": {
+      "exit_code": 0,
+      "pass": 100,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-ocsp-leap-disk-diagnostic-38": {
+      "exit_code": 0,
+      "pass": 100,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-move-leap-baseline-34": {
+      "exit_code": 0,
+      "pass": 30,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-move-leap-storage-fixed-34": {
+      "exit_code": 0,
+      "pass": 30,
+      "fail": 0,
+      "race_reports": 0
+    },
+    "nats-pse-fedora-complete-41": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 2600,
+      "fail": 0,
+      "log_sha256": "d8bed3d54d0ed19d5adecb376ab9cf705c5bd379079ee1ac3fe84429da185823",
+      "status_sha256": "8c0a27a97f76d62e09a07158fd598b537c0be769c0e240d25a37ebba65c7041e"
+    },
+    "nats-performance-fedora-checked-47": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 6,
+      "fail": 0,
+      "log_sha256": "b5a988ed6187dd031925d9d5e7e11da0d44cc0021b5ac0e614616df2013b74c0",
+      "status_sha256": "a5fdf3623e7923011314513ce78dbb8f8712470f20cace26c934b2c1ae9cfc4e"
+    },
+    "nats-ocsp-fedora-all-44": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 123,
+      "fail": 0,
+      "log_sha256": "e1144cd77d05706eeee2ae689406d1ade73144589d219b29289c97e04411054c",
+      "status_sha256": "70cef88242c2fafc895008f6064df6b6f9170b731e1f96e555a906c93b82e8a1"
+    },
+    "nats-ocsp-fedora-bounds-44": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 140,
+      "fail": 0,
+      "log_sha256": "a72f370503eacba1bfb7e966424a0e3665ba8c68eacd68cd109fe1e927f48bd8",
+      "status_sha256": "afc3da1c69e39b8c190e2f29b2528129d9a524ab2b99e30db0689ee18e2ddddc"
+    },
+    "nats-move-fedora-completion-control-48": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 10,
+      "fail": 0,
+      "log_sha256": "fb7b116b05e08cb44a0a73bb1f02fd52ad59860c8202d66ab6df6b9bac827e12",
+      "status_sha256": "3886d6a4aed4536af2e79dc21774e0efecfe4e50698cd154939465b1f8850b6d"
+    },
+    "nats-move-fedora-broader-48": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 20,
+      "fail": 0,
+      "log_sha256": "f476e0c2abf0cd0f42d93a2a94ef24548dcf1b48b1d09fbe962f546e1685af91",
+      "status_sha256": "81d30c7f32a5c66c5bd9e5bb38d94f766cebb0f355ba27a323de8564d10a63c5"
+    },
+    "nats-move-fedora-original-control-48": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "pass": 0,
+      "fail": 1,
+      "log_sha256": "f8f2024cf7f06f3001b02ecafed0c57770b392def32a93e2ac4819f2ac948368",
+      "status_sha256": "800d998be6bb7cf38e148ef600b5503c02192b26241bdb3eece92805e4e54e85"
+    },
+    "nats-pse-leap-complete-41": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 2600,
+      "fail": 0,
+      "log_sha256": "f4ed119f7b81c5b46e086a1f85518d76c09c3243ffa636f0a4db5aec5de434fa",
+      "status_sha256": "207f941da2ae2a689170832d7637a049f00d832d79e9f8f310f09ea124ff47f4"
+    },
+    "nats-performance-leap-checked-47": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 6,
+      "fail": 0,
+      "log_sha256": "06e59674a8fe482062728c1ca01a7a66a09a085a659fddd8c9f61416421da3e7",
+      "status_sha256": "a09b98c118a6b70b45c65ffa2c9b45f0325b8240002d88a001830a263d545fe1"
+    },
+    "nats-ocsp-leap-all-44": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 123,
+      "fail": 0,
+      "log_sha256": "6da75b63ba22faa73bb3f38a509f7cc5da49da9266aecaa0927aa1e1cc03ace0",
+      "status_sha256": "5700d09a67c38a471a0c12892b86a01f8a34c11c9568b4830a60a7f05e04c159"
+    },
+    "nats-ocsp-leap-bounds-44": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 140,
+      "fail": 0,
+      "log_sha256": "d9844dd49deb914fc36a96f5b23bb198d191a7c173ef7232c6707b3fc839bedb",
+      "status_sha256": "bfd5354319f1761cfc2b977fd7508684f2676e2f179a4e32ce8a07ece9a2524c"
+    },
+    "nats-move-leap-completion-control-48": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 10,
+      "fail": 0,
+      "log_sha256": "f1819f04a13060698d6b1a98df2c60aa93c48219a6b4a60ee139721c48c72b2d",
+      "status_sha256": "0b8b6ebf162b134de2eb7c7a707a98606d1be072d34e2427a99b4eb96fb30618"
+    },
+    "nats-move-leap-broader-48": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 20,
+      "fail": 0,
+      "log_sha256": "c9aa675ea1a2f2d4c73a2bbfb0a3b3583b1e1994cf1a5466a2b991f45381ac46",
+      "status_sha256": "1b158047a929e80f7ccd4ad27f4cd476f11249b3a3eb0a04c3f7603feb0dd30f"
+    },
+    "nats-move-leap-original-control-48": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "pass": 0,
+      "fail": 1,
+      "log_sha256": "b4898c0ef2001ef99f95a7b195f3cfc426eac22c62c7d4946eb69f1e0a6fdca7",
+      "status_sha256": "1d20ee2abaddf651fb75ca60efbd585bd6b98158b0dc960b61d10157a0a5dc1b"
+    },
+    "nats-pse-el10-complete-41": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 2600,
+      "fail": 0,
+      "log_sha256": "4a009fc9a636250a78262469e14800f1e77a0d283b67d53199babe36cc0ee5cd",
+      "status_sha256": "ae29316f68a445360f8a81af323e575c7402d8191049d631bdd50c0eb375b470"
+    },
+    "nats-performance-el10-checked-47": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 6,
+      "fail": 0,
+      "log_sha256": "10a7f4fbc64219933876cb490e3d660e7b1008de685d17f888ac0ca8a988f732",
+      "status_sha256": "3fe31154f4bfa3f81af7a8fe9f18a9eb88001728a94d6971b9ea2a517d91ca85"
+    },
+    "nats-ocsp-el10-all-44": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 123,
+      "fail": 0,
+      "log_sha256": "73227e6cabe9967e23eafbd8a01caaa12ed987436ef281b4a4416abb6982be7d",
+      "status_sha256": "b2f24db09502230e1dfdfab759079768027e6115b05c2bf216bde8836290392e"
+    },
+    "nats-ocsp-el10-bounds-44": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 140,
+      "fail": 0,
+      "log_sha256": "b2ba6a89ee9a2a678afda393a8c6e758b42f30859f1e010f2ccdfbea26f006af",
+      "status_sha256": "ccce00734665e56b488bc7590f6eaf71ac2bc252c40520cfc1317bb2f9f0866e"
+    },
+    "nats-move-el10-completion-control-48": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 10,
+      "fail": 0,
+      "log_sha256": "3aa8ed1d178787923e1f77f1763ccd66f58f60a3f01cb3352bcc257b031ca43c",
+      "status_sha256": "dbfa5e520e36ed96f04b2ed5bd6c9ce92c4c5b8bde0dcc78dc7fc855a14756d2"
+    },
+    "nats-move-el10-broader-48": {
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "pass": 20,
+      "fail": 0,
+      "log_sha256": "1a7268c6d559edae32ac1173c763a4c28a9fab88464a60efa63bdecbbc9e3107",
+      "status_sha256": "e5d5f9102a06465fec8a7bf5efd83c41de509b23f2c74bcdaf89c9e4f295fb47"
+    },
+    "nats-move-el10-original-control-48": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "pass": 0,
+      "fail": 1,
+      "log_sha256": "dbaf330171c029a96e7249eb0f628c1c39a8b52cb997754221c46a1ec9905102",
+      "status_sha256": "ed7e16ff4c4bb70c2b626c9fb026df3ffc50b74ac6df192ae00e661cf17e6238"
+    },
+    "nats-performance-leap-delete-negative-49": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "pass": 0,
+      "fail": 1,
+      "log_sha256": "b02fed2af132bd051e0d127186bceaa287cb9564b2150c2d7306d49882e09f24",
+      "status_sha256": "5b04e51451ffd405e1ca37d005d351c4ac174fcb368e1b025683a27127606a7a"
+    },
+    "nats-performance-leap-reverse-negative-49": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "pass": 0,
+      "fail": 1,
+      "log_sha256": "899681d704f3c8e2f846733bbf5f6f6e8d0780ec76bd18993c23a16db0a87c74",
+      "status_sha256": "16669c9098617177db6ce495825f754b870c657df34e8eee669df1aae8cb932f"
+    },
+    "nats-performance-leap-error-negative-49": {
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "pass": 0,
+      "fail": 1,
+      "log_sha256": "2d54e82ebd1a8bea881c21b35aaa9cb2e52b82b1566a7e402911f8baab9f21b7",
+      "status_sha256": "cb890375ebebfd1d7a6b4f537f5931fbdf80545d712dffd6043799ffc7832eb9"
+    }
+  },
+  "sha256": {
+    "results/nats-storage-el10-final-33/status.json": "02dd145a41b5bf6f5e332d63f157fa5448ae6aeaf53696ea6cffad61c8d9ab88",
+    "results/nats-storage-el10-final-33/tests.log": "952f514bfd6bc3866a22d4dd724dd73e15cb659641524ea35f6c530e0b566c2f",
+    "results/nats-storage-fedora-final-33/status.json": "a7144f9e0186ba29899d50cd018cdd36cfc2815feb76f67aed8ed43b01b86346",
+    "results/nats-storage-fedora-final-33/tests.log": "2ced8a61d497375f930b4b6898a7ae2665b13b544df2fe3959a98599b1939556",
+    "results/nats-storage-leap-final-33/status.json": "5e11983ccbb514ef688ff916ad0359d436298419a9b5b29a6c4ea89394e32d4e",
+    "results/nats-storage-leap-final-33/tests.log": "bc86c26f73914812fc88fca7b5aaa7d62452c155175d72fd421ae9cec5536ebd",
+    "results/nats-fixtures-el10-readiness-26/status.json": "c4d2029aaf25ce99c2d08645183157359f7fc0da2dc1b10d25a2f5e36c89115f",
+    "results/nats-fixtures-el10-readiness-26/tests.log": "df37e7fb22a743843fdec1ed61bc6d9af476f0ae7a44ef8f3f13e8d9c6e86fc5",
+    "results/nats-fixtures-fedora-lifetimes-fixed-26/status.json": "b059d94acfa065cc93098d7469dd55dfbcd9086553292647a2d85a7df11767bc",
+    "results/nats-fixtures-fedora-lifetimes-fixed-26/tests.log": "58f536119f24e5b34badab5d5b5598b301c8542c118210d768a258c09a68c58e",
+    "results/nats-fixtures-fedora-lifetimes-negative-26/status.json": "f397af14aa9a5e1ae6919c7b31683acffc94ffbe6c88682df596b2b3fc68a75e",
+    "results/nats-fixtures-fedora-lifetimes-negative-26/tests.log": "5d52e43730b09f8287aebe00c716fca78d16aa535b1447b06ea73ae8db60fb0f",
+    "results/nats-fixtures-fedora-readiness-26/status.json": "69286e780b0cc1c8d2564c09bf88ec1b3b2c57bba47e2b8124d807f5d44a8b83",
+    "results/nats-fixtures-fedora-readiness-26/tests.log": "b49b14236526adaa8c7657373f04143c1a2a47b91eb8a11a4a536fda587ba78f",
+    "results/nats-fixtures-leap-readiness-26/status.json": "42aea7731e466f769e63796afa0f7e8f113bdf893727e2da2dbfd01c7665d1c6",
+    "results/nats-fixtures-leap-readiness-26/tests.log": "9d76550701e7004d98f1abd9ab621be739c99243e9e9f0fc5f3d06ce19517b04",
+    "results/nats-pse-el10-runtime-31/status.json": "44d9646c6bb489c2bff8d4cf22ce7c0468b85bf1c70e43d9423f71dfdb3c6bd3",
+    "results/nats-pse-el10-runtime-31/tests.log": "367368c159f003629be8a3f7628f960e2efac0ccea84a826599912dd416e6b01",
+    "results/nats-pse-fedora-runtime-31/status.json": "a2edac4c9208dc77423cf5ca29f28832e33d698206e5378cc57e0cd80a01093b",
+    "results/nats-pse-fedora-runtime-31/tests.log": "41d3aea454b8bb5e69b581939ec20314ecc12579ad4e42764e9778df36dbfe0c",
+    "results/nats-pse-leap-runtime-31/status.json": "5a02f4a506b90a1f5386e3f358113ac016bb89729e5524f889a41ed492aed71e",
+    "results/nats-pse-leap-runtime-31/tests.log": "50c96025038dce5a0bfd085b987fd5e7a03fb18fec698f71eab2806c142233af",
+    "results/nats-pse-el10-race-37/status.json": "4e40574bb81956c7018a348ca3dd24d822f9c710ed363c64330b3575eda08212",
+    "results/nats-pse-el10-race-37/tests.log": "299ec30dfe973f12a80c308f3aaad7be7757bf7c7707d68738c65ced4b8be3cd",
+    "results/nats-pse-fedora-race-37/status.json": "b301684dc9749a3051d11258cc506e9dfb20319ca6163735f0581102146f7248",
+    "results/nats-pse-fedora-race-37/tests.log": "a60d3ae8814d9e5788ef315e09830d9db10aa294b2c1a649c065d4ea3b910e6b",
+    "results/nats-pse-leap-race-37/status.json": "d41d10176e0376fc9651fea6fec43e386e392ebc6c8469622cb1f138e06aee27",
+    "results/nats-pse-leap-race-37/tests.log": "1eaf8b5adfe3071040863822efc597750fee00c252156928a9a8d0da26c8faa0",
+    "results/nats-performance-el10-calibrated-35/status.json": "f8ad0c61d0e8cf336c23780281b30a3daa124a522697ced28b360fa003a68b7c",
+    "results/nats-performance-el10-calibrated-35/tests.log": "6a00065480ef7bf076c867a2a9d2333923fe80c527444a15765d47e75beb4d87",
+    "results/nats-performance-fedora-calibrated-35/status.json": "a41c8048ca091e4496426fb07d0249b7787c9bb3a5d8487fc872afa593b844ed",
+    "results/nats-performance-fedora-calibrated-35/tests.log": "d84160a6c7dafc29d12f2c153b423f24899e2f24c71385d39fae2b069d948162",
+    "results/nats-performance-leap-calibrated-35/status.json": "c0011787af77f7f7213ff28b15c739ddf202bbff97d38dfd4d46798839d01704",
+    "results/nats-performance-leap-calibrated-35/tests.log": "3f22a3b42dc7758c356ae6d4eaa00e6e6f44e4278e3f97727e181b3041df99dd",
+    "results/nats-performance-leap-delete-negative-36/status.json": "a35b654bfad581a27957e3bea9b9b99651083f44c80ecb5c0d09c4ac235d14f1",
+    "results/nats-performance-leap-delete-negative-36/tests.log": "d44cedd8cfdbcd790e1f64c056ca83a349e71d781378edb5668ac762b5a15ae0",
+    "results/nats-performance-leap-reverse-negative-36/status.json": "144ff68cb24771f065f8541c9f7438e3e58a025400c775d8ec7a64a502559783",
+    "results/nats-performance-leap-reverse-negative-36/tests.log": "cf741b8fedd4a13ef70b46c26fcc2485e601f7089b2c09aaab32b13248163846",
+    "results/nats-ocsp-el10-save-32/status.json": "3eef66558538fac14f96173ee9987980becd582ca4bb4432abfef8c3deb918ab",
+    "results/nats-ocsp-el10-save-32/tests.log": "25e175f606f3b38554053311355b8f3bcb5ff6cddb4e623589962a95ac602b7c",
+    "results/nats-ocsp-fedora-save-32/status.json": "0a8167000e5823d1067ca8e9c8e1f30c4f36d7db26b9c8942349bb607d5b5444",
+    "results/nats-ocsp-fedora-save-32/tests.log": "226aa07e79e91860578476d5d4702523117d4123f59933ea5aa3bf17c9fd578d",
+    "results/nats-ocsp-leap-save-32/status.json": "01acb065dd8b76db59e2ac7423994e46da4581184ec8c6d3c9ed88460df8dcad",
+    "results/nats-ocsp-leap-save-32/tests.log": "4a17157f5818a8eab7cb54fc613bf758c0a08b8c605effc40e35cc209903e653",
+    "results/nats-ocsp-el10-full-diagnostic-32/status.json": "2f600069aa04e01a3e59df4a3de9d1b7ff00e530d26bf103c6a694eb15f66ef0",
+    "results/nats-ocsp-el10-full-diagnostic-32/tests.log": "33064987d600e7105436a67645c16ae8132e12b372a47a01491d592c99635cf7",
+    "results/nats-ocsp-fedora-full-diagnostic-32/status.json": "85720d6cd718efe0d3e936512e62fe321536aa352e7c58375f9a3d6392d58c9e",
+    "results/nats-ocsp-fedora-full-diagnostic-32/tests.log": "0547b8e58c45124c4839c95b905bb0c51b4176db687d3ada878239e0b507a00e",
+    "results/nats-ocsp-leap-full-diagnostic-32/status.json": "968e72ddef9b40dde30cb1408fecff868744e30db70fcea6523b29e5438c1425",
+    "results/nats-ocsp-leap-full-diagnostic-32/tests.log": "5b423dc3b32c875b1c68a697e7938164d26cb204cfa79db8b4a11f4b7d3d13f0",
+    "results/nats-ocsp-el10-disk-diagnostic-38/status.json": "e44daa28809c27c71c1eeb03e8091ebbbd6303574997dc4f3c7996379c605f75",
+    "results/nats-ocsp-el10-disk-diagnostic-38/tests.log": "a3fc46ece7c5e12811ec560682e608be6d3bccb6c0e2789e118221cf23d69902",
+    "results/nats-ocsp-fedora-disk-diagnostic-38/status.json": "654c2c51f40519757fd044e98509b51c97c16bb7d5c76b64abc5cba18a576e34",
+    "results/nats-ocsp-fedora-disk-diagnostic-38/tests.log": "ee8821c5d4fe5ff0ff0e0104ada634b7011765f40c0551dc5dc532dc3c553df6",
+    "results/nats-ocsp-leap-disk-diagnostic-38/status.json": "2aa7859b62e00b3e141889932183f56467467966deb6a1888bd4c519545b99e5",
+    "results/nats-ocsp-leap-disk-diagnostic-38/tests.log": "e7f5bad5361faf147adb239e6e7227cbf8c0997b36f4c132454437a0d1ac5469",
+    "results/nats-move-leap-baseline-34/status.json": "6743bcab1751662d6e6c575ddfccf5079f3056f5a092cfb28c7063dbfe394de2",
+    "results/nats-move-leap-baseline-34/tests.log": "a1b43e02a818ce973e6effe532ef3aed8dd446c04391a27e8d4e1342f5b2bb9c",
+    "results/nats-move-leap-storage-fixed-34/status.json": "0c7ad2e5c4ef6780b1cf915b09a5a626edfe2d321911597055fec4278813ccd9",
+    "results/nats-move-leap-storage-fixed-34/tests.log": "ed39b2400d99f03df3f2cfbf42be03b935ca99e217259cbc3822ddab29a232f2",
+    "work/nats-storage-33/filestore_test.go": "caa56f50b8420417e2d7f907361a62f112229fae8955f36d85ef1c7dd2dc109e",
+    "work/nats-storage-33/filestore.go": "5e393956a14b7e0fa5263da0c55c8ca80a170c186a098b9b8ddd9c5fb25d526d",
+    "work/nats-fixtures-26/leafnode_test.go": "d108326622e1c139d12914d2b1fe054b7f9bb8b1455d62b7e83b784f022ec6ec",
+    "work/nats-fixtures-26/jetstream_cluster_1_test.go": "c4615c98460c867d0dfc2bf3bca9c22840ff1de3a083a71ec53111d63e6318c6",
+    "work/nats-fixtures-26/gateway-lifetime-control.go": "b96fd8671911a0e49c166bff29969fa2f6e7206eb2fa5e2a8b05eccab0326790",
+    "work/nats-fixtures-26/jetstream_cluster_3_test.go": "a41ae8f2857e37c33135d224e86ee0b3a8595badcc5eaa5ceeabcdfdc4742649",
+    "work/nats-pse-41/pse_test.go": "1501d5890db9109bf942efae39e51f453b556821cc8a461bac9df4c914db6106",
+    "work/nats-pse-41/pse_cpu_other_test.go": "0456e155b5048618f9cfb2eef989437faac0b46e1a5568b421018b1c4b0821ea",
+    "work/nats-pse-41/pse_linux.go": "7bd20bd62a878eb7f7ae208919a3efc5328ea4d9242dae211ed5ad90fe1e5902",
+    "work/nats-pse-41/pse_linux_test.go": "593db50618a2fb0cbc47bdda72dc28e0d8ee803a7264878abdc49f0ce1470a1d",
+    "work/nats-performance-35/norace_1_test.go": "bb6692492f49845e1f2ccb234f328951ec107ba49b2e488a00787d7244d87092",
+    "work/nats-performance-35/norace_2_test.go": "d01923ea1f52e83a059b5be88b67569bf5e5327cec2b74190a28f9f879c8e57f",
+    "work/nats-performance-control-36/consumer-linear.go": "046d7503800d358417db0ace7a297ab20a2602c4af9fa91f4024e3bd213a340a",
+    "work/nats-performance-control-36/norace-linear.go": "caa9bb21ddf4157bc8c10b0364fe95cceb33c6fea25b1330817732fd2f3cdfa0",
+    "work/nats-ocsp-40/ocsp_test.go": "77941ae4d00882dd92d4bdbef550929ce0e229c98ec98111c0f07f07856a3bd6",
+    "work/nats-ocsp-40/ocsp_peer_test.go": "55ebb6908265a2a4a9a4e39a44c6d1d598d3c83c7120525f29a6f5a832db362b",
+    "evidence/controls/nats-rss/counter-control.py": "200bbd4ab433859bed275140ab86a6b1d8fe0ee40c9cef1f472d8969d05fca14",
+    "results/nats-rss-kernel-control-20261005.json": "4634af1d9b9444001957a87ff7759c7b60cc8baddaa39efb01d9f9b3c0dcdced"
+  },
+  "remaining": [
+    "Finish exact final RSS/CPU and OCSP control qualification.",
+    "Root-cause or obtain valid completion observation for consumer move.",
+    "Run broader OCSP tests including negative authorization cases.",
+    "Register qualified patches and assemble immutable next candidate.",
+    "Run full RPM matrix, installed/artifact checks, then C-client and module packaging.",
+    "No commit, push, OBS upload or publication has occurred during this turn."
+  ]
+}

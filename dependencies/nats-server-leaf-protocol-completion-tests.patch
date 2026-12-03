@@ -1,0 +1,98 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join actual protocol completion without changing server behavior or timeouts.
+--- a/test/leafnode_test.go
++++ b/test/leafnode_test.go
+@@ -118,9 +118,7 @@
+ 
+ 	lc := createLeafConn(t, opts.LeafNode.Host, opts.LeafNode.Port)
+ 	defer lc.Close()
+-	sendProto(t, lc, "CONNECT {}\r\n")
+-	checkLeafNodeConnected(t, s)
+-
++	// setupLeaf consumes INFO and sends CONNECT exactly once.
+ 	leafSend, leafExpect := setupLeaf(t, lc, 2)
+ 
+ 	leafSend("LS+ reply\r\nPING\r\n")
+@@ -1657,6 +1655,23 @@
+ 	}
+ 	defer leafnc.Close()
+ 
++	// Negative control: local wildcard interest is true before either
++	// remote subscription exists, so the previous readiness check passes early.
++	if !acc.SubscriptionInterest("bar") {
++		t.Fatal("Missing local wildcard interest")
++	}
++	before, err := s.Leafz(&server.LeafzOptions{Account: acc.GetName(), Subscriptions: true})
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, leaf := range before.Leafs {
++		for _, subject := range leaf.Subs {
++			if subject == "bar" || subject == "*" {
++				t.Fatalf("Unexpected early remote subscription %q", subject)
++			}
++		}
++	}
++
+ 	leafsub, err := leafnc.SubscribeSync("bar")
+ 	if err != nil {
+ 		t.Fatalf("Error on subscribe: %v", err)
+@@ -1669,10 +1684,35 @@
+ 	}
+ 	leafnc.Flush()
+ 
+-	// Make sure the interest on "bar" from "sl" server makes it to the "s" server.
+-	checkSubInterest(t, s, acc.GetName(), "bar", time.Second)
+-	// Check for local interest too.
+-	checkSubInterest(t, sl, "$G", "bar", time.Second)
++	// The hub's existing local "*" subscription already matches "bar";
++	// account-wide interest cannot establish remote subscription readiness.
++	// Flush above queues both LS+ operations before this publication on the
++	// same leaf connection. Receiving it joins their processing at the hub.
++	const ready = "leaf subscriptions ready"
++	if err := leafnc.Publish("foo", []byte(ready)); err != nil {
++		t.Fatal(err)
++	}
++	for _, subscription := range []*nats.Subscription{srvsubFoo, srvsubStar} {
++		message, err := subscription.NextMsg(time.Second)
++		if err != nil || string(message.Data) != ready {
++			t.Fatalf("Leaf subscription barrier: message=%v error=%v", message, err)
++		}
++	}
++	leaves, err := s.Leafz(&server.LeafzOptions{Account: acc.GetName(), Subscriptions: true})
++	if err != nil || len(leaves.Leafs) != 1 {
++		t.Fatalf("Leaf subscription snapshot: %v, %v", leaves, err)
++	}
++	for _, required := range []string{"bar", "*"} {
++		found := false
++		for _, subject := range leaves.Leafs[0].Subs {
++			if subject == required {
++				found = true
++			}
++		}
++		if !found {
++			t.Fatalf("Remote subscription %q missing after barrier: %v", required, leaves.Leafs[0].Subs)
++		}
++	}
+ 
+ 	// Now that we know that "s" has received interest on "bar", create
+ 	// the sub on "bar" locally on "s"
+@@ -4507,3 +4547,18 @@
+ 		})
+ 	}
+ }
++
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++func TestLeafNodeDuplicateConnectProtocol(t *testing.T) {
++	s, opts := runLeafServer()
++	defer s.Shutdown()
++	lc := createLeafConn(t, opts.LeafNode.Host, opts.LeafNode.Port)
++	defer lc.Close()
++	send, expect := setupLeaf(t, lc, 1)
++	// Repeating CONNECT resends INFO and the loop-detection subscription.
++	// The split-buffer test used to leave this second batch ahead of PONG.
++	send("CONNECT {}\r\n")
++	expectNumberOfProtos(t, expect, lsubRe, 1, infoStartRe, pingRe)
++	send("PING\r\n")
++	expect(pongRe)
++}

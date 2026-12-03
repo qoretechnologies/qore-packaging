@@ -1,0 +1,50 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Diagnostic-only control; do not include in RPM sources.
+--- a/server/consumer.go
++++ b/server/consumer.go
+@@ -6828,11 +6828,9 @@
+ 	start := o.asflr
+ 	o.mu.Unlock()
+ 
+-	// Make sure we start at worst with first sequence in the stream.
+ 	state := mset.state()
+-	if start < state.FirstSeq {
+-		start = state.FirstSeq
+-	}
++	start = 0 // Diagnostic control: restore the unnecessary sequence scan.
++
+ 	stop := state.LastSeq
+ 
+ 	// Consumer's interests are ignored by default. If we should not ignore interest, unset.
+@@ -6843,31 +6841,6 @@
+ 
+ 	var rmseqs []uint64
+ 	mset.mu.RLock()
+-
+-	// If over this amount of messages to check, optimistically call to checkInterestState().
+-	// It will not always do the right thing in removing messages that lost interest, but ensures
+-	// we don't degrade performance by doing a linear scan through the whole stream.
+-	// Messages might need to expire based on limits to be cleaned up.
+-	// TODO(dlc) - Better way?
+-	const bailThresh = 100_000
+-
+-	// Check if we would be spending too much time here and defer to separate go routine.
+-	if len(mset.consumers) == 0 {
+-		mset.mu.RUnlock()
+-		mset.mu.Lock()
+-		defer mset.mu.Unlock()
+-		mset.store.Purge()
+-		var state StreamState
+-		mset.store.FastState(&state)
+-		mset.lseq = state.LastSeq
+-		// Also make sure we clear any pending acks.
+-		mset.clearAllPreAcksBelowFloor(state.FirstSeq)
+-		return
+-	} else if stop-start > bailThresh {
+-		mset.mu.RUnlock()
+-		go mset.checkInterestState()
+-		return
+-	}
+ 
+ 	mset.mu.RUnlock()
+ 	mset.mu.Lock()

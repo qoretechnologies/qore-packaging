@@ -1,0 +1,304 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/test/service_latency_test.go
++++ b/test/service_latency_test.go
+@@ -27,6 +27,7 @@
+ 	"time"
+ 
+ 	"github.com/nats-io/jwt/v2"
++	"github.com/nats-io/nats-server/v2/internal/testhelper"
+ 	"github.com/nats-io/nats-server/v2/server"
+ 	"github.com/nats-io/nats.go"
+ 	"github.com/nats-io/nkeys"
+@@ -275,6 +276,11 @@
+ 	// Listen for metrics
+ 	rsub, _ := nc.SubscribeSync("results")
+ 
++	// Join the responder and metrics subscriptions before the other client sends.
++	if err := nc.FlushTimeout(time.Second); err != nil {
++		t.Fatal(err)
++	}
++
+ 	// Requestor
+ 	nc2 := clientConnect(t, sc.clusters[0].opts[0], "bar")
+ 	defer nc2.Close()
+@@ -282,12 +288,17 @@
+ 	// Send the request.
+ 	start := time.Now()
+ 	if _, err := nc2.Request("ngs.usage", []byte("1h"), time.Second); err != nil {
+-		t.Fatalf("Expected a response")
++		t.Fatalf("Expected a response: %v", err)
+ 	}
+ 
+ 	var sl server.ServiceLatency
+-	rmsg, _ := rsub.NextMsg(time.Second)
+-	json.Unmarshal(rmsg.Data, &sl)
++	rmsg, err := rsub.NextMsg(time.Second)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := json.Unmarshal(rmsg.Data, &sl); err != nil {
++		t.Fatal(err)
++	}
+ 
+ 	checkServiceLatency(t, sl, start, serviceTime)
+ 
+@@ -302,7 +313,15 @@
+ 
+ 	start = time.Now()
+ 	if _, err := nc3.Request("ngs.usage", []byte("1h"), time.Second); err != nil {
+-		t.Fatalf("Expected a response")
++		t.Fatalf("Expected a response: %v", err)
++	}
++	rmsg, err = rsub.NextMsg(time.Second)
++	if err != nil {
++		t.Fatal(err)
++	}
++	sl = server.ServiceLatency{}
++	if err := json.Unmarshal(rmsg.Data, &sl); err != nil {
++		t.Fatal(err)
+ 	}
+ 	nc3.Close()
+ 
+@@ -1888,7 +1907,16 @@
+ 
+ // To test a bug I was seeing.
+ func TestServiceLatencyDoubleResponse(t *testing.T) {
+-	sc := createSuperCluster(t, 3, 1)
++	observed := &latencyRouteReadyLogger{Logger: &testhelper.DummyLogger{}, marker: nats.NewInbox(), ready: make(chan struct{})}
++	name := randClusterName()
++	// Existing routes cache trace flags at creation. Install the observer on
++	// the requestor's server before its route connections are created.
++	fixture := createClusterExWithCallback(t, true, 5*time.Millisecond, true, name, 3, func(s *server.Server) {
++		if s.Name() == name+"3" {
++			s.SetLogger(observed, false, true)
++		}
++	})
++	sc := &supercluster{t: t, clusters: []*cluster{fixture}}
+ 	defer sc.shutdown()
+ 
+ 	// Now add in new service export to FOO and have bar import that with tracking enabled.
+@@ -1898,26 +1926,127 @@
+ 	nc := clientConnectWithName(t, sc.clusters[0].opts[0], "foo", "service22")
+ 	defer nc.Close()
+ 
+-	// Setup responder
+-	sub, _ := nc.Subscribe("ngs.usage.*", func(msg *nats.Msg) {
+-		msg.Respond([]byte("22 msgs"))
+-		msg.Respond([]byte("boom"))
+-	})
+-	nc.Flush()
++	// Join both response writes with a protocol flush so teardown cannot hide
++	// a failure while the server processes the deliberately duplicate reply.
++	responded := make(chan error, 1)
++	sub, err := nc.Subscribe("ngs.usage.*", func(msg *nats.Msg) {
++		if err := msg.Respond([]byte("22 msgs")); err != nil {
++			responded <- err
++			return
++		}
++		if err := msg.Respond([]byte("boom")); err != nil {
++			responded <- err
++			return
++		}
++		responded <- nc.FlushTimeout(time.Second)
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
+ 	defer sub.Unsubscribe()
+ 
+-	// Listen for metrics
+-	rsub, _ := nc.SubscribeSync("latency.svc")
++	// setupLatencyTracking publishes metrics on results.
++	rsub, err := nc.SubscribeSync("results")
++	if err != nil {
++		t.Fatal(err)
++	}
+ 
+ 	// Requestor
+ 	nc2 := clientConnect(t, sc.clusters[0].opts[2], "bar")
+ 	defer nc2.Close()
+ 
+-	// Send a request
+-	if _, err := nc2.Request("ngs.usage", []byte("1h"), time.Second); err != nil {
+-		t.Fatalf("Expected a response")
+-	}
+-
+-	rsub.NextMsg(time.Second)
+-	time.Sleep(time.Second)
+-}
++	awaitLatencyRouteInterest(t, nc, sc.clusters[0].servers[2], observed)
++
++	// The first response must win and metrics must still be valid.
++	response, err := nc2.Request("ngs.usage", []byte("1h"), time.Second)
++	if err != nil {
++		t.Fatalf("Expected a response: %v", err)
++	}
++	if string(response.Data) != "22 msgs" {
++		t.Fatalf("Wrong response: %q", response.Data)
++	}
++	deadline := time.NewTimer(time.Second)
++	defer deadline.Stop()
++	select {
++	case err := <-responded:
++		if err != nil {
++			t.Fatal(err)
++		}
++	case <-deadline.C:
++		t.Fatal("duplicate response processing did not complete")
++	}
++	rmsg, err := rsub.NextMsg(time.Second)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var latency server.ServiceLatency
++	if err := json.Unmarshal(rmsg.Data, &latency); err != nil {
++		t.Fatal(err)
++	}
++	if latency.Status != 200 || latency.Responder == nil || latency.Responder.Name != "service22" {
++		t.Fatalf("Invalid response metrics: %+v", latency)
++	}
++}
++
++// A fresh subscription on the responder's connection is queued after its service
++// subscription. On the same account route, observing the marker means the prior
++// service RS+ has already been processed, even though marker parsing is not done.
++type latencyRouteReadyLogger struct {
++	server.Logger
++	marker string
++	ready  chan struct{}
++	once   sync.Once
++}
++
++func (l *latencyRouteReadyLogger) Tracef(format string, args ...any) {
++	message := fmt.Sprintf(format, args...)
++	if strings.HasSuffix(message, "<<- [RS+ FOO "+l.marker+"]") || strings.HasSuffix(message, "<<- [RS+ "+l.marker+"]") {
++		l.once.Do(func() { close(l.ready) })
++	}
++	if l.Logger != nil {
++		l.Logger.Tracef(format, args...)
++	}
++}
++func awaitLatencyRouteInterest(t *testing.T, responder *nats.Conn, ingress *server.Server, observed *latencyRouteReadyLogger) {
++	t.Helper()
++	marker, err := responder.SubscribeSync(observed.marker)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer marker.Unsubscribe()
++	if err := responder.FlushTimeout(time.Second); err != nil {
++		t.Fatal(err)
++	}
++	deadline := time.NewTimer(time.Second)
++	defer deadline.Stop()
++	select {
++	case <-observed.ready:
++	case <-deadline.C:
++		t.Fatal("responder subscription did not reach the requestor's route")
++	}
++	account, err := ingress.LookupAccount("FOO")
++	if err != nil {
++		t.Fatal(err)
++	}
++	if !account.SubscriptionInterest("ngs.usage.bar") {
++		t.Fatal("ordered marker preceded service interest")
++	}
++}
++func TestLatencyRouteReadyObserverScope(t *testing.T) {
++	observed := &latencyRouteReadyLogger{marker: "_INBOX.expected", ready: make(chan struct{})}
++	for _, message := range []string{"<<- [RS+ BAR _INBOX.expected]", "->> [RS+ FOO _INBOX.expected]", "<<- [RS- FOO _INBOX.expected]", "<<- [RS+ FOO _INBOX.other]", "<<- [RS+ FOO _INBOX.expected.extra]"} {
++		observed.Tracef("%s", message)
++	}
++	select {
++	case <-observed.ready:
++		t.Fatal("unrelated event matched")
++	default:
++	}
++	observed.Tracef("route - %s", "<<- [RS+ FOO _INBOX.expected]")
++	observed.Tracef("route - %s", "<<- [RS+ FOO _INBOX.expected]")
++	select {
++	case <-observed.ready:
++	default:
++		t.Fatal("ordered route marker was not observed")
++	}
++}
+--- a/test/ocsp_peer_test.go
++++ b/test/ocsp_peer_test.go
+@@ -2463,21 +2463,40 @@
+ 			}
+ 			content := test.config
+ 			conf := createConfFile(t, []byte(content))
+-			s, opts := RunServerWithConfig(conf)
++			observed := &ocspRejectionLogger{preserved: make(chan string, 1), rejected: make(chan string, 1)}
++			s, opts := RunServerWithConfigOverrides(conf, nil, func(s *server.Server) {
++				s.SetLogger(observed, true, false)
++			})
+ 			defer s.Shutdown()
+-			nc, err := nats.Connect(fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts...)
++			nc, err := ocspConnect(opts, fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts...)
++			if nc != nil {
++				defer nc.Close()
++			}
+ 			if test.err == nil && err != nil {
+ 				t.Errorf("Expected to connect, got %v", err)
+ 			} else if test.err != nil && err == nil {
+ 				t.Errorf("Expected error on connect")
+ 			} else if test.err != nil && err != nil {
+-				// Error on connect was expected
+-				if test.err.Error() != err.Error() {
+-					t.Errorf("Expected error %s, got: %s", test.err, err)
++				// TLS 1.3 may deliver the alert during the next read or close the
++				// socket during the client's protocol write. Verify the actual
++				// preserved-revocation decision, not the transport error text.
++				deadline := time.NewTimer(time.Duration(opts.TLSTimeout * float64(time.Second)))
++				defer deadline.Stop()
++				select {
++				case key := <-observed.preserved:
++					if key != "5xL/SuHl6JN0OmxrNMpzVMTA73JVYcRfGX8+HvJinEI=" {
++						t.Fatalf("Wrong preserved certificate: %s", key)
++					}
++				case <-deadline.C:
++					t.Fatalf("Cache revocation was not preserved: %v", err)
++				}
++				select {
++				case <-observed.rejected:
++				case <-deadline.C:
++					t.Fatalf("No server OCSP rejection: %v", err)
+ 				}
+ 				return
+ 			}
+-			defer nc.Close()
+ 		})
+ 	}
+ }
+--- a/test/leafnode_test.go
++++ b/test/leafnode_test.go
+@@ -690,6 +690,11 @@
+ // Will have Gateways and Leaf Node connections active.
+ func createClusterEx(t *testing.T, doAccounts bool, gwSolicit time.Duration, waitOnGWs bool, clusterName string, numServers int, connectTo ...*cluster) *cluster {
+ 	t.Helper()
++	return createClusterExWithCallback(t, doAccounts, gwSolicit, waitOnGWs, clusterName, numServers, nil, connectTo...)
++}
++
++func createClusterExWithCallback(t *testing.T, doAccounts bool, gwSolicit time.Duration, waitOnGWs bool, clusterName string, numServers int, callback func(*server.Server), connectTo ...*cluster) *cluster {
++	t.Helper()
+ 
+ 	if clusterName == "" || numServers < 1 {
+ 		t.Fatalf("Bad params")
+@@ -757,7 +762,7 @@
+ 	o.SystemAccount = "$SYS"
+ 	o.ServerName = fmt.Sprintf("%s1", clusterName)
+ 	// Run the server
+-	s := RunServer(o)
++	s := RunServerCallback(o, callback)
+ 	bindGlobal(s)
+ 
+ 	c := &cluster{servers: make([]*server.Server, 0, numServers), opts: make([]*server.Options, 0, numServers), name: clusterName}
+@@ -778,7 +783,7 @@
+ 		o.Accounts, o.Users = createAccountsAndUsers()
+ 		o.SystemAccount = "$SYS"
+ 		o.ServerName = fmt.Sprintf("%s%d", clusterName, i+1)
+-		s := RunServer(o)
++		s := RunServerCallback(o, callback)
+ 		bindGlobal(s)
+ 
+ 		c.servers = append(c.servers, s)

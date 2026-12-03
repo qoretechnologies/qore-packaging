@@ -1,0 +1,35 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join actual protocol completion without changing server behavior or timeouts.
+--- a/test/ocsp_peer_test.go
++++ b/test/ocsp_peer_test.go
+@@ -2112,7 +2112,10 @@
+ 			test.configure()
+ 			content := test.config
+ 			conf := createConfFile(t, []byte(content))
+-			s, opts := RunServerWithConfig(conf)
++			observed := &ocspRejectionLogger{rejected: make(chan string, 1)}
++			s, opts := RunServerWithConfigOverrides(conf, nil, func(s *server.Server) {
++				s.SetLogger(observed, true, false)
++			})
+ 			defer s.Shutdown()
+ 			nc, err := ocspConnect(opts, fmt.Sprintf("tls://localhost:%d", opts.Port), test.opts...)
+ 			if test.err == nil && err != nil {
+@@ -2120,9 +2123,15 @@
+ 			} else if test.err != nil && err == nil {
+ 				t.Errorf("Expected error on connect")
+ 			} else if test.err != nil && err != nil {
+-				// Error on connect was expected
+-				if test.err.Error() != err.Error() {
+-					t.Errorf("Expected error %s, got: %s", test.err, err)
++				// TLS 1.3 can complete at the client before the server rejects
++				// its certificate. Join the exact server decision; the client's
++				// next operation may receive an alert or a transport-close error.
++				deadline := time.NewTimer(time.Duration(opts.TLSTimeout * float64(time.Second)))
++				defer deadline.Stop()
++				select {
++				case <-observed.rejected:
++				case <-deadline.C:
++					t.Fatalf("No server OCSP rejection; client error: %v", err)
+ 				}
+ 				return
+ 			}

@@ -1,0 +1,32 @@
+[
+  {
+    "file": "deps/v8/src/codegen/arm64/constants-arm64.h",
+    "line": 399,
+    "text": "enum SystemHint {\n  NOP = 0,\n  YIELD = 1,\n  WFE = 2,\n  WFI = 3,\n  SEV = 4,\n  SEVL = 5,\n  CSDB = 20,\n  BTI = 32,\n  BTI_c = 34,\n  BTI_j = 36,\n  BTI_jc = 38\n};",
+    "sha256": "54cf62971f231c84b3e26ccc85d8f4c4a518fb1c3940f02609c09390423884f4"
+  },
+  {
+    "file": "deps/v8/src/codegen/arm64/constants-arm64.h",
+    "line": 416,
+    "text": "enum class BranchTargetIdentifier {\n  // Do not emit a BTI instruction.\n  kNone,\n\n  // Emit a BTI instruction. Cannot be the target of indirect jumps/calls.\n  kBti,\n\n  // Emit a \"BTI c\" instruction. Can be the target of indirect jumps (BR) with\n  // x16/x17 as the target register, or indirect calls (BLR).\n  kBtiCall,\n\n  // Emit a \"BTI j\" instruction. Can be the target of indirect jumps (BR).\n  kBtiJump,\n\n  // Emit a \"BTI jc\" instruction, which is a combination of \"BTI j\" and \"BTI c\".\n  kBtiJumpCall,\n\n  // Emit a PACIBSP instruction, which acts like a \"BTI c\" or a \"BTI jc\",\n  // based on the value of SCTLR_EL1.BT0.\n  kPacibsp\n};",
+    "sha256": "802dc7580e791cfff2448f9933840c3517a92e48cf98a052226fab390620e718"
+  },
+  {
+    "file": "deps/v8/src/codegen/arm64/assembler-arm64.cc",
+    "line": 1307,
+    "text": "void Assembler::bti(BranchTargetIdentifier id) {\n  SystemHint op;\n  switch (id) {\n    case BranchTargetIdentifier::kBti:\n      op = BTI;\n      break;\n    case BranchTargetIdentifier::kBtiCall:\n      op = BTI_c;\n      break;\n    case BranchTargetIdentifier::kBtiJump:\n      op = BTI_j;\n      break;\n    case BranchTargetIdentifier::kBtiJumpCall:\n      op = BTI_jc;\n      break;\n    case BranchTargetIdentifier::kNone:\n    case BranchTargetIdentifier::kPacibsp:\n      // We always want to generate a BTI instruction here, so disallow\n      // skipping its generation or generating a PACIBSP instead.\n      UNREACHABLE();\n  }\n  hint(op);\n}",
+    "sha256": "30ade995252b527ffe88dc9bcde7af6a7d2220031119ce000df43dff5342b65f"
+  },
+  {
+    "file": "deps/v8/src/codegen/arm64/assembler-arm64-inl.h",
+    "line": 1054,
+    "text": "Instr Assembler::ImmHint(int imm7) {\n  DCHECK(is_uint7(imm7));\n  return imm7 << ImmHint_offset;\n}",
+    "sha256": "6f9d6bc7744dea8525808c17dc3e3c3db9a0c821f2a3fcb5b7c95e16a6bd89f9"
+  },
+  {
+    "file": "deps/v8/src/codegen/arm64/assembler-arm64.cc",
+    "line": 2471,
+    "text": "void Assembler::hint(SystemHint code) { Emit(HINT | ImmHint(code) | Rt(xzr)); }",
+    "sha256": "8f541f8eded73a386694609ab83cc2e0b37cb0d7e5e7896a626d537fdeca9fd9"
+  }
+]

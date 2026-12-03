@@ -1,0 +1,190 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Exercise real pruning with logical request ages and preserve a separate original-threshold boundary test.
+--- a/server/accounts_test.go
++++ b/server/accounts_test.go
+@@ -1872,19 +1872,39 @@
+ 	// Set new limits
+ 	for _, srv := range srvs {
+ 		fooAcc, _ := srv.LookupAccount("$foo")
+-		err := fooAcc.SetServiceExportResponseThreshold("track.service", 5*time.Millisecond)
++		err := fooAcc.SetServiceExportResponseThreshold("track.service", time.Hour)
+ 		if err != nil {
+ 			t.Fatalf("Error setting response threshold: %v", err)
+ 		}
+ 	}
+ 
+ 	// Now setup the responder under cfoo and the listener for the results
+-	time.Sleep(50 * time.Millisecond)
+-	baseSubs := int(srvA.NumSubscriptions())
++	// Join the responder's actual remote interest instead of counting unrelated
++	// cluster subscriptions or expiring requests before the test can inspect them.
++	awaitInterest := func(subject string) {
++		t.Helper()
++		acc, err := srvA.LookupAccount("$foo")
++		require_NoError(t, err)
++		ready := make(chan bool, 2)
++		require_NoError(t, acc.sl.RegisterNotification(subject, ready))
++		defer acc.sl.ClearNotification(subject, ready)
++		deadline := time.NewTimer(time.Second)
++		defer deadline.Stop()
++		for {
++			select {
++			case interested := <-ready:
++				if interested {
++					return
++				}
++			case <-deadline.C:
++				t.Fatalf("responder interest for %q did not arrive", subject)
++			}
++		}
++	}
+ 	fooSub := natsSubSync(t, cfooNC, "track.service")
+ 	natsFlush(t, cfooNC)
+ 	// Wait for it to propagate.
+-	checkExpectedSubs(t, baseSubs+1, srvA)
++	awaitInterest("track.service")
+ 
+ 	cbarNC := natsConnect(t, srvA.ClientURL(), nats.Name("bar"))
+ 	defer cbarNC.Close()
+@@ -1911,15 +1931,7 @@
+ 	readFooMsg()
+ 	readFooMsg()
+ 
+-	var rc *client
+-	// Pull out first client
+-	srvB.mu.Lock()
+-	for _, rc = range srvB.clients {
+-		if rc != nil {
+-			break
+-		}
+-	}
+-	srvB.mu.Unlock()
++	rc := cfoo
+ 
+ 	tracking := func() int {
+ 		rc.mu.Lock()
+@@ -1933,17 +1945,20 @@
+ 
+ 	expectTracking := func(expected int) {
+ 		t.Helper()
+-		checkFor(t, time.Second, 10*time.Millisecond, func() error {
+-			if numTracking := tracking(); numTracking != expected {
+-				return fmt.Errorf("Expected to have %d tracking replies, got %d", expected, numTracking)
+-			}
+-			return nil
+-		})
++		require_Equal(t, tracking(), expected)
+ 	}
+ 
+ 	expectTracking(2)
+-	// Make sure these remote tracking replies honor the current respThresh for a service export.
+-	time.Sleep(10 * time.Millisecond)
++	// Check both sides of expiry using the real pruning callback and logical
++	// age, independent of scheduling delay between receipt and inspection.
++	rc.pruneRemoteTracking()
++	expectTracking(2)
++	rc.mu.Lock()
++	for _, reply := range rc.rrTracking.rmap {
++		reply.M2.RequestStart = time.Now().Add(-2 * time.Hour)
++	}
++	rc.mu.Unlock()
++	rc.pruneRemoteTracking()
+ 	expectTracking(0)
+ 	// Also make sure tracking is removed
+ 	rc.mu.Lock()
+@@ -1958,7 +1973,7 @@
+ 	natsFlush(t, cfooNC)
+ 
+ 	// Wait for it to propagate.
+-	checkExpectedSubs(t, baseSubs+4, srvA)
++	awaitInterest("foo")
+ 
+ 	// queue up some first. We want to test changing when rrTracking exists.
+ 	natsPubReq(t, cbarNC, "req", "resp", []byte("help"))
+@@ -1970,7 +1985,7 @@
+ 		barAcc, _ := s.LookupAccount("$bar")
+ 		fooAcc.AddServiceExport("foo", nil)
+ 		fooAcc.TrackServiceExport("foo", "foo.results")
+-		fooAcc.SetServiceExportResponseThreshold("foo", time.Millisecond)
++		fooAcc.SetServiceExportResponseThreshold("foo", time.Hour)
+ 		barAcc.AddServiceImport(fooAcc, "foo", "foo")
+ 	}
+ 
+@@ -1980,6 +1995,14 @@
+ 		t.Fatalf("Did not receive foo msg: %v", err)
+ 	}
+ 	expectTracking(2)
++	// Lower the pruning cadence after both requests are registered. Existing
++	// requests retain their captured export thresholds, so they cannot expire
++	// before this independent cadence assertion.
++	for _, server := range srvs {
++		account, err := server.LookupAccount("$foo")
++		require_NoError(t, err)
++		require_NoError(t, account.SetServiceExportResponseThreshold("foo", time.Millisecond))
++	}
+ 
+ 	rc.mu.Lock()
+ 	lrt := rc.rrTracking.lrt
+@@ -1991,16 +2014,11 @@
+ 	// Now make sure we clear on close.
+ 	rc.closeConnection(ClientClosed)
+ 
+-	// Actual tear down will be not inline.
+-	checkFor(t, time.Second, 5*time.Millisecond, func() error {
+-		rc.mu.Lock()
+-		removed = rc.rrTracking == nil
+-		rc.mu.Unlock()
+-		if !removed {
+-			return fmt.Errorf("Expected the rrTracking to be removed after client close")
+-		}
+-		return nil
+-	})
++	// closeConnection clears tracking synchronously while holding the client lock.
++	rc.mu.Lock()
++	removed = rc.rrTracking == nil
++	rc.mu.Unlock()
++	require_True(t, removed)
+ }
+ 
+ func TestCrossAccountServiceResponseTypes(t *testing.T) {
+@@ -4692,3 +4710,40 @@
+ 	idleSI.se.checkExpiredResponses()
+ 	require_Equal(t, count(), 0)
+ }
++
++// The network lifecycle test separates receipt from expiry. Keep a focused
++// boundary check for the original 5 ms export threshold itself.
++func TestRemoteTrackingExpiryThreshold(t *testing.T) {
++	acc := NewAccount("tracking")
++	require_NoError(t, acc.AddServiceExport("service", nil))
++	require_NoError(t, acc.SetServiceExportResponseThreshold("service", 5*time.Millisecond))
++	c := &client{acc: acc}
++	c.mu.Lock()
++	c.trackRemoteReply("service", "reply")
++	tracking := c.rrTracking
++	threshold := tracking.rmap["reply"].respThresh
++	cadence := tracking.lrt
++	tracking.rmap["reply"].M2.RequestStart = time.Now().Add(time.Hour)
++	c.mu.Unlock()
++	defer func() {
++		c.mu.Lock()
++		if c.rrTracking != nil {
++			c.rrTracking.ptmr.Stop()
++			c.rrTracking = nil
++		}
++		c.mu.Unlock()
++	}()
++	require_Equal(t, threshold, 5*time.Millisecond)
++	require_Equal(t, cadence, 5*time.Millisecond)
++	c.pruneRemoteTracking()
++	c.mu.Lock()
++	remaining := len(c.rrTracking.rmap)
++	c.rrTracking.rmap["reply"].M2.RequestStart = time.Now().Add(-time.Hour)
++	c.mu.Unlock()
++	require_Equal(t, remaining, 1)
++	c.pruneRemoteTracking()
++	c.mu.Lock()
++	removed := c.rrTracking == nil
++	c.mu.Unlock()
++	require_True(t, removed)
++}

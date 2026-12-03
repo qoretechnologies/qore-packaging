@@ -1,0 +1,78 @@
+{
+  "source": "work/nats-prepared-26/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "target": "fedora",
+      "name": "fedora-nats-stall-155-normal",
+      "count": 100,
+      "race": false,
+      "pattern": "^Test(ClientProducerStallBudgets|NoRaceProducerStallLimits)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stall-155/norace_2_test.go": "server/norace_2_test.go",
+        "work/nats-stall-155/client_test.go": "server/client_test.go"
+      }
+    },
+    {
+      "target": "fedora",
+      "name": "fedora-nats-stall-155-race",
+      "count": 100,
+      "race": true,
+      "pattern": "^Test(ClientProducerStallBudgets|NoRaceProducerStallLimits)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stall-155/norace_2_test.go": "server/norace_2_test.go",
+        "work/nats-stall-155/client_test.go": "server/client_test.go"
+      }
+    },
+    {
+      "target": "leap",
+      "name": "leap-nats-stall-155-normal",
+      "count": 100,
+      "race": false,
+      "pattern": "^Test(ClientProducerStallBudgets|NoRaceProducerStallLimits)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stall-155/norace_2_test.go": "server/norace_2_test.go",
+        "work/nats-stall-155/client_test.go": "server/client_test.go"
+      }
+    },
+    {
+      "target": "leap",
+      "name": "leap-nats-stall-155-race",
+      "count": 100,
+      "race": true,
+      "pattern": "^Test(ClientProducerStallBudgets|NoRaceProducerStallLimits)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stall-155/norace_2_test.go": "server/norace_2_test.go",
+        "work/nats-stall-155/client_test.go": "server/client_test.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-stall-155-normal",
+      "count": 100,
+      "race": false,
+      "pattern": "^Test(ClientProducerStallBudgets|NoRaceProducerStallLimits)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stall-155/norace_2_test.go": "server/norace_2_test.go",
+        "work/nats-stall-155/client_test.go": "server/client_test.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-stall-155-race",
+      "count": 100,
+      "race": true,
+      "pattern": "^Test(ClientProducerStallBudgets|NoRaceProducerStallLimits)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-stall-155/norace_2_test.go": "server/norace_2_test.go",
+        "work/nats-stall-155/client_test.go": "server/client_test.go"
+      }
+    }
+  ]
+}

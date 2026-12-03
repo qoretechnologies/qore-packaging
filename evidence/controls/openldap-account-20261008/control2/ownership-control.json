@@ -1,0 +1,46 @@
+{
+  "without_account": {
+    "exit_code": 0,
+    "warnings": [
+      "openldap2_6-2.6.13+157-160000.1.1     warning: group ldap does not exist - using root",
+      "warning: group ldap does not exist - using root",
+      "warning: group ldap does not exist - using root",
+      "warning: group ldap does not exist - using root",
+      "warning: user ldap does not exist - using root",
+      "warning: group ldap does not exist - using root",
+      "warning: user ldap does not exist - using root",
+      "warning: group ldap does not exist - using root"
+    ]
+  },
+  "with_account": {
+    "exit_code": 0,
+    "warnings": [],
+    "ownership": {
+      "/etc/openldap/slapd.conf": {
+        "uid": 0,
+        "gid": 499
+      },
+      "/etc/openldap/slapd.conf.default": {
+        "uid": 0,
+        "gid": 499
+      },
+      "/etc/openldap/slapd.conf.example": {
+        "uid": 0,
+        "gid": 499
+      },
+      "/etc/openldap/slapd.conf.olctemplate": {
+        "uid": 0,
+        "gid": 499
+      },
+      "/etc/openldap/slapd.d": {
+        "uid": 499,
+        "gid": 499
+      },
+      "/var/lib/ldap": {
+        "uid": 499,
+        "gid": 499
+      }
+    }
+  },
+  "scope": "Disposable container only. No production or OBS package changed."
+}

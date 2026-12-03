@@ -1,0 +1,13 @@
+# Copyright 2026 Qore Technologies, s.r.o.; SPDX-License-Identifier: MIT
+cmake_minimum_required(VERSION 3.20)
+project(ArrowDependencyControl CXX)
+find_package(Arrow CONFIG REQUIRED)
+if(NOT TARGET re2::re2 OR NOT TARGET Arrow::arrow_shared)
+    message(FATAL_ERROR "Missing required imported dependency targets")
+endif()
+get_target_property(re2_location re2::re2 IMPORTED_LOCATION)
+get_target_property(re2_includes re2::re2 INTERFACE_INCLUDE_DIRECTORIES)
+if(NOT EXISTS "${re2_location}" OR NOT EXISTS "${re2_includes}/re2/re2.h")
+    message(FATAL_ERROR "Imported RE2 files are missing")
+endif()
+message(STATUS "PASS: real RE2 library ${re2_location} and include directory ${re2_includes}")

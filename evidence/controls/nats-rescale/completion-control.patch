@@ -1,0 +1,60 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/jetstream_cluster_3_test.go
++++ b/server/jetstream_cluster_3_test.go
+@@ -7615,8 +7615,31 @@
+ 	}
+ }
+ 
+-func TestJetStreamClusterStreamRescaleCatchup(t *testing.T) {
++func TestRescaleSnapshotCompletionControl(t *testing.T) {
+ 	test := func(t *testing.T, doSnapshot bool) {
++		var armed atomic.Bool
++		early := make(chan string, 1)
++		release := make(chan struct{})
++		var releaseOnce sync.Once
++		hookError := make(chan string, 1)
++		natsRescaleBeforeApply = func(mset *stream) {
++			if !armed.CompareAndSwap(true, false) {
++				return
++			}
++			select {
++			case <-release:
++			case <-time.After(8 * time.Second):
++				hookError <- "no early request reached the paused leader"
++			}
++		}
++		natsRescaleEarlyCatchup = func(mset *stream, minimum, index, applied uint64) {
++			releaseOnce.Do(func() {
++				early <- fmt.Sprintf("server=%s minimum=%d index=%d applied=%d", mset.srv.Name(), minimum, index, applied)
++				close(release)
++			})
++		}
++		defer func() { natsRescaleBeforeApply = nil; natsRescaleEarlyCatchup = nil }()
++
+ 		c := createJetStreamClusterExplicit(t, "R3S", 3)
+ 		defer c.shutdown()
+ 
+@@ -7648,6 +7671,7 @@
+ 		require_NotNil(t, rs)
+ 		rs.Shutdown()
+ 		rs.WaitForShutdown()
++		armed.Store(true)
+ 
+ 		// Scale stream down and back up.
+ 		cfg.Replicas = 1
+@@ -7712,6 +7736,15 @@
+ 		checkFor(t, 2*time.Second, 200*time.Millisecond, func() error {
+ 			return checkState(t, c, globalAccountName, "TEST")
+ 		})
++		select {
++		case details := <-early:
++			t.Logf("controlled early request recovered: %s", details)
++		case failure := <-hookError:
++			t.Fatal(failure)
++		default:
++			t.Fatal("expected early catchup request was not observed")
++		}
++
+ 	}
+ 	t.Run("Catchup", func(t *testing.T) { test(t, false) })
+ 	t.Run("Snapshot", func(t *testing.T) { test(t, true) })

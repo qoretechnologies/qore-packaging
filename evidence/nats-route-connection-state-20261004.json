@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-04",
+  "status": "Approved route patches and test budget are included in candidate 19. Broader routing/reload checks pass with race detection on all three distributions; complete RPM builds and upstream suites are running.",
+  "fixes": {
+    "delayed_pong": {
+      "patch": "dependencies/nats-server-route-pong-capacity.patch",
+      "root_cause": "A delayed PONG consumed startNewRoute without rechecking the actual negotiated pool. It could dial after the pool filled or the remote was removed.",
+      "baseline": "Three of five deterministic DNS-count cases fail before the fix; all five pass after it."
+    },
+    "pending_gossip": {
+      "patch": "dependencies/nats-server-implicit-route-pending.patch",
+      "root_cause": "Discovery checked registered routes only. Repeated INFOs before registration each started a dial, including the compression/authentication handshake interval.",
+      "baseline": "Ten notifications start ten attempts for the same remote/account. Fixed code starts one and permits a later retry after failure.",
+      "lifecycle": "Keyed by immutable remote/account token, protected by server mutex, released on failed start/dial, registration/rejection or connection close. Token identity prevents stale close from removing a newer retry. Independent accounts and peers remain independent."
+    },
+    "delayed_reconnect": {
+      "patch": "dependencies/nats-server-route-retry-capacity.patch",
+      "root_cause": "Reconnect delay was followed by an unconditional dial; dedicated accounts and filled pools could be reconnected after a peer replacement had completed.",
+      "baseline": "Existing pinned route, full local pool and full larger-remote pool all produce an unnecessary dial before the fix. Missing routes and free slots still dial after the fix.",
+      "metadata": "Incoming replacement inherits the configured URL and explicit reconnect policy."
+    }
+  },
+  "focused_tests": {
+    "fedora": {
+      "exit_code": 1,
+      "top_level_passes": 798,
+      "top_level_failures": 2,
+      "repetitions": 100,
+      "race_detector": "enabled; no reports"
+    },
+    "leap": {
+      "exit_code": 0,
+      "top_level_passes": 800,
+      "top_level_failures": 0,
+      "repetitions": 100,
+      "race_detector": "enabled; no reports"
+    },
+    "el10": {
+      "exit_code": 0,
+      "top_level_passes": 800,
+      "top_level_failures": 0,
+      "repetitions": 100,
+      "race_detector": "enabled; no reports"
+    }
+  },
+  "configured_adoption": {
+    "repetitions_per_distribution": 10,
+    "cases_per_repetition": 2,
+    "distributions": [
+      "Fedora 44",
+      "Leap 16",
+      "AlmaLinux 10"
+    ],
+    "result": "All 60 cases pass with Go race detection."
+  },
+  "remaining_test_limit": {
+    "upstream_limit": 20,
+    "fixed_run_fedora_counts": [
+      26,
+      24
+    ],
+    "leap_and_alma": "All 100 repetitions of the existing eight-function group pass; Fedora passes 798/800 with the two aggregate-count failures. All new lifecycle functions and separate-group formation pass everywhere.",
+    "trace": "Both endpoints receive valid dedicated-account gossip, register their outgoing connection first, then reject the incoming half. Existing reconnect logic restores the pair. This can exceed the fixed aggregate count without preventing cluster formation.",
+    "deterministic_control": "Six initialized real servers exercise the observed local registration order synchronously using net.Pipe clients. Each of 15 peer pairs causes two legitimate dedicated-account rejections, for 30 total. All three distributions pass under the race detector.",
+    "limits": "The control isolates registration ordering; it is not a substitute for the socket-based full cluster tests, which establish final connectivity.",
+    "proposed_patch": "work/nats-route-budget-proposal-1/nats-server-route-duplicate-budget-tests.patch",
+    "proposal": "Use N*(N-1), 90 for the existing ten non-seed peers, as a regression budget allowing one crossed-connection round per unordered pair. This is an explicit heuristic budget, not a protocol upper bound. Retain all existing cluster-formation and separate-group checks plus new deterministic lifecycle controls.",
+    "approval": {
+      "date": "2026-10-04",
+      "decision": "you may proceed as proposed regarding NATS",
+      "scope": "Apply the reviewed N*(N-1) duplicate-close test budget (90 for ten non-seed peers), preserving cluster-formation checks and deterministic lifecycle/negative controls."
+    },
+    "proposal_validation": {
+      "fedora": {
+        "repetitions": 100,
+        "variants_per_repetition": 4,
+        "cases": 400,
+        "maximum_duplicate_closes": 26,
+        "budget": 90,
+        "exit_code": 0
+      },
+      "leap": {
+        "repetitions": 100,
+        "variants_per_repetition": 4,
+        "cases": 400,
+        "maximum_duplicate_closes": 16,
+        "budget": 90,
+        "exit_code": 0
+      },
+      "el10": {
+        "repetitions": 100,
+        "variants_per_repetition": 4,
+        "cases": 400,
+        "maximum_duplicate_closes": 28,
+        "budget": 90,
+        "exit_code": 0
+      }
+    },
+    "negative_control": {
+      "mutation": "Disable both upstream gossip-propagation guard and pending-attempt coalescing in a disposable source overlay. No mutation enters the proposed patch.",
+      "runs": 10,
+      "detected": 10,
+      "duplicate_counts": [
+        106,
+        122,
+        109,
+        183,
+        133,
+        136,
+        107,
+        161,
+        129,
+        121
+      ],
+      "budget": 90
+    },
+    "applied_patch": "dependencies/nats-server-route-duplicate-budget-tests.patch"
+  },
+  "patch_application": "All 35 candidate patches apply without fuzz; four final route files and sublist.go match the tested overlays.",
+  "sha256": {
+    "dependencies/nats-server-route-pong-capacity.patch": "54247d9893e92fa76499dd0e82c1b1ee3d1c471ad36acf4ef62ce82cf9914fe0",
+    "dependencies/nats-server-implicit-route-pending.patch": "f8105c71f22384e8d1afe29919b42f01e8ad056ae71c19e62f23fbd78cb928b9",
+    "dependencies/nats-server-route-retry-capacity.patch": "f26d43f472c15ae646b08c78f2fed011de62963d04e522cd930b98d0d47c6e85",
+    "results/nats-route-patch-apply-1.log": "62088b6369102846f96d90f9de2a3561654b4fc9446419053483d1e872bdb94a",
+    "results/nats-route-retry-leap-fixed-1/tests.log": "5ddb04d047e577d92444f35de3d80f3ad7dad4b4b4debca4c3d569dcd45b18c8",
+    "results/nats-route-retry-leap-fixed-1/status.json": "efe038ed0d6b5f12fc71d24ebd80dadc47a133571e2405c918630ff03fd61868",
+    "results/nats-route-retry-el10-fixed-1/tests.log": "d4b81fd5d5a31e9997db3df9175d98a2375e7472916a22b2c8d8a7ea220157c1",
+    "results/nats-route-retry-el10-fixed-1/status.json": "eb37ac2f80db8e285751664811687f1bd314f612290c9ffa4df28782cc86127e",
+    "results/nats-route-retry-fedora-fixed-1/tests.log": "87858a32079a0a43e9afea68ee20e588c648ab749709a5a1e1f3354cad738041",
+    "results/nats-route-retry-fedora-fixed-1/status.json": "b845e2e54d335984a4ba114677f052a5ffbc139609a47e933366f258478a2974",
+    "results/nats-route-retry-fedora-configured-1/tests.log": "54311a35525d70a347ec0a0fb2ee9763b503f941b568514f7e4bc4ebbbfe112d",
+    "results/nats-route-retry-fedora-configured-1/status.json": "0697bffb81b17a557fcde5fec5fa1660b8c298529c766a86b0e6d77a7ca6c2f0",
+    "results/nats-route-retry-leap-configured-1/tests.log": "8566a047a5fe930690cbb19f3dde5fa317ad7ca8e9592d9020d36d64b50ba8f7",
+    "results/nats-route-retry-leap-configured-1/status.json": "5ad657d5e383a85b28956810cb4c54f51637762df646045f4c04b912422e77c5",
+    "results/nats-route-retry-el10-configured-1/tests.log": "16abcf9ff8cdcb05beff5a6583bc391deb0c65af415f62c6c1fd8b03d0d8f492",
+    "results/nats-route-retry-el10-configured-1/status.json": "47c6691cba3bac1839e4ac3b6a9d0d3c14cc54ca3dc2da0cdd99b962f5be1c36",
+    "results/nats-route-bound-leap-control-1/tests.log": "fba4906f3411f9730a90756ef548ea7c8e2b72d7bb01413018afb66745ff2dea",
+    "results/nats-route-bound-leap-control-1/status.json": "5044d84214f2da751b9cc2765a3a73e42654816cc80c4499b2d6adb34042f447",
+    "results/nats-route-bound-fedora-control-1/tests.log": "7e857d8b33ac0d0e8f6dfd9fb12218fd9227af8d7b6ec80f3b9404c9977e761b",
+    "results/nats-route-bound-fedora-control-1/status.json": "31b5273893cea2f7966a08e621bc667c1c28d2542e09cb28a21bdaa01b368e04",
+    "results/nats-route-bound-el10-control-1/tests.log": "5415b7f87117b18bef14d85bc8c0a7796b2ef0004d0d8b3ccb0425218752559b",
+    "results/nats-route-bound-el10-control-1/status.json": "8c890a26d13b563292224b1993f314de4644cc391f1f01ed0d44c0426d59fdcd",
+    "results/nats-route-retry-leap-baseline-1/tests.log": "3a966f7de1fdd214a7e98ac7b41df48f2c5843258971b25592ffe727dca27bb1",
+    "results/nats-route-retry-leap-baseline-1/status.json": "064619de5d95a92cd25fb93ec908f695b37cc2ec055a8b1eeb9b838c0af5c743",
+    "results/nats-implicit-pending-leap-baseline-1/tests.log": "ed3adbeac92fb162ca0e41cd0524a1ffc4579f2f296a5516e15486927da978d9",
+    "results/nats-implicit-pending-leap-baseline-1/status.json": "fe5bea7a4e286fb52711c83fa2b4050e370eb25d63cebf3bffe41dd077489f28",
+    "results/nats-route-budget-fedora-proposal-1/tests.log": "27a2489ba6a69d73396e688c4270d3ccf38a7abc36784d3b288a5e79059a57e3",
+    "results/nats-route-budget-fedora-proposal-1/status.json": "81c38e0d570b551460dc628ee37e133b24b2079c61f4d79bed3b71384dd422a6",
+    "results/nats-route-budget-leap-proposal-1/tests.log": "3a32d5bca4a18bac89a99b035cbbe290b5a714cac56eeaced10f61c4f0fe4acd",
+    "results/nats-route-budget-leap-proposal-1/status.json": "fea6707a0cd9f3d998f0940d78ba67e4b4f3bc6033009bd907e447170d4164dd",
+    "results/nats-route-budget-el10-proposal-1/tests.log": "1009bb8864b846384291579b0b224b73fe21a3a1e6218e227716e77d8f7fe71e",
+    "results/nats-route-budget-el10-proposal-1/status.json": "66f479ff68f95ef5205df4e8dcfb2059c430d2dac109b4a04dd7835cfac4662d",
+    "results/nats-route-budget-leap-negative-1/tests.log": "232e8c7f09ada403c0e0cfc26fc15c76d0a3a6a1e9b3d1c357fa7b68e2d0cbda",
+    "results/nats-route-budget-leap-negative-1/status.json": "ea963bccf007b1a37015380014771b81d2dda70ac44b4acd561b4be25529ca3c",
+    "work/nats-route-budget-proposal-1/nats-server-route-duplicate-budget-tests.patch": "39bd652039b4ee5510ae1b4a1b86c1c95d5a63cbfe3c4cceb4dbb59ca2919790",
+    "work/nats-route-bound-1/routes_test.go": "8093ed28c6ae980cb14ebd9b3ba4c863cf08e5bf97a07c3062dc47d0baafdfe1",
+    "work/nats-route-budget-negative-1/route.go": "0c6503b402d50a2b05e6be9860a0e936eaeb426693637ccbf9219b43152bc57f",
+    "dependencies/nats-server-route-duplicate-budget-tests.patch": "ad155445ff5372850a4de5d5aeee70a9ca91905bda7b650dea27664c65080748",
+    "results/nats-routes-fedora-matrix-19/tests.log": "562cfeca3fe41ac4c0f2b1710bddc8226b0570cae9a1d2f56a0dc41c7e52797e",
+    "results/nats-routes-fedora-matrix-19/status.json": "473004fd1db4db381bb205d80ee305cd6a39ecdafb265f313650314ed0704c02",
+    "results/nats-routes-leap-matrix-19/tests.log": "4606e76935b156f6ba7523da0eaa99b457dabeeb6c765f091f760059b45b6c2d",
+    "results/nats-routes-leap-matrix-19/status.json": "963ca36ae61450baea38c8a26e0463159dcdfc9ffc6ebdf7ad1f64eaf6ed56ef",
+    "results/nats-routes-el10-matrix-19/tests.log": "dd4e032a9f33def2a470e4c658375b7e16c3746452d671d513df74b398560858",
+    "results/nats-routes-el10-matrix-19/status.json": "42c19e77f8e3a6a67d537ec15bb43dea91194217120b3e6c6a438fda9bc09c97",
+    "work/nats-server-candidate-19/source-manifest.json": "dd739322936a548f00650074618a9f90c96c9cf2cc49d1c4ea60b532c9367204",
+    "work/nats-candidate-19-preparation.log": "b58a40495d19816ad344dc0f9046406dc045798b505afe4b745d727474089dbc",
+    "results/nats-candidate-19-dependency-tests.log": "da074ddcdee2ba41f23641dfc67cea616d4a5740561453409e4295036302820b",
+    "results/nats-candidate-19-enumerator-tests.log": "903722637bdc5f88198d8b622e74990b77f24bb47bccbcbe3a8e6735e5942592"
+  },
+  "broader_route_matrix": {
+    "fedora": {
+      "exit_code": 0,
+      "race_detector": true,
+      "top_level_passes": 81,
+      "top_level_skips": 0,
+      "top_level_failures": 0,
+      "subtest_passes": 142,
+      "unclassified_diagnostics": []
+    },
+    "leap": {
+      "exit_code": 0,
+      "race_detector": true,
+      "top_level_passes": 81,
+      "top_level_skips": 0,
+      "top_level_failures": 0,
+      "subtest_passes": 142,
+      "unclassified_diagnostics": []
+    },
+    "el10": {
+      "exit_code": 0,
+      "race_detector": true,
+      "top_level_passes": 81,
+      "top_level_skips": 0,
+      "top_level_failures": 0,
+      "subtest_passes": 142,
+      "unclassified_diagnostics": []
+    }
+  },
+  "candidate_manifest": "work/nats-server-candidate-19/source-manifest.json"
+}

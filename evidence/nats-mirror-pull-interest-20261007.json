@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "date": "2026-10-07",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Focused synchronization qualification passed. Candidate39 complete results and a combined next candidate remain required.",
+  "failure": "Candidate39 Leap TestJetStreamClusterMessageTTLWhenMirroring/TTLDisabled returned no responders on the first Fetch after PullSubscribe.",
+  "root_cause": "Consumer creation replies use the API route independently from the pull-handler subscription on the account route. A reply does not establish that the client ingress has the handler\u2019s interest.",
+  "fix": "Use the existing exact-subject notification helper on the connected server for the consumer\u2019s request subject before Fetch. Runtime behavior, TTL and message assertions are unchanged. No retry, delay or threshold adjustment.",
+  "qualification": [
+    {
+      "target": "fedora",
+      "race": true,
+      "iterations": 30,
+      "reported_pass_records": 90
+    },
+    {
+      "target": "leap",
+      "race": true,
+      "iterations": 30,
+      "reported_pass_records": 90
+    },
+    {
+      "target": "el10",
+      "race": true,
+      "iterations": 30,
+      "reported_pass_records": 90
+    }
+  ],
+  "before_sha256": "24a69e6dbd6150924366ccc44917791e155ee8323e04d65eeae735eedb190cdd",
+  "after_sha256": "bbcbc034e244bec90f85a4dcafeed099bc636e57784a654b4d39f92cb7c8df19",
+  "patch_sha256": "d60068efd9ebd9c8e35e9a34042d15838ec691abd97c2c7ef30a6c10bd6da6b2",
+  "limits": [
+    "This extends an already qualified route-interest synchronization helper to one additional fixture.",
+    "No new production change. The full RPM matrix must qualify the combined source after the remaining candidate39 failures are addressed."
+  ],
+  "files_sha256": {
+    "evidence/controls/nats-mirror-pull-interest-20261007/config.json": "b5c57b0c80d947a6339ba0341a3c182abc7e185c8e91228b3fd29a86c973ae6f",
+    "evidence/controls/nats-mirror-pull-interest-20261007/el10-status.json": "ed0dd6862c1c0ee485bdc97a112028b333ab4cb782023099aa0d5aa5615b535d",
+    "evidence/controls/nats-mirror-pull-interest-20261007/el10-tests.log.gz": "40558c4c864f7b7694f9584e8e686e84e69f95064e3b5afb94e1e091354ee4ce",
+    "evidence/controls/nats-mirror-pull-interest-20261007/fedora-status.json": "64bb6065efcf85fd7641ea5868c495823fbda0699a669b918fe52eece981f420",
+    "evidence/controls/nats-mirror-pull-interest-20261007/fedora-tests.log.gz": "39d971179b6b708cbced3e81d4bb17a36410560ab30dfd166704805861b79651",
+    "evidence/controls/nats-mirror-pull-interest-20261007/leap-status.json": "4e155518218285c72e975830fb7d79188e8f2ed676818849bd751fae84f2d528",
+    "evidence/controls/nats-mirror-pull-interest-20261007/leap-tests.log.gz": "30df2003065e128c9650e73f3a26353af359315bdc49c9a8a35f584ccf463cab",
+    "evidence/controls/nats-mirror-pull-interest-20261007/nats-server-mirror-pull-interest-tests.patch": "d60068efd9ebd9c8e35e9a34042d15838ec691abd97c2c7ef30a6c10bd6da6b2"
+  }
+}

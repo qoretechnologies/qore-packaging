@@ -1,0 +1,601 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-03",
+  "status": "Readiness fix passes baseline/regression controls and complete MQTT suites under Go race detection on Fedora, Leap and EL10. Other failures from full NATS candidate 14 remain unresolved; no overall NATS package qualification is claimed.",
+  "root_cause": "Creating the retained-message consumer returns before its callbacks populate the subject index; CONNECT and SUBSCRIBE can complete while the index is empty. A 1,000-record restart regression sees zero indexed records on baseline.",
+  "discarded_hypothesis": "Flushing the QoS-0 publisher before close did not resolve the failures. That experimental fixture patch is not included.",
+  "fix": "Wait for ordered replay to reach the original snapshot sequence or drain its backlog. Signal after record processing, including invalid records; stop on server shutdown or configured API timeout. Empty consumers require no replay.",
+  "tests": {
+    "nats-mqtt-ready-baseline-1": {
+      "exit_code": 1,
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "bc75463e0a8036ab3256dff136a4c2182da12ba17fa24b1dd8f1de8ce42e7811",
+        "--tmpfs",
+        "/tmp:rw,exec,size=4g,mode=1777",
+        "--user",
+        "1019:100",
+        "-e",
+        "GOMAXPROCS=2",
+        "-e",
+        "GOTOOLCHAIN=local",
+        "-e",
+        "GOPROXY=off",
+        "-e",
+        "GOSUMDB=off",
+        "-e",
+        "GOFLAGS=-mod=vendor",
+        "-e",
+        "GOCACHE=/cache",
+        "-e",
+        "GOPATH=/gopath",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-purge-fixed-1:/source:ro",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-go-cache:/cache",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-go-path:/gopath",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/results/nats-mqtt-ready-baseline-1/mqtt_test.go:/source/server/mqtt_test.go:ro",
+        "-w",
+        "/source",
+        "qore-rpm-keep:fedora-nats-build-sdk-3",
+        "go",
+        "test",
+        "-race",
+        "-v",
+        "-short",
+        "-count=20",
+        "-timeout=20m",
+        "-run",
+        "^TestMQTT(RetainedIndexReadyOnConnect|RetainedReplayReadiness|DecodeRetainedMessage|RetainedMessageWithDelSubjectIsNotRestored)$",
+        "./server"
+      ],
+      "network": {
+        "Name": "qore-rpm-isolated-533190c4c407432a84354960d539fc40",
+        "Id": "bc75463e0a8036ab3256dff136a4c2182da12ba17fa24b1dd8f1de8ce42e7811",
+        "Created": "2026-10-03T16:14:17.686127296+02:00",
+        "Scope": "local",
+        "Driver": "bridge",
+        "EnableIPv4": true,
+        "EnableIPv6": false,
+        "IPAM": {
+          "Driver": "default",
+          "Options": {},
+          "Config": [
+            {
+              "Subnet": "192.168.0.0/20"
+            }
+          ]
+        },
+        "Internal": true,
+        "Attachable": false,
+        "Ingress": false,
+        "ConfigFrom": {
+          "Network": ""
+        },
+        "ConfigOnly": false,
+        "Options": {
+          "com.docker.network.bridge.gateway_mode_ipv4": "isolated",
+          "com.docker.network.bridge.gateway_mode_ipv6": "isolated"
+        },
+        "Labels": {},
+        "Containers": {},
+        "Status": {
+          "IPAM": {
+            "Subnets": {
+              "192.168.0.0/20": {
+                "IPsInUse": 2,
+                "DynamicIPsAvailable": 4094
+              }
+            }
+          }
+        }
+      }
+    },
+    "nats-mqtt-ready-fixed-1": {
+      "exit_code": 0,
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "32c55ef5b307f7910ae4e1a4c8e2bace12d8b0b2790a750fcf4e19f7b97fdeb5",
+        "--tmpfs",
+        "/tmp:rw,exec,size=4g,mode=1777",
+        "--user",
+        "1019:100",
+        "-e",
+        "GOMAXPROCS=2",
+        "-e",
+        "GOTOOLCHAIN=local",
+        "-e",
+        "GOPROXY=off",
+        "-e",
+        "GOSUMDB=off",
+        "-e",
+        "GOFLAGS=-mod=vendor",
+        "-e",
+        "GOCACHE=/cache",
+        "-e",
+        "GOPATH=/gopath",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-purge-fixed-1:/source:ro",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-go-cache:/cache",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-go-path:/gopath",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-mqtt-ready-1/mqtt_test.go:/source/server/mqtt_test.go:ro",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-mqtt-ready-1/mqtt.go:/source/server/mqtt.go:ro",
+        "-w",
+        "/source",
+        "qore-rpm-keep:fedora-nats-build-sdk-3",
+        "go",
+        "test",
+        "-race",
+        "-v",
+        "-short",
+        "-count=20",
+        "-timeout=20m",
+        "-run",
+        "^TestMQTT(RetainedIndexReadyOnConnect|RetainedReplayReadiness|DecodeRetainedMessage|RetainedMessageWithDelSubjectIsNotRestored)$",
+        "./server"
+      ],
+      "network": {
+        "Name": "qore-rpm-isolated-def62ce10ad64b82b496ebb1756425b6",
+        "Id": "32c55ef5b307f7910ae4e1a4c8e2bace12d8b0b2790a750fcf4e19f7b97fdeb5",
+        "Created": "2026-10-03T16:14:17.687061212+02:00",
+        "Scope": "local",
+        "Driver": "bridge",
+        "EnableIPv4": true,
+        "EnableIPv6": false,
+        "IPAM": {
+          "Driver": "default",
+          "Options": {},
+          "Config": [
+            {
+              "Subnet": "192.168.32.0/20"
+            }
+          ]
+        },
+        "Internal": true,
+        "Attachable": false,
+        "Ingress": false,
+        "ConfigFrom": {
+          "Network": ""
+        },
+        "ConfigOnly": false,
+        "Options": {
+          "com.docker.network.bridge.gateway_mode_ipv4": "isolated",
+          "com.docker.network.bridge.gateway_mode_ipv6": "isolated"
+        },
+        "Labels": {},
+        "Containers": {},
+        "Status": {
+          "IPAM": {
+            "Subnets": {
+              "192.168.32.0/20": {
+                "IPsInUse": 2,
+                "DynamicIPsAvailable": 4094
+              }
+            }
+          }
+        }
+      }
+    },
+    "nats-mqtt-ready-fixed-2": {
+      "exit_code": 0,
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "e115a33d0a28db30af76c9580abafa5859ea2bfd50218498613dda9b934004a5",
+        "--tmpfs",
+        "/tmp:rw,exec,size=4g,mode=1777",
+        "--user",
+        "1019:100",
+        "-e",
+        "GOMAXPROCS=2",
+        "-e",
+        "GOTOOLCHAIN=local",
+        "-e",
+        "GOPROXY=off",
+        "-e",
+        "GOSUMDB=off",
+        "-e",
+        "GOFLAGS=-mod=vendor",
+        "-e",
+        "GOCACHE=/cache",
+        "-e",
+        "GOPATH=/gopath",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-purge-fixed-1:/source:ro",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-go-cache:/cache",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-go-path:/gopath",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-mqtt-ready-2/mqtt_test.go:/source/server/mqtt_test.go:ro",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-mqtt-ready-2/mqtt.go:/source/server/mqtt.go:ro",
+        "-w",
+        "/source",
+        "qore-rpm-keep:fedora-nats-build-sdk-3",
+        "go",
+        "test",
+        "-race",
+        "-v",
+        "-short",
+        "-count=30",
+        "-timeout=20m",
+        "-run",
+        "^TestMQTT(RetainedIndexReadyOnConnect|RetainedReplayReadiness|DecodeRetainedMessage|RetainedMessageWithDelSubjectIsNotRestored)$",
+        "./server"
+      ],
+      "network": {
+        "Name": "qore-rpm-isolated-6378ae36040c484e87e71aea51c4d484",
+        "Id": "e115a33d0a28db30af76c9580abafa5859ea2bfd50218498613dda9b934004a5",
+        "Created": "2026-10-03T16:17:06.561274177+02:00",
+        "Scope": "local",
+        "Driver": "bridge",
+        "EnableIPv4": true,
+        "EnableIPv6": false,
+        "IPAM": {
+          "Driver": "default",
+          "Options": {},
+          "Config": [
+            {
+              "Subnet": "192.168.0.0/20"
+            }
+          ]
+        },
+        "Internal": true,
+        "Attachable": false,
+        "Ingress": false,
+        "ConfigFrom": {
+          "Network": ""
+        },
+        "ConfigOnly": false,
+        "Options": {
+          "com.docker.network.bridge.gateway_mode_ipv4": "isolated",
+          "com.docker.network.bridge.gateway_mode_ipv6": "isolated"
+        },
+        "Labels": {},
+        "Containers": {},
+        "Status": {
+          "IPAM": {
+            "Subnets": {
+              "192.168.0.0/20": {
+                "IPsInUse": 2,
+                "DynamicIPsAvailable": 4094
+              }
+            }
+          }
+        }
+      }
+    },
+    "nats-mqtt-ready-fedora-matrix-1": {
+      "exit_code": 0,
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "46d7279436fa3c1d18edecde0a703a824cfb6fe55f613cc7f51222594cd6cabf",
+        "--tmpfs",
+        "/tmp:rw,exec,size=4g,mode=1777",
+        "--user",
+        "1019:100",
+        "-e",
+        "GOMAXPROCS=2",
+        "-e",
+        "GOTOOLCHAIN=local",
+        "-e",
+        "GOPROXY=off",
+        "-e",
+        "GOSUMDB=off",
+        "-e",
+        "GOFLAGS=-mod=vendor",
+        "-e",
+        "GOCACHE=/cache",
+        "-e",
+        "GOPATH=/gopath",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-purge-fixed-1:/source:ro",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-go-cache:/cache",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-go-path:/gopath",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-mqtt-ready-2/mqtt.go:/source/server/mqtt.go:ro",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-mqtt-ready-2/mqtt_test.go:/source/server/mqtt_test.go:ro",
+        "-w",
+        "/source",
+        "sha256:f1f889474f303ffe6f98b381e3061e812daa34e9018a00c4a25cb65f9a82fee9",
+        "go",
+        "test",
+        "-race",
+        "-v",
+        "-short",
+        "-count=1",
+        "-timeout=30m",
+        "-run",
+        "^TestMQTT",
+        "./server"
+      ],
+      "network": {
+        "Name": "qore-rpm-isolated-a0c32928fa2c4a749a48f85148ef2c6a",
+        "Id": "46d7279436fa3c1d18edecde0a703a824cfb6fe55f613cc7f51222594cd6cabf",
+        "Created": "2026-10-03T16:20:35.68308192+02:00",
+        "Scope": "local",
+        "Driver": "bridge",
+        "EnableIPv4": true,
+        "EnableIPv6": false,
+        "IPAM": {
+          "Driver": "default",
+          "Options": {},
+          "Config": [
+            {
+              "Subnet": "192.168.48.0/20"
+            }
+          ]
+        },
+        "Internal": true,
+        "Attachable": false,
+        "Ingress": false,
+        "ConfigFrom": {
+          "Network": ""
+        },
+        "ConfigOnly": false,
+        "Options": {
+          "com.docker.network.bridge.gateway_mode_ipv4": "isolated",
+          "com.docker.network.bridge.gateway_mode_ipv6": "isolated"
+        },
+        "Labels": {},
+        "Containers": {},
+        "Status": {
+          "IPAM": {
+            "Subnets": {
+              "192.168.48.0/20": {
+                "IPsInUse": 2,
+                "DynamicIPsAvailable": 4094
+              }
+            }
+          }
+        }
+      },
+      "top_level_outcomes": {
+        "PASS": 142,
+        "SKIP": 3,
+        "FAIL": 0
+      }
+    },
+    "nats-mqtt-ready-el10-matrix-1": {
+      "exit_code": 0,
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "c8f94f78ed01d0c18905f8dd0b270213d06fbb4f67d358e05520940465b62b48",
+        "--tmpfs",
+        "/tmp:rw,exec,size=4g,mode=1777",
+        "--user",
+        "1019:100",
+        "-e",
+        "GOMAXPROCS=2",
+        "-e",
+        "GOTOOLCHAIN=local",
+        "-e",
+        "GOPROXY=off",
+        "-e",
+        "GOSUMDB=off",
+        "-e",
+        "GOFLAGS=-mod=vendor",
+        "-e",
+        "GOCACHE=/cache",
+        "-e",
+        "GOPATH=/gopath",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-purge-fixed-1:/source:ro",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-go-cache:/cache",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-go-path:/gopath",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-mqtt-ready-2/mqtt.go:/source/server/mqtt.go:ro",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-mqtt-ready-2/mqtt_test.go:/source/server/mqtt_test.go:ro",
+        "-w",
+        "/source",
+        "sha256:0bc68ce99e4cd1340c79149a0601d7496351acd655a537ddae23116f036370c5",
+        "go",
+        "test",
+        "-race",
+        "-v",
+        "-short",
+        "-count=1",
+        "-timeout=30m",
+        "-run",
+        "^TestMQTT",
+        "./server"
+      ],
+      "network": {
+        "Name": "qore-rpm-isolated-5fb3d41f0c8f450b8a6119d2c3552ca7",
+        "Id": "c8f94f78ed01d0c18905f8dd0b270213d06fbb4f67d358e05520940465b62b48",
+        "Created": "2026-10-03T16:20:35.684180525+02:00",
+        "Scope": "local",
+        "Driver": "bridge",
+        "EnableIPv4": true,
+        "EnableIPv6": false,
+        "IPAM": {
+          "Driver": "default",
+          "Options": {},
+          "Config": [
+            {
+              "Subnet": "192.168.64.0/20"
+            }
+          ]
+        },
+        "Internal": true,
+        "Attachable": false,
+        "Ingress": false,
+        "ConfigFrom": {
+          "Network": ""
+        },
+        "ConfigOnly": false,
+        "Options": {
+          "com.docker.network.bridge.gateway_mode_ipv4": "isolated",
+          "com.docker.network.bridge.gateway_mode_ipv6": "isolated"
+        },
+        "Labels": {},
+        "Containers": {},
+        "Status": {
+          "IPAM": {
+            "Subnets": {
+              "192.168.64.0/20": {
+                "IPsInUse": 2,
+                "DynamicIPsAvailable": 4094
+              }
+            }
+          }
+        }
+      },
+      "top_level_outcomes": {
+        "PASS": 142,
+        "SKIP": 3,
+        "FAIL": 0
+      }
+    },
+    "nats-mqtt-ready-leap-matrix-2": {
+      "exit_code": 0,
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "10713c1457515cc45196ecf57d9680e3d37b26a37d2753138dc33ca7f5b6e967",
+        "--tmpfs",
+        "/tmp:rw,exec,size=4g,mode=1777",
+        "--user",
+        "1019:100",
+        "-e",
+        "GOMAXPROCS=2",
+        "-e",
+        "GOTOOLCHAIN=local",
+        "-e",
+        "GOPROXY=off",
+        "-e",
+        "GOSUMDB=off",
+        "-e",
+        "GOFLAGS=-mod=vendor",
+        "-e",
+        "GOCACHE=/cache",
+        "-e",
+        "GOPATH=/gopath",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-purge-fixed-1:/source:ro",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-go-cache:/cache",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-go-path:/gopath",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-mqtt-ready-2/mqtt.go:/source/server/mqtt.go:ro",
+        "-v",
+        "/home/david/src/qore/git/qore-packaging/work/nats-mqtt-ready-2/mqtt_test.go:/source/server/mqtt_test.go:ro",
+        "-w",
+        "/source",
+        "sha256:2b44d9f9636b4e454c93b06c95cd9ff9f23136b159e80ac2ded68b32d7f1190b",
+        "go",
+        "test",
+        "-race",
+        "-v",
+        "-short",
+        "-count=1",
+        "-timeout=30m",
+        "-run",
+        "^TestMQTT",
+        "./server"
+      ],
+      "network": {
+        "Name": "qore-rpm-isolated-382a0cdefe0e49dc90088f32e010d12c",
+        "Id": "10713c1457515cc45196ecf57d9680e3d37b26a37d2753138dc33ca7f5b6e967",
+        "Created": "2026-10-03T16:24:50.650919073+02:00",
+        "Scope": "local",
+        "Driver": "bridge",
+        "EnableIPv4": true,
+        "EnableIPv6": false,
+        "IPAM": {
+          "Driver": "default",
+          "Options": {},
+          "Config": [
+            {
+              "Subnet": "172.29.0.0/16"
+            }
+          ]
+        },
+        "Internal": true,
+        "Attachable": false,
+        "Ingress": false,
+        "ConfigFrom": {
+          "Network": ""
+        },
+        "ConfigOnly": false,
+        "Options": {
+          "com.docker.network.bridge.gateway_mode_ipv4": "isolated",
+          "com.docker.network.bridge.gateway_mode_ipv6": "isolated"
+        },
+        "Labels": {},
+        "Containers": {},
+        "Status": {
+          "IPAM": {
+            "Subnets": {
+              "172.29.0.0/16": {
+                "IPsInUse": 2,
+                "DynamicIPsAvailable": 65534
+              }
+            }
+          }
+        }
+      },
+      "top_level_outcomes": {
+        "PASS": 142,
+        "SKIP": 3,
+        "FAIL": 0
+      }
+    }
+  },
+  "remaining_full_suite_failures": "results/nats-candidate-14-failures-20261003.json",
+  "sha256": {
+    "results/nats-mqtt-ready-baseline-1/status.json": "9fc605e2975fa1c157af6fb98b9f364c37b5e48b3f2ec35e839645c111feb85f",
+    "results/nats-mqtt-ready-baseline-1/tests.log": "db64cb661f843e4e6873b93e3771ed8de062ea727c67782764dc22fa6c9395aa",
+    "results/nats-mqtt-ready-fixed-1/status.json": "4988cb735593e05de7d7f5952a3a537cbfda83351dcdd9b43bad91403e4e148a",
+    "results/nats-mqtt-ready-fixed-1/tests.log": "1faabb9dd6603f5b9b2fd6df2701649cd241a4faa0618f3d3874851871a878d6",
+    "results/nats-mqtt-ready-fixed-2/status.json": "8d57cdccbfd640802cad90e0a0056a049ae04fa63a195d6a42cb305480fab5a2",
+    "results/nats-mqtt-ready-fixed-2/tests.log": "fa7978f129054f32a9a867cb111a76cbe8ef4201a937e3263ce4863f5a5520b1",
+    "results/nats-mqtt-ready-fedora-matrix-1/status.json": "b052d25704f6b0630ec0974b8feeaaf5d8f300ecfe873546c11fa46628943aae",
+    "results/nats-mqtt-ready-fedora-matrix-1/tests.log": "f97d706451e072c05d07656bdc3ed8b7771788ee55478935ead580180e6f2617",
+    "results/nats-mqtt-ready-el10-matrix-1/status.json": "481d2553a2d24831f2db21be2f86e919d2748e7004c60e875d2da7e3196ea181",
+    "results/nats-mqtt-ready-el10-matrix-1/tests.log": "16640dcb283bcbf0e110820e42c7a413f50e721511f14da6ee811c4aae4bf1af",
+    "dependencies/nats-server-mqtt-readiness.patch": "545ac4830546b9a59e313607c8d63d6058943d26435f68c932834c92ee150891",
+    "results/nats-candidate-14-failures-20261003.json": "5f9aa96180899d8375e485f2c35778b9a5c614727bc44cc2bdd00287c344d11e",
+    "results/nats-mqtt-ready-leap-matrix-2/status.json": "58872eb4c1d9d016be92fa5384fec1f5c345ef529d45a0a8c1573f68a3ac5b1a",
+    "results/nats-mqtt-ready-leap-matrix-2/tests.log": "893c60171bf1f7eb2e2adecd430a019abe2ca33608f92895a52709dc50581a5a",
+    "results/leap-nats-race-sdk-1/status.json": "b1649aebcd7517b07812c788fe545af383d426a5a24a67e4b404347cf03109b4"
+  },
+  "harness_correction": "Leap matrix-1 could not link race instrumentation because go1.26-race is a separate, absent SDK package. Installing the matching distribution package fixes the harness; matrix-2 passes without changing compiler versions or disabling race checks."
+}

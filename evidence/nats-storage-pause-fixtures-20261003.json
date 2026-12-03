@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-03",
+  "status": "Three fixture corrections pass on all target distributions. Full NATS dependency qualification remains incomplete.",
+  "changes": {
+    "encrypted_storage_recovery": {
+      "root_cause": "The stopped random follower can also be the publish client ingress. Publishing immediately after shutdown races client reconnect and loses the first request, before exercising encrypted WAL recovery.",
+      "change": "Connect the client to the established surviving stream leader before shutting down the selected follower. Preserve both WAL sizes and all recovery assertions. The helper receives the active subtest T.",
+      "baseline": "13 of 40 top-level repetitions failed; 63 of 80 size subcases passed. Failures identify the stopped server as the publish client ingress."
+    },
+    "snapshot_config_restore": {
+      "root_cause": "The restore API response can precede account-route propagation of interest in the restore delivery subject. Ignoring each chunk response hides no-responders errors until restoration reports missing metadata.",
+      "change": "Wait for actual delivery-subject interest on the chosen ingress, using the existing request deadline, and check every chunk response.",
+      "baseline": "18 of 100 repetitions failed; diagnostics report no responders before EOF."
+    },
+    "consumer_pause": {
+      "root_cause": "Fetch permits successful partial batches; immediate message count assertions treated this supported result as failure.",
+      "change": "Use FetchBatch and drain its result channel for exact-count checks, preserving all pause deadlines, negative timeout expectations and push-consumer assertions.",
+      "baseline_evidence": "Full candidate 16 failures on all targets, plus the API contract controls in nats-fetch-fixture-20261003.json."
+    }
+  },
+  "tests": {
+    "nats-encrypted-reconnect-baseline-1": {
+      "exit_code": 1,
+      "top_level_pass": 27,
+      "top_level_fail": 13,
+      "subcase_pass": 63
+    },
+    "nats-encrypted-reconnect-fixed-1": {
+      "exit_code": 0,
+      "top_level_pass": 40,
+      "top_level_fail": 0,
+      "subcase_pass": 80
+    },
+    "nats-storage-el10-baseline-1": {
+      "exit_code": 1,
+      "top_level_pass": 82,
+      "top_level_fail": 18,
+      "subcase_pass": 0
+    },
+    "nats-storage-fedora-fixed-1": {
+      "exit_code": 0,
+      "top_level_pass": 80,
+      "top_level_fail": 0,
+      "subcase_pass": 80
+    },
+    "nats-storage-leap-fixed-1": {
+      "exit_code": 0,
+      "top_level_pass": 80,
+      "top_level_fail": 0,
+      "subcase_pass": 80
+    },
+    "nats-storage-el10-fixed-1": {
+      "exit_code": 0,
+      "top_level_pass": 80,
+      "top_level_fail": 0,
+      "subcase_pass": 80
+    },
+    "nats-consumer-pause-fedora-fixed-1": {
+      "exit_code": 0,
+      "top_level_pass": 20,
+      "top_level_fail": 0,
+      "subcase_pass": 20
+    },
+    "nats-consumer-pause-leap-fixed-1": {
+      "exit_code": 0,
+      "top_level_pass": 20,
+      "top_level_fail": 0,
+      "subcase_pass": 20
+    },
+    "nats-consumer-pause-el10-fixed-1": {
+      "exit_code": 0,
+      "top_level_pass": 20,
+      "top_level_fail": 0,
+      "subcase_pass": 20
+    }
+  },
+  "sha256": {
+    "results/nats-encrypted-reconnect-baseline-1/status.json": "e063ece6a82111d6ddf15cd0316d97b38354e45b0c128d48b4828915e3db1dfd",
+    "results/nats-encrypted-reconnect-baseline-1/tests.log": "c33771e405a511cd5d23706b33f0944a1c4b0c05658dab6a73c87339fb4fda3f",
+    "results/nats-encrypted-reconnect-fixed-1/status.json": "22dafac88d5cbbbf349c3027b2b74ac52696b54e9173ebb750388578766d7d58",
+    "results/nats-encrypted-reconnect-fixed-1/tests.log": "8ea1c4b416683a47072d8a0a81fd23442c0a9b2b65efe8e375a2bddb5da2468b",
+    "results/nats-storage-el10-baseline-1/status.json": "1aa9f267950271197530231a66fae4419bee46322622c3437259c5340740f066",
+    "results/nats-storage-el10-baseline-1/tests.log": "ee73ea80a14053a94b208e082d90f86db0f9941cc77ef3e31f8bbda122bacf6a",
+    "results/nats-storage-fedora-fixed-1/status.json": "ada6f24dcf4c49778e0f2e0ae58cfbbb3f1cd1134d3d7f2f4b76a7893ead0127",
+    "results/nats-storage-fedora-fixed-1/tests.log": "a424287251d32242a3c7946be6fd5b23ba42b1fc0611d52f56da10c0434ccec6",
+    "results/nats-storage-leap-fixed-1/status.json": "828f491e7e87b2db3c36a1069ce96ca341615eff9add40e8f95c95aeb0218341",
+    "results/nats-storage-leap-fixed-1/tests.log": "cfce3826065ee30f75f889976e4eb73b078a371be0665a25a9e79aa0455c607f",
+    "results/nats-storage-el10-fixed-1/status.json": "b0e24a2d7759eff26774f4b8a01bbbf639f5c38a2fbfec8d557d22e2f034ed39",
+    "results/nats-storage-el10-fixed-1/tests.log": "ac3bb033a3f4d08cb2f5f6cd4df73f9755ac3a142ec99f051563f35a13107e96",
+    "results/nats-consumer-pause-fedora-fixed-1/status.json": "327d704bcc4c9e46787d165ee5c44badef2ddbf8153d38a8e57a194e961ed63c",
+    "results/nats-consumer-pause-fedora-fixed-1/tests.log": "254ef24a40bd6adbd742ecd584d365fadb682295c2b2f85ecb9582c7e370ce05",
+    "results/nats-consumer-pause-leap-fixed-1/status.json": "8b66c6ded498be7313cc1c14a7d44c891b68c1f8ed135a8008e8686ee7590e75",
+    "results/nats-consumer-pause-leap-fixed-1/tests.log": "c1710c0156bc29dd19e855a1ac2013fe54a748d20d50a9ca564aea7a52679d1b",
+    "results/nats-consumer-pause-el10-fixed-1/status.json": "27d14b3ebdf077e9ebe2905699dc7294e14c8c4b036c26ff89d07b1dca3ab954",
+    "results/nats-consumer-pause-el10-fixed-1/tests.log": "b65eda57efa616f8498a89b0e59454fa5afa3c0a5d91429adc7def4769566f3f",
+    "dependencies/nats-server-storage-recovery-tests.patch": "53c005732c8caab10498a6e7de3b974f9ac03e679d8b0479acad8c0d49901b64",
+    "dependencies/nats-server-snapshot-config-tests.patch": "6eaf9ad30d7881963a73aeba240216a51ea745fb383d0de760e9135c3557a7eb",
+    "dependencies/nats-server-consumer-pause-tests.patch": "6d3e914fabb224b23a171bbc6acbea24a96ef2b3bfd0049f0a939d73a2ea1bea"
+  }
+}

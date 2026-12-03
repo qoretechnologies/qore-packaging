@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-08",
+  "status": "Root cause and paired control verified; exact diagnostic approval pending.",
+  "distribution_package": "openldap2_6-2.6.13+157-160000.1.1",
+  "source": "https://build.opensuse.org/package/show/SUSE:SLFO:1.2/openldap2_6",
+  "root_cause": "The distribution spec generates ldap.pre with sysusers_generate_pre but does not attach it to %pre. The older explicit groupadd/useradd lines are excluded for SUSE version1600 without is_opensuse. The exact shipped RPM preinstall script contains only the service-install marker; neither it nor the other package scripts creates ldap. Its payload requires ldap ownership, so RPM falls back to root while installing eight user/group ownership entries. The isolated installed image also has no ldap user/group.",
+  "scope": [
+    "Exactly warning: group ldap does not exist - using root (six occurrences) and warning: user ldap does not exist - using root (two occurrences) when installing the Leap distribution test-server RPM.",
+    "Both native Leap OBS builds pass all86QoreLDAPcases/501assertions and CLI/StartTLS checks. All six local runtime/SDK phases pass the same tests plus seven fixture cleanup methods, without warning/error output."
+  ],
+  "paired_control": {
+    "without_account": {
+      "exit_code": 0,
+      "warnings": [
+        "openldap2_6-2.6.13+157-160000.1.1     warning: group ldap does not exist - using root",
+        "warning: group ldap does not exist - using root",
+        "warning: group ldap does not exist - using root",
+        "warning: group ldap does not exist - using root",
+        "warning: user ldap does not exist - using root",
+        "warning: group ldap does not exist - using root",
+        "warning: user ldap does not exist - using root",
+        "warning: group ldap does not exist - using root"
+      ]
+    },
+    "with_account": {
+      "exit_code": 0,
+      "warnings": [],
+      "ownership": {
+        "/etc/openldap/slapd.conf": {
+          "uid": 0,
+          "gid": 499
+        },
+        "/etc/openldap/slapd.conf.default": {
+          "uid": 0,
+          "gid": 499
+        },
+        "/etc/openldap/slapd.conf.example": {
+          "uid": 0,
+          "gid": 499
+        },
+        "/etc/openldap/slapd.conf.olctemplate": {
+          "uid": 0,
+          "gid": 499
+        },
+        "/etc/openldap/slapd.d": {
+          "uid": 499,
+          "gid": 499
+        },
+        "/var/lib/ldap": {
+          "uid": 499,
+          "gid": 499
+        }
+      }
+    },
+    "scope": "Disposable container only. No production or OBS package changed."
+  },
+  "proposal": "Retain this distribution test fixture with its exact visible ownership diagnostics. Qore tests run an unprivileged private directory with their own configuration, certificates, database, UID and permissions. No production account creation, RPM workaround, warning filter or Qore behavior change is proposed.",
+  "exclusions": [
+    "Does not qualify or approve deploying the distribution server with its default system service/configuration; that upstream account-creation bug remains unresolved.",
+    "Does not exempt other account names, ownership warnings, scriptlet failures, LDAP test errors or Qore package payload ownership."
+  ],
+  "fixture_correction": "The initial control reproduced all8warnings but its parser did not strip the RPM progress prefix on the first warning. Corrected only this parser; rerun reproduces all8 and verifies warning-free reinstall plus all6affected file/directory owners after precreating the expected account in the disposable control.",
+  "sha256": {
+    "evidence/controls/openldap-account-20261008/spec.txt": "7a5b5c4d8c933318e328ca407f7bcccacd9ad3b687b8726ec4dbe04bb76e1fc7",
+    "evidence/controls/openldap-account-20261008/ldap-user.conf": "7724bd57db8189f253ebeb875404e10bdf88e1e0001408f583dfcabcce286948",
+    "evidence/controls/openldap-account-20261008/actual-pre.sh": "80ad22efd7c378ae3054604a30b07346fb9e73f7cb2a5471fd57028a464d18d6",
+    "evidence/controls/openldap-account-20261008/actual-scriptlets.txt": "59aa9fb4225a7de53633669ab721469a359b0321c75e6da8ec61add7868e7461",
+    "evidence/controls/openldap-account-20261008/actual-requires.txt": "ea76b48639147207f9ef9fa6e78cc7a31e630b5059b82b763187ad9b38814b7c",
+    "evidence/controls/openldap-account-20261008/actual-provides.txt": "78f27fe664466bee06d076c69fb91044a129edfe75d712528978a4cdc4c60d80",
+    "evidence/controls/openldap-account-20261008/actual-triggers.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "evidence/controls/openldap-account-20261008/installed-rpm.txt": "d7d62d6def5565ad3efca63887782bdea493e05f35ef8b66a522d6896ec4f46e",
+    "evidence/controls/openldap-account-20261008/control2/without-account.log": "e07a018d6af1562e4a08600f5d6d0bee1bf3e497e3ee7fd16ff79ace3e6a2d58",
+    "evidence/controls/openldap-account-20261008/control2/with-account.log": "fdf1535958567af5645aa5bb8a3f8db255b9e9cd1e148d61bfcf24f1846dc3a9",
+    "evidence/controls/openldap-account-20261008/control2/ownership-control.json": "6046a65bd66d5f96e635f9cadba790717eabbeaaa435596880f6c6dc7fe2e98a",
+    "evidence/controls/openldap-account-20261008/control2/control-status.json": "0fe75d69a63e776760e341d58a496ace5b578ca52d81828a324ee75359225a0a",
+    "evidence/controls/openldap-account-20261008/control2/control-driver.log": "842db11150c383fcf3d16581a9fc826a502cf874061b6814343f80e1d767a62e",
+    "evidence/controls/openldap-account-20261008/control.py": "f93c9251d5462af79f028ba88d1ddf1f25b75dc0c057824c21fb8903818dcea1"
+  },
+  "distribution_rpm": {
+    "filename": "openldap2_6-2.6.13+157-160000.1.1.x86_64.rpm",
+    "url": "https://api.opensuse.org/public/build/SUSE:SLFO:1.2/standard/x86_64/openldap2_6/openldap2_6-2.6.13+157-160000.1.1.x86_64.rpm",
+    "sha256": "e4af61dc54643717e2023819e893d345cb394332d5b9c8f3453557399e41a0d0"
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-04",
+  "status": "Focused and broader race-detector tests pass on Fedora, Leap and AlmaLinux. The rescale fixture also passes forced early-snapshot-request controls on all three targets. Full RPM qualification of the composed candidate remains.",
+  "root_causes": {
+    "retained_cache": "MQTT PING and JetStream PubAck do not guarantee the internal retained consumer has applied a publication. The fixture now observes completion before checking MQTT delivery.",
+    "source_deletion": "Stream sources copy asynchronously; quickly deleting an empty retained marker can prevent the destination from copying it. The fixture pauses only the source account retained consumer until the destination has processed the marker, then resumes normal deletion.",
+    "resume_wakeup": "consumer.updateConfig changed or cleared PauseUntil and canceled its timer, but did not signal the sleeping delivery loop. A pending marker remained stored with NumPending=1 after resume. The correction signals the existing wakeup channel under the consumer lock when a leader changes its pause deadline.",
+    "storage_observer": "RegisterStorageUpdates on a file store immediately accounts existing bytes. Using it to install and restore a test observer counted a 36-byte store as 108 bytes. Swap and restore the existing callback under the store lock instead."
+  },
+  "contract_source": "https://github.com/nats-io/nats.docs/blob/master/nats-concepts/jetstream/source_and_mirror.md",
+  "fix_scope": [
+    "Normal consumer pause/resume wakes its delivery loop without requiring another publication or request.",
+    "MQTT integration retains both account transformations and all original content/deletion assertions.",
+    "No source or MQTT production deletion policy is changed."
+  ],
+  "negative_controls": {
+    "results/nats-completion-fedora-negative-23b": {
+      "exit_code": 1,
+      "expected_failures": [
+        "All four changed-pause leader wakeup cases",
+        "File-store accounting: 108 bytes reported for 36 bytes stored"
+      ],
+      "other_cases": "Follower, unchanged, closed-consumer and memory-storage cases pass."
+    }
+  },
+  "positive_controls": {
+    "results/nats-mqtt-fedora-resume-23": {
+      "exit_code": 0,
+      "race_detector": true
+    },
+    "results/nats-completion-fedora-regressions-23b": {
+      "exit_code": 0,
+      "race_detector": true
+    }
+  },
+  "sha256": {
+    "results/nats-mqtt-fedora-diagnostic-22/status.json": "6e00051a5e5b462c215cfc17e635336164838c45e88bf29b96bf7a0835a721f8",
+    "results/nats-mqtt-fedora-diagnostic-22/tests.log": "54d7eee6fc6a4ef152c84a9664f6f2a6e927e276ea08b64158a8a16035112ae6",
+    "results/nats-mqtt-fedora-resume-23/status.json": "5db0c94740cf44485a8bd23889399a14ac0fa7d016a669990d32527c6e03f190",
+    "results/nats-mqtt-fedora-resume-23/tests.log": "7393c400ec00991908298e3c96cf3e6f63485df8c5446bb226fdd3ed5ad6eac0",
+    "results/nats-completion-fedora-regressions-23b/status.json": "e0d72e61f737625ae60b8b05ef0e528b5d10992f18045a71d8c5a33d1e95bbac",
+    "results/nats-completion-fedora-regressions-23b/tests.log": "ba00e59b86fb18f358930199e68f018c5e3881441c6e1f562c7ba579338627ef",
+    "results/nats-completion-fedora-negative-23b/status.json": "c4fdca298adb608183435ce8a650deccc8b8efb2be7179971e42c13b59dd68c7",
+    "results/nats-completion-fedora-negative-23b/tests.log": "4ad7241cf18a1b95c7173d9af16f97dfc961be97fa31e71a358c1c70c1a7990a",
+    "dependencies/nats-server-mqtt-completion-tests.patch": "3b3483756ff291524c76d1b8a9634e70314b5506397413c4c84d2aadccb4893d",
+    "dependencies/nats-server-consumer-resume.patch": "80cc86b9b9523794696ded59a4adf666f606d5f1dcd40653b7c4080be72ae352",
+    "dependencies/nats-server-storage-observer-tests.patch": "0032ff7a2226d3eed2d180f4436682ea1dec09cd6eaab42be80990ab59067cf2",
+    "results/nats-completion-fedora-matrix-23/status.json": "3f257773dce73ed41bc3a324102183c9b02973e2322802380d3db522fa7ce18e",
+    "results/nats-completion-fedora-matrix-23/tests.log": "b5284bc335cda905e7c1e5b6c6156d650e30d77ef25431e57ec98d561a0c93ae",
+    "results/nats-completion-fedora-broader-23/status.json": "b39adf8082115a2bf3da6fb44705c3fa56e813c62ab4e82da67e0f9fb4785a14",
+    "results/nats-completion-fedora-broader-23/tests.log": "dcf7f5fbe9f5b2c43670bc39264c01b7ce0769f00aff0c88df6bf417e3d3f254",
+    "results/nats-completion-leap-matrix-23/status.json": "cb4dba2194da66e5f5ba6dfee51eb712f52bbe21c777bd2b7487a65022130bb2",
+    "results/nats-completion-leap-matrix-23/tests.log": "ad96d3fd6d220779fe16ce3d52c3a83977935e79f444392da49fd98bf3db8b27",
+    "results/nats-completion-leap-broader-23/status.json": "b54711265df0e23ef835924bbad22abf900bbb4088360c84e6053c3f6232d99f",
+    "results/nats-completion-leap-broader-23/tests.log": "72d7a9bd0b9350dafae81afb2b5b9c4c4f5ed6d7dbe11e062225d1ab5893ede3",
+    "results/nats-completion-el10-matrix-23/status.json": "14124bcda2bf111f7ae947efe6db608e74f368270ac027940adbb7283504d587",
+    "results/nats-completion-el10-matrix-23/tests.log": "b6fc724c9a42902bbb630cab798354d5523aa2e12021a1111230894bbea371a5",
+    "results/nats-completion-el10-broader-23/status.json": "88008d5698cfa5e4d3720b8f1a183a436bf96be0d7c86df9af346530de8e7aae",
+    "results/nats-completion-el10-broader-23/tests.log": "75430b76a312761814e7fbeed4d475e029a5d8ff694059c854fe93e4edb66ae0"
+  },
+  "qualification": {
+    "results/nats-completion-fedora-matrix-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 220,
+      "race_detector": true
+    },
+    "results/nats-completion-fedora-broader-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 31,
+      "race_detector": true
+    },
+    "results/nats-completion-leap-matrix-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 220,
+      "race_detector": true
+    },
+    "results/nats-completion-leap-broader-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 31,
+      "race_detector": true
+    },
+    "results/nats-completion-el10-matrix-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 220,
+      "race_detector": true
+    },
+    "results/nats-completion-el10-broader-23": {
+      "exit_code": 0,
+      "passing_top_level_and_subtest_results": 31,
+      "race_detector": true
+    }
+  }
+}

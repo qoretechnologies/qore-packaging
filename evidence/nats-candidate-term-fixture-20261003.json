@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-03",
+  "status": "Targeted Raft fixture and negative mutation qualified; full NATS package pending.",
+  "root_cause": "The live-cluster fixture captures one old heartbeat on an observer connection, then checks mutable candidate state. Its rejection advertises the newer term to the old leader, and subsequent current-term traffic may legitimately convert the candidate to a follower before inspection. Global election timeout changes did not synchronize processing.",
+  "change": "Use existing initSingleMemRaftNode fixture (no Raft run loop), encode/decode each heartbeat, and synchronously execute the production processAppendEntry on its normal subscription. Cover previous/current/newer terms and both explicit leader-term overrides. Verify state, term, previous-log term and index.",
+  "tests": {
+    "nats-candidate-term-baseline-1": {
+      "exit_code": 1,
+      "top_level_pass": 42,
+      "top_level_fail": 8,
+      "subcase_pass": 0,
+      "subcase_fail": 0
+    },
+    "nats-candidate-term-fixed-1": {
+      "exit_code": 0,
+      "top_level_pass": 50,
+      "top_level_fail": 0,
+      "subcase_pass": 250,
+      "subcase_fail": 0
+    },
+    "nats-candidate-term-negative-mutation-1": {
+      "exit_code": 1,
+      "top_level_pass": 0,
+      "top_level_fail": 1,
+      "subcase_pass": 3,
+      "subcase_fail": 2
+    },
+    "nats-candidate-term-fedora-matrix-1": {
+      "exit_code": 0,
+      "top_level_pass": 10,
+      "top_level_fail": 0,
+      "subcase_pass": 50,
+      "subcase_fail": 0
+    },
+    "nats-candidate-term-leap-matrix-1": {
+      "exit_code": 0,
+      "top_level_pass": 10,
+      "top_level_fail": 0,
+      "subcase_pass": 50,
+      "subcase_fail": 0
+    },
+    "nats-candidate-term-el10-matrix-1": {
+      "exit_code": 0,
+      "top_level_pass": 10,
+      "top_level_fail": 0,
+      "subcase_pass": 50,
+      "subcase_fail": 0
+    }
+  },
+  "sha256": {
+    "results/nats-candidate-term-baseline-1/status.json": "7db5663a8cd6d83789054eb7e4d7b291e6a67936ceae3ba631a30d16493cb9b9",
+    "results/nats-candidate-term-baseline-1/tests.log": "bbc22d3c8d5abfa7fb478b54e4b87cf7673d58c112e40dcec00e2ff9859247f1",
+    "results/nats-candidate-term-fixed-1/status.json": "798e4844218eaff03b33932cf1d7d93adf22d69cb46343489b7eb81b0c269e96",
+    "results/nats-candidate-term-fixed-1/tests.log": "fa8c306a105af3447afad040ddbf14a528b3fb1716792e853ba8a45663834a4b",
+    "results/nats-candidate-term-negative-mutation-1/status.json": "842fc65f02a566fd5e093cd38a199d203569d0b4f2d31b3b6791172c2cd5a92e",
+    "results/nats-candidate-term-negative-mutation-1/tests.log": "d33a1a9eba3dda584ebb70baad343503f3caa2364704c87bff3c758aef415b0e",
+    "results/nats-candidate-term-fedora-matrix-1/status.json": "9ace9a213a2edc8231d7846eb3595780739cbbb824bd52326d053911261a0a87",
+    "results/nats-candidate-term-fedora-matrix-1/tests.log": "e4e973c9cb16fc08d2c89210b887b612cac793e37283ebccc95a686a93400953",
+    "results/nats-candidate-term-leap-matrix-1/status.json": "0a82b255becb036fe7de88e96b3e5678c7de596d96500b7bf2e0527fd43c9a0a",
+    "results/nats-candidate-term-leap-matrix-1/tests.log": "f55f170d7a95951463b6a7fd5d2c29a589fa79c0b1d8da913ce5bc2a68463c69",
+    "results/nats-candidate-term-el10-matrix-1/status.json": "2203a150b8cc43fec2d8b1f9eceb9c98cfa223f53d0aac297374f8475d0c0727",
+    "results/nats-candidate-term-el10-matrix-1/tests.log": "b2512b85a1dfa44c2d0ee621fa881fdaa7793d73b6c6a2dbeb1c6feed4194229",
+    "dependencies/nats-server-candidate-term-tests.patch": "3750eed21809b8cab38df1282fce8e391c7a26d246f5c5e023d475247868cd89"
+  }
+}

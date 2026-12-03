@@ -1,0 +1,132 @@
+{
+  "source": "work/nats-prepared-37/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "target": "fedora",
+      "name": "fedora-nats-deleted-info-214-permanent",
+      "count": 20,
+      "race": true,
+      "gomaxprocs": 2,
+      "writable_copy": true,
+      "pattern": "^TestJetStream(ConsumerAssignmentInfoLifetime|ConsumerInfoMissing(LocalStream|StreamStandalone)|ClusterWorkQueueLosingMessagesOnConsumerDelete)$",
+      "sublist": "work/nats-prepared-37/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-deleted-info-214/jetstream_api.go": "server/jetstream_api.go",
+        "work/nats-deleted-info-214/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go"
+      }
+    },
+    {
+      "target": "fedora",
+      "name": "fedora-nats-deleted-info-214-interleaving",
+      "count": 20,
+      "race": true,
+      "gomaxprocs": 2,
+      "writable_copy": true,
+      "pattern": "^TestJetStreamConsumerInfoSnapshotAfterDeletion$",
+      "sublist": "work/nats-prepared-37/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-deleted-info-214/instrumented-jetstream_api.go": "server/jetstream_api.go",
+        "work/nats-deleted-info-214/instrumented-jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go"
+      }
+    },
+    {
+      "target": "leap",
+      "name": "leap-nats-deleted-info-214-permanent",
+      "count": 20,
+      "race": true,
+      "gomaxprocs": 2,
+      "writable_copy": true,
+      "pattern": "^TestJetStream(ConsumerAssignmentInfoLifetime|ConsumerInfoMissing(LocalStream|StreamStandalone)|ClusterWorkQueueLosingMessagesOnConsumerDelete)$",
+      "sublist": "work/nats-prepared-37/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-deleted-info-214/jetstream_api.go": "server/jetstream_api.go",
+        "work/nats-deleted-info-214/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go"
+      }
+    },
+    {
+      "target": "leap",
+      "name": "leap-nats-deleted-info-214-interleaving",
+      "count": 20,
+      "race": true,
+      "gomaxprocs": 2,
+      "writable_copy": true,
+      "pattern": "^TestJetStreamConsumerInfoSnapshotAfterDeletion$",
+      "sublist": "work/nats-prepared-37/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-deleted-info-214/instrumented-jetstream_api.go": "server/jetstream_api.go",
+        "work/nats-deleted-info-214/instrumented-jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-deleted-info-214-permanent",
+      "count": 20,
+      "race": true,
+      "gomaxprocs": 2,
+      "writable_copy": true,
+      "pattern": "^TestJetStream(ConsumerAssignmentInfoLifetime|ConsumerInfoMissing(LocalStream|StreamStandalone)|ClusterWorkQueueLosingMessagesOnConsumerDelete)$",
+      "sublist": "work/nats-prepared-37/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-deleted-info-214/jetstream_api.go": "server/jetstream_api.go",
+        "work/nats-deleted-info-214/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-deleted-info-214-interleaving",
+      "count": 20,
+      "race": true,
+      "gomaxprocs": 2,
+      "writable_copy": true,
+      "pattern": "^TestJetStreamConsumerInfoSnapshotAfterDeletion$",
+      "sublist": "work/nats-prepared-37/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-deleted-info-214/instrumented-jetstream_api.go": "server/jetstream_api.go",
+        "work/nats-deleted-info-214/instrumented-jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go"
+      }
+    },
+    {
+      "target": "fedora",
+      "name": "fedora-nats-workqueue-completion-214-fixed",
+      "count": 100,
+      "race": true,
+      "gomaxprocs": 2,
+      "writable_copy": true,
+      "pattern": "^TestJetStreamClusterWorkQueueLosingMessagesOnConsumerDelete$",
+      "sublist": "work/nats-prepared-37/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-workqueue-completion-213/jetstream_cluster_2_test.go": "server/jetstream_cluster_2_test.go",
+        "work/nats-deleted-info-214/jetstream_api.go": "server/jetstream_api.go"
+      }
+    },
+    {
+      "target": "leap",
+      "name": "leap-nats-workqueue-completion-214-fixed",
+      "count": 100,
+      "race": true,
+      "gomaxprocs": 2,
+      "writable_copy": true,
+      "pattern": "^TestJetStreamClusterWorkQueueLosingMessagesOnConsumerDelete$",
+      "sublist": "work/nats-prepared-37/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-workqueue-completion-213/jetstream_cluster_2_test.go": "server/jetstream_cluster_2_test.go",
+        "work/nats-deleted-info-214/jetstream_api.go": "server/jetstream_api.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-workqueue-completion-214-fixed",
+      "count": 100,
+      "race": true,
+      "gomaxprocs": 2,
+      "writable_copy": true,
+      "pattern": "^TestJetStreamClusterWorkQueueLosingMessagesOnConsumerDelete$",
+      "sublist": "work/nats-prepared-37/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-workqueue-completion-213/jetstream_cluster_2_test.go": "server/jetstream_cluster_2_test.go",
+        "work/nats-deleted-info-214/jetstream_api.go": "server/jetstream_api.go"
+      }
+    }
+  ]
+}

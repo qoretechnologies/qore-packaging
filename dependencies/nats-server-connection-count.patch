@@ -1,0 +1,164 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe remote account counts before enforcing a staggered server connection limit.
+--- a/server/accounts.go
++++ b/server/accounts.go
+@@ -59,39 +59,41 @@
+ 	}
+ 
+ 	gwReplyMapping
+-	Name         string
+-	Nkey         string
+-	Issuer       string
+-	claimJWT     string
+-	updated      time.Time
+-	mu           sync.RWMutex
+-	smu          sync.Mutex // serializes route interest updates
+-	cmu          sync.Mutex // serializes claim updates
+-	sl           *Sublist
+-	ic           *client
+-	sq           *sendq
+-	isid         uint64
+-	etmr         *time.Timer
+-	ctmr         *time.Timer
+-	strack       map[string]sconns
+-	nrclients    int32
+-	sysclients   int32
+-	nleafs       int32
+-	nrleafs      int32
+-	clients      map[*client]struct{}
+-	rm           map[string]int32
+-	lws          map[string]int32 // per key, last rm[key] sent to routes; used to dedup sends
+-	usersRevoked map[string]int64
+-	mappings     []*mapping
+-	hasMapped    atomic.Bool
+-	lmu          sync.RWMutex
+-	lleafs       []*client
+-	leafClusters map[string]uint64
+-	imports      importMap
+-	exports      exportMap
+-	js           *jsAccount
+-	jsLimits     map[string]JetStreamAccountLimits
+-	nrgAccount   string
++	Name     string
++	Nkey     string
++	Issuer   string
++	claimJWT string
++	updated  time.Time
++	mu       sync.RWMutex
++	smu      sync.Mutex // serializes route interest updates
++	cmu      sync.Mutex // serializes claim updates
++	sl       *Sublist
++	ic       *client
++	sq       *sendq
++	isid     uint64
++	etmr     *time.Timer
++	ctmr     *time.Timer
++	strack   map[string]sconns
++	// Optional coalescing observer of remote connection accounting; protected by mu.
++	remoteConnsUpdateC chan struct{}
++	nrclients          int32
++	sysclients         int32
++	nleafs             int32
++	nrleafs            int32
++	clients            map[*client]struct{}
++	rm                 map[string]int32
++	lws                map[string]int32 // per key, last rm[key] sent to routes; used to dedup sends
++	usersRevoked       map[string]int64
++	mappings           []*mapping
++	hasMapped          atomic.Bool
++	lmu                sync.RWMutex
++	lleafs             []*client
++	leafClusters       map[string]uint64
++	imports            importMap
++	exports            exportMap
++	js                 *jsAccount
++	jsLimits           map[string]JetStreamAccountLimits
++	nrgAccount         string
+ 	limits
+ 	expired      atomic.Bool
+ 	incomplete   bool
+@@ -538,6 +540,12 @@
+ 		}
+ 		clients = append(clients, leafs...)
+ 		a.lmu.RUnlock()
++	}
++	if a.remoteConnsUpdateC != nil {
++		select {
++		case a.remoteConnsUpdateC <- struct{}{}:
++		default:
++		}
+ 	}
+ 	a.mu.Unlock()
+ 
+--- a/server/events_test.go
++++ b/server/events_test.go
+@@ -1011,16 +1011,28 @@
+ 	// Trigger a load of the user account on the new server
+ 	// NOTE: If we do not load the user, the user can be the first
+ 	// to request this account, hence the connection will succeed.
+-	checkFor(t, time.Second, 15*time.Millisecond, func() error {
+-		if acc, err := sb.LookupAccount(pub); acc == nil || err != nil {
+-			return fmt.Errorf("LookupAccount did not return account or failed, err=%v", err)
+-		}
+-		return nil
+-	})
++	acc, err := sb.LookupAccount(pub)
++	require_NoError(t, err)
++	require_NotNil(t, acc)
++	updates := make(chan struct{}, 1)
++	acc.mu.Lock()
++	acc.remoteConnsUpdateC = updates
++	acc.mu.Unlock()
++	defer func() { acc.mu.Lock(); acc.remoteConnsUpdateC = nil; acc.mu.Unlock() }()
++	deadline := time.NewTimer(time.Second)
++	defer deadline.Stop()
++	for acc.NumRemoteConnections() != int(nac.Limits.Conn) {
++		select {
++		case <-updates:
++		case <-deadline.C:
++			t.Fatalf("remote accounting did not reach %d connections: %d", nac.Limits.Conn, acc.NumRemoteConnections())
++		}
++	}
+ 
+ 	// Expect this to fail.
+ 	urlB := fmt.Sprintf("nats://%s:%d", optsB.Host, optsB.Port)
+-	if _, err := nats.Connect(urlB, createUserCreds(t, sb, akp)); err == nil {
++	if nc, err := nats.Connect(urlB, createUserCreds(t, sb, akp)); err == nil {
++		nc.Close()
+ 		t.Fatalf("Expected connection to fail due to max limit")
+ 	}
+ }
+@@ -4299,3 +4311,33 @@
+ 		t.Fatalf("remoteLatencyUpdate panicked on nil si.latency: %v", recovered)
+ 	}
+ }
++
++func TestRemoteConnectionAccountingNotification(t *testing.T) {
++	acc := NewAccount("fixture")
++	updates := make(chan struct{}, 1)
++	acc.remoteConnsUpdateC = updates
++	msg := &AccountNumConns{}
++	msg.Conns = 2
++	msg.Server.ID = "remote"
++	acc.updateRemoteServer(msg)
++	require_Equal(t, acc.NumRemoteConnections(), 2)
++	select {
++	case <-updates:
++	default:
++		t.Fatal("missing completed accounting notification")
++	}
++	// Repeated reports remain idempotent and notification never blocks updates.
++	acc.updateRemoteServer(msg)
++	msg.Conns = 3
++	acc.updateRemoteServer(msg)
++	require_Equal(t, acc.NumRemoteConnections(), 3)
++	select {
++	case <-updates:
++	default:
++		t.Fatal("missing coalesced notification")
++	}
++	acc.remoteConnsUpdateC = nil
++	msg.Conns = 4
++	acc.updateRemoteServer(msg)
++	require_Equal(t, acc.NumRemoteConnections(), 4)
++}

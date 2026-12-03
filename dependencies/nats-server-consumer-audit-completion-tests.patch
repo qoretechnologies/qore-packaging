@@ -1,0 +1,192 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join consumer route interest and initial lookup fanout; exercise delayed-peer audit responses.
+--- a/server/jetstream_cluster_1_test.go
++++ b/server/jetstream_cluster_1_test.go
+@@ -6814,6 +6814,27 @@
+ 
+ 	// Client based API
+ 	s := c.randomServer()
++
++	// The initial missing-consumer lookup fans out to all peers. Join every
++	// handler before SubscribeSync creates that consumer, otherwise a late
++	// peer can legitimately generate a second audit response after creation.
++	lookupSubject := fmt.Sprintf(JSApiConsumerInfoT, "TEST", "DLC")
++	lookupDone := make(chan struct{}, len(c.servers))
++	for _, srv := range c.servers {
++		jsrv := srv.getJetStream()
++		matched := jsrv.apiSubs.Match(lookupSubject).psubs
++		require_Equal(t, len(matched), 1)
++		original := matched[0]
++		replacement := &subscription{subject: append([]byte(nil), original.subject...),
++			icb: func(sub *subscription, cl *client, acc *Account, subject, reply string, msg []byte) {
++				original.icb(sub, cl, acc, subject, reply, msg)
++				if subject == lookupSubject {
++					lookupDone <- struct{}{}
++				}
++			}}
++		require_NoError(t, jsrv.apiSubs.Remove(original))
++		require_NoError(t, jsrv.apiSubs.Insert(replacement))
++	}
+ 	var apiCalls []string
+ 	trace := nats.ClientTrace{
+ 		RequestSent: func(subject string, data []byte) {
+@@ -6821,6 +6842,17 @@
+ 		},
+ 		ResponseReceived: func(subject string, data []byte, _ nats.Header) {
+ 			apiCalls = append(apiCalls, fmt.Sprintf("response %s %s", subject, data))
++			if subject == lookupSubject {
++				deadline := time.NewTimer(5 * time.Second)
++				defer deadline.Stop()
++				for range c.servers {
++					select {
++					case <-lookupDone:
++					case <-deadline.C:
++						t.Fatal("initial consumer lookup did not finish on every peer")
++					}
++				}
++			}
+ 		},
+ 	}
+ 	nc, js := jsClientConnectEx(t, s, []nats.JSOpt{trace})
+@@ -6839,6 +6871,11 @@
+ 		t.Fatalf("Unexpected error: %v", err)
+ 	}
+ 	defer sub.Unsubscribe()
++
++	require_NoError(t, nc.FlushTimeout(time.Second))
++	for _, srv := range c.servers {
++		awaitExactSubjectInterest(t, srv.GlobalAccount().sl, "$JS.EVENT.ADVISORY.API")
++	}
+ 
+ 	if _, err := js.AddStream(&nats.StreamConfig{Name: "TEST", Replicas: 2}); err != nil {
+ 		t.Fatalf("Unexpected error: %v", err)
+@@ -9579,10 +9616,14 @@
+ 	sub, err := js.PullSubscribe("foo.*", "C")
+ 	require_NoError(t, err)
+ 
++	leader := c.consumerLeader(globalAccountName, "TEST", "C")
++	require_NotNil(t, leader)
++	awaitConsumerRouteInterest(t, c, nc, leader)
++
+ 	msgs, err := sub.Fetch(1)
+ 	require_NoError(t, err)
+ 	require_Equal(t, len(msgs), 1)
+-	msgs[0].AckSync()
++	require_NoError(t, msgs[0].AckSync())
+ 
+ 	// Now ack way past the last sequence.
+ 	cl := c.consumerLeader(globalAccountName, "TEST", "C")
+@@ -17215,3 +17256,113 @@
+ // DO NOT ADD NEW TESTS IN THIS FILE (unless to balance test times)
+ // Add at the end of jetstream_cluster_<n>_test.go, with <n> being the highest value.
+ //
++
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++// An API response does not join handling of its fanout on the other peers.
++func TestJetStreamAPIAuditDelayedConsumerLookup(t *testing.T) {
++	c := createJetStreamClusterExplicit(t, "AUDIT", 3)
++	defer c.shutdown()
++	meta := c.leader()
++	nc, js := jsClientConnect(t, meta)
++	defer nc.Close()
++	audits, err := nc.SubscribeSync("$JS.EVENT.ADVISORY.API")
++	require_NoError(t, err)
++	defer audits.Unsubscribe()
++	require_NoError(t, nc.FlushTimeout(time.Second))
++	for _, srv := range c.servers {
++		awaitExactSubjectInterest(t, srv.GlobalAccount().sl, "$JS.EVENT.ADVISORY.API")
++	}
++	_, err = js.AddStream(&nats.StreamConfig{Name: "TEST", Subjects: []string{"TEST"}, Replicas: 3})
++	require_NoError(t, err)
++	entered, completed := make(chan struct{}, 2), make(chan struct{}, 2)
++	release := make(chan struct{})
++	var once sync.Once
++	unblock := func() { once.Do(func() { close(release) }) }
++	defer unblock()
++	subject := fmt.Sprintf(JSApiConsumerInfoT, "TEST", "DLC")
++	for _, srv := range c.servers {
++		if srv == meta {
++			continue
++		}
++		jsrv := srv.getJetStream()
++		matched := jsrv.apiSubs.Match(subject).psubs
++		require_Equal(t, len(matched), 1)
++		original := matched[0]
++		replacement := &subscription{subject: append([]byte(nil), original.subject...),
++			icb: func(sub *subscription, cl *client, acc *Account, subj, reply string, msg []byte) {
++				if subj != subject {
++					original.icb(sub, cl, acc, subj, reply, msg)
++					return
++				}
++				entered <- struct{}{}
++				<-release
++				original.icb(sub, cl, acc, subj, reply, msg)
++				completed <- struct{}{}
++			}}
++		require_NoError(t, jsrv.apiSubs.Remove(original))
++		require_NoError(t, jsrv.apiSubs.Insert(replacement))
++	}
++	// Same lookup/create operation used by SubscribeSync in the original test.
++	_, err = js.SubscribeSync("TEST", nats.Durable("DLC"))
++	require_NoError(t, err)
++	for range 2 {
++		select {
++		case <-entered:
++		case <-time.After(5 * time.Second):
++			t.Fatal("lookup did not reach both peers")
++		}
++	}
++	preferred := c.randomNonLeader()
++	leader := c.consumerLeader(globalAccountName, "TEST", "DLC")
++	require_NotNil(t, leader)
++	if leader != preferred {
++		elected := observePreferredElection(t, preferred, JSAdvisoryConsumerLeaderElectedPre+".TEST.DLC", globalAccountName, "TEST", 30*time.Second)
++		stream, err := leader.GlobalAccount().lookupStream("TEST")
++		require_NoError(t, err)
++		consumer := stream.lookupConsumer("DLC")
++		require_NotNil(t, consumer)
++		consumer.mu.RLock()
++		node := consumer.node.(*raft)
++		consumer.mu.RUnlock()
++		peer := preferred.getJetStream().getMetaGroup().ID()
++		awaitPreferredPeer(t, node, peer)
++		require_NoError(t, node.StepDown(peer))
++		elected()
++	}
++	unblock()
++	for range 2 {
++		select {
++		case <-completed:
++		case <-time.After(5 * time.Second):
++			t.Fatal("delayed lookup did not complete")
++		}
++	}
++	require_NoError(t, js.PurgeStream("TEST"))
++	require_NoError(t, js.DeleteStream("TEST"))
++	var missing, found, total int
++	// Six client API requests generate seven audit responses: the initial
++	// missing-consumer answer and a later answer from its elected leader.
++	for range 7 {
++		msg, err := audits.NextMsg(5 * time.Second)
++		require_NoError(t, err)
++		var audit JSAPIAudit
++		require_NoError(t, json.Unmarshal(msg.Data, &audit))
++		require_True(t, audit.Subject != "")
++		total++
++		if audit.Subject == subject {
++			var response JSApiConsumerInfoResponse
++			require_NoError(t, json.Unmarshal([]byte(audit.Response), &response))
++			if response.Error != nil {
++				require_Equal(t, response.Error.ErrCode, uint16(JSConsumerNotFoundErr))
++				missing++
++			} else {
++				require_NotNil(t, response.ConsumerInfo)
++				require_Equal(t, response.Name, "DLC")
++				found++
++			}
++		}
++	}
++	require_Equal(t, missing, 1)
++	require_Equal(t, found, 1)
++	require_Equal(t, total, 7)
++}

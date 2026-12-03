@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "date": "2026-10-07",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "result": "Fedora and Leap RPMs passed; AlmaLinux fails the leaf-node test counter. Its deterministic write-accounting regression is being qualified. No threshold change or diagnostic exception is applied.",
+  "limits": "Earlier atomic-batch creation, workqueue request timeout and sparse-consumer performance failures remain unresolved; passing this matrix alone does not establish their root causes.",
+  "records": {
+    "fedora": {
+      "build_exit_code": 0,
+      "log": "results/fedora-nats-server-candidate-38/build.log",
+      "log_sha256": "d08cb7486bd5e14ff543ae4b02be272d0d6ca50c8c8d03b851e453e628b125f4",
+      "counts": {
+        "pass": 10110,
+        "skip": 72
+      },
+      "failures": {}
+    },
+    "leap": {
+      "build_exit_code": 0,
+      "log": "results/leap-nats-server-candidate-38/build.log",
+      "log_sha256": "ba405ef04357378652835b5c42e600b355bbc3af5fb6b1ce2b197c39187a20c1",
+      "counts": {
+        "pass": 10110,
+        "skip": 72
+      },
+      "failures": {}
+    },
+    "el10": {
+      "build_exit_code": 1,
+      "log": "results/el10-nats-server-candidate-38/build.log",
+      "log_sha256": "dad4d61121a2fd4683c14606afd982f651ae946b0efa4e601497da10ecd3defd",
+      "counts": {
+        "pass": 10109,
+        "skip": 72,
+        "fail": 1
+      },
+      "failures": {
+        "TestLeafNodeCompression": [
+          "=== RUN   TestLeafNodeCompression\n",
+          "    leafnode_test.go:7518: Expected s1's sent bytes to be at least payload size (25084), got 23332\n",
+          "--- FAIL: TestLeafNodeCompression (0.05s)\n"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,88 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Return transient remote status errors to the existing bounded recovery check.
+--- a/server/jetstream_super_cluster_test.go
++++ b/server/jetstream_super_cluster_test.go
+@@ -1310,14 +1310,9 @@
+ 
+ 	// Make sure we can deal with data loss at the end.
+ 	checkFor(t, 20*time.Second, 250*time.Millisecond, func() error {
+-		si, err := js.StreamInfo("S")
+-		if err != nil {
+-			t.Fatalf("Unexpected error: %v", err)
+-		}
+-		if si.State.Msgs != 100 {
+-			return fmt.Errorf("Expected to have %d messages, got %d", 100, si.State.Msgs)
+-		}
+-		return nil
++		// A request across the deliberately broken gateway may time out during
++		// recovery. Return that observation to the existing bounded check.
++		return testSuperClusterStreamMessageCount(js, "S", 100)
+ 	})
+ 
+ 	// Now send 100 more. Will aos break here in the middle.
+@@ -1346,14 +1341,7 @@
+ 	}
+ 
+ 	checkFor(t, 10*time.Second, 250*time.Millisecond, func() error {
+-		si, err := js.StreamInfo("S")
+-		if err != nil {
+-			return fmt.Errorf("Unexpected error: %v", err)
+-		}
+-		if si.State.Msgs != 200 {
+-			return fmt.Errorf("Expected to have %d messages, got %d", 200, si.State.Msgs)
+-		}
+-		return nil
++		return testSuperClusterStreamMessageCount(js, "S", 200)
+ 	})
+ }
+ 
+@@ -6494,3 +6482,49 @@
+ 		require_Equal(t, len(victims) < 2, true)
+ 	}
+ }
++
++func testSuperClusterStreamMessageCount(js nats.JetStreamContext, stream string, expected uint64) error {
++	info, err := js.StreamInfo(stream)
++	if err != nil {
++		return err
++	}
++	if info.State.Msgs != expected {
++		return fmt.Errorf("expected %d messages, got %d", expected, info.State.Msgs)
++	}
++	return nil
++}
++
++// Only StreamInfo is used by the count observer; other interface calls fail.
++type testSuperClusterStreamInfoResult struct {
++	nats.JetStreamContext
++	info  *nats.StreamInfo
++	err   error
++	calls int
++	name  string
++}
++
++func (r *testSuperClusterStreamInfoResult) StreamInfo(name string, _ ...nats.JSOpt) (*nats.StreamInfo, error) {
++	r.calls++
++	r.name = name
++	return r.info, r.err
++}
++func TestJetStreamSuperClusterMessageCountObservation(t *testing.T) {
++	fixture := &testSuperClusterStreamInfoResult{err: nats.ErrTimeout}
++	require_Equal(t, errors.Is(testSuperClusterStreamMessageCount(fixture, "S", 100), nats.ErrTimeout), true)
++	require_Equal(t, fixture.calls, 1)
++	require_Equal(t, fixture.name, "S")
++	for _, count := range []uint64{0, 99, 100, 101} {
++		fixture.err = nil
++		fixture.info = &nats.StreamInfo{State: nats.StreamState{Msgs: count}}
++		err := testSuperClusterStreamMessageCount(fixture, "S", 100)
++		if count == 100 {
++			require_NoError(t, err)
++		} else {
++			require_Error(t, err)
++		}
++	}
++	// A later timeout remains a failure observation after an earlier success.
++	fixture.err = nats.ErrTimeout
++	require_Equal(t, errors.Is(testSuperClusterStreamMessageCount(fixture, "S", 100), nats.ErrTimeout), true)
++	require_Equal(t, fixture.calls, 6)
++}

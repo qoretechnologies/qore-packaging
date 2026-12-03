@@ -1,0 +1,187 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/mqtt.go
++++ b/server/mqtt.go
+@@ -271,9 +271,14 @@
+ 	flappers   map[string]time.Time                   // When connection connects with client ID already in use
+ 	flapTimer  *time.Timer                            // Timer to perform some cleanup of the flappers map
+ 	retmsgs    *stree.SubjectTree[mqttRetainedMsgRef] // retained message metadata
+-	rmsCache   *sync.Map                              // map[subject]mqttRetainedMsg
+-	jsa        mqttJSA
+-	domainTk   string // Domain (with trailing "."), or possibly empty. This is added to session subject.
++	// Initial replay must complete before CONNECT exposes retained subscriptions.
++	// The sequence boundary is immutable before the consumer starts delivery.
++	retainedLastSeq   uint64
++	retainedReady     chan struct{}
++	retainedReadyOnce sync.Once
++	rmsCache          *sync.Map // map[subject]mqttRetainedMsg
++	jsa               mqttJSA
++	domainTk          string // Domain (with trailing "."), or possibly empty. This is added to session subject.
+ }
+ 
+ type mqttJSAResponse struct {
+@@ -1287,7 +1292,8 @@
+ 			quitCh:  quitCh,
+ 			timeout: mqttJSAPITimeout,
+ 		},
+-		rmsCache: &sync.Map{},
++		rmsCache:      &sync.Map{},
++		retainedReady: make(chan struct{}),
+ 	}
+ 	// TODO record domain name in as here
+ 
+@@ -1600,14 +1606,45 @@
+ 			InactiveThreshold: 5 * time.Minute,
+ 		},
+ 	}
+-	if _, err := jsa.createEphemeralConsumer(ccfg); err != nil {
++	as.retainedLastSeq = si.State.LastSeq
++	ci, err := jsa.createEphemeralConsumer(ccfg)
++	if err != nil {
+ 		return nil, fmt.Errorf("create retained messages consumer for account %q: %v", accName, err)
++	}
++	if ci == nil || ci.ConsumerInfo == nil {
++		return nil, fmt.Errorf("missing retained messages consumer information for account %q", accName)
++	}
++	if ci.NumPending > 0 || ci.Delivered.Consumer > 0 {
++		if err := as.waitForRetainedReplay(mqttJSAPITimeout, quitCh); err != nil {
++			return nil, fmt.Errorf("recover retained messages for account %q: %w", accName, err)
++		}
+ 	}
+ 
+ 	// Set this so that on defer we don't cleanup.
+ 	success = true
+ 
+ 	return as, nil
++}
++
++// The consumer delivers in stream order. Reaching the original snapshot or
++// draining the backlog also handles deletion of its last stored message.
++func (as *mqttAccountSessionManager) completeRetainedReplay(seq, pending uint64) {
++	if as.retainedReady != nil && seq > 0 && (seq >= as.retainedLastSeq || pending == 0) {
++		as.retainedReadyOnce.Do(func() { close(as.retainedReady) })
++	}
++}
++
++func (as *mqttAccountSessionManager) waitForRetainedReplay(timeout time.Duration, quitCh <-chan struct{}) error {
++	timer := time.NewTimer(timeout)
++	defer timer.Stop()
++	select {
++	case <-as.retainedReady:
++		return nil
++	case <-quitCh:
++		return errors.New("server stopped during retained-message replay")
++	case <-timer.C:
++		return errors.New("timed out waiting for retained-message replay")
++	}
+ }
+ 
+ func (s *Server) mqttDetermineReplicas() int {
+@@ -2148,6 +2185,9 @@
+ // Run from various go routines (JS consumer, etc..).
+ // No lock held on entry.
+ func (as *mqttAccountSessionManager) processRetainedMsg(_ *subscription, c *client, _ *Account, subject, reply string, rmsg []byte) {
++	seq, _, _, _, pending := ackReplyInfo(reply)
++	// Invalid/legacy records also advance replay; signal only after processing.
++	defer as.completeRetainedReplay(seq, pending)
+ 	h, m := c.msgParts(rmsg)
+ 	// We need to strip the trailing "\r\n".
+ 	if l := len(m); l >= LEN_CR_LF {
+@@ -2163,8 +2203,6 @@
+ 	}
+ 	// The as.jsa.id is immutable, so no need to have a rlock here.
+ 	local := rm.Origin == as.jsa.id
+-	// Get the stream sequence for this message.
+-	seq, _, _, _, _ := ackReplyInfo(reply)
+ 	if len(m) == 0 {
+ 		// An empty payload means that we need to remove the retained message.
+ 		rmSeq := as.removeRetainedMsg(rm.Subject, 0)
+--- a/server/mqtt_test.go
++++ b/server/mqtt_test.go
+@@ -10527,3 +10527,87 @@
+ 		t.Fatalf("%v entry(ies) admitted into a stopped pipeline", n)
+ 	}
+ }
++
++// Copyright 2026 Qore Technologies, s.r.o.
++func TestMQTTRetainedReplayReadiness(t *testing.T) {
++	as := &mqttAccountSessionManager{retainedLastSeq: 9, retainedReady: make(chan struct{})}
++	as.completeRetainedReplay(0, 0)
++	as.completeRetainedReplay(8, 1)
++	select {
++	case <-as.retainedReady:
++		t.Fatal("replay signalled before snapshot was reached")
++	default:
++	}
++	as.completeRetainedReplay(9, 3)
++	as.completeRetainedReplay(10, 2)
++	require_NoError(t, as.waitForRetainedReplay(time.Second, nil))
++	// The snapshot's last message may have been deleted during recovery.
++	as = &mqttAccountSessionManager{retainedLastSeq: 9, retainedReady: make(chan struct{})}
++	as.completeRetainedReplay(8, 0)
++	require_NoError(t, as.waitForRetainedReplay(time.Second, nil))
++	as = &mqttAccountSessionManager{retainedLastSeq: 9, retainedReady: make(chan struct{})}
++	quit := make(chan struct{})
++	close(quit)
++	err := as.waitForRetainedReplay(time.Second, quit)
++	require_True(t, err != nil && strings.Contains(err.Error(), "server stopped"))
++	err = as.waitForRetainedReplay(0, nil)
++	require_True(t, err != nil && strings.Contains(err.Error(), "timed out"))
++}
++
++func TestMQTTRetainedIndexReadyOnConnect(t *testing.T) {
++	for _, test := range []struct {
++		name        string
++		count       int
++		deleteLast  bool
++		invalidLast bool
++	}{
++		{"empty", 0, false, false},
++		{"single", 1, false, false},
++		{"bulk", 1000, false, false},
++		{"last-deleted", 1000, true, false},
++		{"all-deleted", 1, true, false},
++		{"invalid-last", 1000, false, true},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			count := test.count
++			o := testMQTTDefaultOptions()
++			o.StoreDir = t.TempDir()
++			s := testMQTTRunServer(t, o)
++			defer func() { s.Shutdown() }()
++			mc, r := testMQTTConnect(t, &mqttConnInfo{clientID: "seed", cleanSess: true}, o.MQTT.Host, o.MQTT.Port)
++			testMQTTCheckConnAck(t, r, mqttConnAckRCConnectionAccepted, false)
++			nc, js := jsClientConnect(t, s)
++			for i := 0; i < count; i++ {
++				rm := mqttRetainedMsg{Origin: "test", Subject: fmt.Sprintf("ready.%d", i), Topic: fmt.Sprintf("ready/%d", i), Flags: mqttPubFlagRetain, Msg: []byte("retained")}
++				data, err := json.Marshal(rm)
++				require_NoError(t, err)
++				_, err = js.Publish(mqttRetainedMsgsStreamSubject+rm.Subject, data)
++				require_NoError(t, err)
++			}
++			if test.deleteLast {
++				require_NoError(t, js.DeleteMsg(mqttRetainedMsgsStreamName, uint64(count)))
++				count--
++			}
++			if test.invalidLast {
++				_, err := js.Publish(mqttRetainedMsgsStreamSubject+"invalid", []byte("{"))
++				require_NoError(t, err)
++			}
++			mc.Close()
++			nc.Close()
++			s.Shutdown()
++			o.Port, o.MQTT.Port = -1, -1
++			s = testMQTTRunServer(t, o)
++			mc, r = testMQTTConnect(t, &mqttConnInfo{clientID: "ready", cleanSess: true}, o.MQTT.Host, o.MQTT.Port)
++			defer mc.Close()
++			testMQTTCheckConnAck(t, r, mqttConnAckRCConnectionAccepted, false)
++			asm := testMQTTGetAccountSessionManager(t, s, "ready")
++			asm.mu.RLock()
++			size := 0
++			if asm.retmsgs != nil {
++				size = asm.retmsgs.Size()
++			}
++			asm.mu.RUnlock()
++			require_Equal(t, size, count)
++		})
++	}
++}

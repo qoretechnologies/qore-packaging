@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-06",
+  "status": "Observed package diagnostics; no module source or spec changes in this review. Existing checkout changes remain untouched.",
+  "packages": {
+    "qore-ssh-module": {
+      "log": "results/qore-ssh-module-leap-obs-review-20261006.log",
+      "sha256": "4ec8b3acccc74fd57e1de121a784f383e6aabcd7e0d082be8815b848b18582dc",
+      "diagnostics": [
+        "[  223s] qore-ssh-module.x86_64: W: hidden-file-or-dir /usr/share/qore/i18n/.qore-catalog-manifests",
+        "[  223s] qore-ssh-module.x86_64: W: hidden-file-or-dir /usr/share/qore/i18n/.qore-catalog-manifests",
+        "[  223s] qore-ssh-module-doc.noarch: E: env-script-interpreter (Badness: 9) /usr/share/doc/packages/qore-ssh-module-doc/examples/demos/VirtualSftpExchangeRecordStore.qtest /usr/bin/env qore",
+        "[  223s] qore-ssh-module-doc.noarch: E: env-script-interpreter (Badness: 9) /usr/share/doc/packages/qore-ssh-module-doc/examples/demos/VirtualSftpFilesystem.qtest /usr/bin/env qore",
+        "[  223s] qore-ssh-module-doc.noarch: E: env-script-interpreter (Badness: 9) /usr/share/doc/packages/qore-ssh-module-doc/examples/demos/VirtualSftpInboundPolicyServer.qr /usr/bin/env qore",
+        "[  223s] qore-ssh-module-doc.noarch: E: env-script-interpreter (Badness: 9) /usr/share/doc/packages/qore-ssh-module-doc/examples/demos/VirtualSftpServer.qr /usr/bin/env qore",
+        "[  223s] qore-ssh-module-doc.noarch: E: env-script-interpreter (Badness: 9) /usr/share/doc/packages/qore-ssh-module-doc/examples/demos/VirtualSshCommandLiveServer.qr /usr/bin/env qore",
+        "[  223s] qore-ssh-module-doc.noarch: E: env-script-interpreter (Badness: 9) /usr/share/doc/packages/qore-ssh-module-doc/examples/demos/VirtualSshCommandServer.qr /usr/bin/env qore"
+      ],
+      "fix_proposal": "Normalize only installed documentation examples from /usr/bin/env qore to /usr/bin/qore, matching the qualified PDF package approach. Preserve source scripts and execute bits.",
+      "catalog_warning": "The catalog pin predates later qualified source revisions; reconcile the OBS source and qualification records before preparing the next source bundle."
+    },
+    "qore-vss-module": {
+      "log": "results/qore-vss-module-leap-obs-review-20261006.log",
+      "sha256": "06cfefc1ed18617d9351351edbfc7499d1fe22ea0b476ae647ad0a00e1df196b",
+      "diagnostics": [
+        "[   51s] qore-vss-module.x86_64: W: hidden-file-or-dir /usr/share/qore/i18n/.qore-catalog-manifests",
+        "[   51s] qore-vss-module.x86_64: W: hidden-file-or-dir /usr/share/qore/i18n/.qore-catalog-manifests",
+        "[   51s] qore-vss-module-doc.noarch: E: env-script-interpreter (Badness: 9) /usr/share/doc/packages/qore-vss-module-doc/test/VssDataProvider.qtest /usr/bin/env qore",
+        "[   51s] qore-vss-module-doc.noarch: E: env-script-interpreter (Badness: 9) /usr/share/doc/packages/qore-vss-module-doc/test/VssLoader.qtest /usr/bin/env qore",
+        "[   51s] qore-vss-module-doc.noarch: E: env-script-interpreter (Badness: 9) /usr/share/doc/packages/qore-vss-module-doc/test/VssProcessors.qtest /usr/bin/env qore",
+        "[   51s] qore-vss-module-doc.noarch: E: env-script-interpreter (Badness: 9) /usr/share/doc/packages/qore-vss-module-doc/test/VssReadDataProvider.qtest /usr/bin/env qore",
+        "[   51s] qore-vss-module-doc.noarch: E: env-script-interpreter (Badness: 9) /usr/share/doc/packages/qore-vss-module-doc/test/VssRecordIterators.qtest /usr/bin/env qore",
+        "[   51s] qore-vss-module-doc.noarch: E: env-script-interpreter (Badness: 9) /usr/share/doc/packages/qore-vss-module-doc/test/VssUnitConverter.qtest /usr/bin/env qore",
+        "[   51s] qore-vss-module-doc.noarch: E: env-script-interpreter (Badness: 9) /usr/share/doc/packages/qore-vss-module-doc/test/VssValidator.qtest /usr/bin/env qore"
+      ],
+      "fix_proposal": "Normalize only installed documentation examples from /usr/bin/env qore to /usr/bin/qore, matching the qualified PDF package approach. Preserve source scripts and execute bits.",
+      "catalog_warning": "The catalog pin predates later qualified source revisions; reconcile the OBS source and qualification records before preparing the next source bundle."
+    }
+  },
+  "exception_scope": "The hidden catalog-manifest directory approval is specific to PDF; it has not been extended to SSH or VSS.",
+  "external_fixture_diagnostic": "Both OBS logs also show a distribution polkit-default-privs scriptlet exit 2 during buildroot installation; not accepted by this evidence record."
+}

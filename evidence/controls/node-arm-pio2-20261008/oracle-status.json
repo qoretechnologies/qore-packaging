@@ -1,0 +1,145 @@
+[
+  {
+    "name": "release-wrong-quadrant",
+    "command": [
+      "/control/release",
+      "/control/wrong-quadrant.txt"
+    ],
+    "exit_code": 1,
+    "expected_exit": 1
+  },
+  {
+    "name": "release-wrong-remainder",
+    "command": [
+      "/control/release",
+      "/control/wrong-remainder.txt"
+    ],
+    "exit_code": 1,
+    "expected_exit": 1
+  },
+  {
+    "name": "release-wrong-sin",
+    "command": [
+      "/control/release",
+      "/control/wrong-sin.txt"
+    ],
+    "exit_code": 1,
+    "expected_exit": 1
+  },
+  {
+    "name": "release-wrong-cos",
+    "command": [
+      "/control/release",
+      "/control/wrong-cos.txt"
+    ],
+    "exit_code": 1,
+    "expected_exit": 1
+  },
+  {
+    "name": "release-malformed",
+    "command": [
+      "/control/release",
+      "/control/malformed.txt"
+    ],
+    "exit_code": 2,
+    "expected_exit": 2
+  },
+  {
+    "name": "release-missing",
+    "command": [
+      "/control/release",
+      "/control/missing.txt"
+    ],
+    "exit_code": 2,
+    "expected_exit": 2
+  },
+  {
+    "name": "debug-wrong-quadrant",
+    "command": [
+      "/control/debug",
+      "/control/wrong-quadrant.txt"
+    ],
+    "exit_code": 1,
+    "expected_exit": 1
+  },
+  {
+    "name": "debug-wrong-remainder",
+    "command": [
+      "/control/debug",
+      "/control/wrong-remainder.txt"
+    ],
+    "exit_code": 1,
+    "expected_exit": 1
+  },
+  {
+    "name": "debug-wrong-sin",
+    "command": [
+      "/control/debug",
+      "/control/wrong-sin.txt"
+    ],
+    "exit_code": 1,
+    "expected_exit": 1
+  },
+  {
+    "name": "debug-wrong-cos",
+    "command": [
+      "/control/debug",
+      "/control/wrong-cos.txt"
+    ],
+    "exit_code": 1,
+    "expected_exit": 1
+  },
+  {
+    "name": "debug-malformed",
+    "command": [
+      "/control/debug",
+      "/control/malformed.txt"
+    ],
+    "exit_code": 2,
+    "expected_exit": 2
+  },
+  {
+    "name": "debug-missing",
+    "command": [
+      "/control/debug",
+      "/control/missing.txt"
+    ],
+    "exit_code": 2,
+    "expected_exit": 2
+  },
+  {
+    "name": "coverage-compile",
+    "command": [
+      "g++",
+      "-std=c++20",
+      "-O0",
+      "-g",
+      "--coverage",
+      "-DNDEBUG",
+      "-I/source/deps/v8",
+      "-I/source/deps/v8/include",
+      "/control/control.cc",
+      "-o",
+      "/control/coverage"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "coverage-normal",
+    "command": [
+      "/control/coverage",
+      "/control/vectors.txt"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "coverage-gcov",
+    "command": [
+      "gcov",
+      "-b",
+      "-c",
+      "coverage-control.gcno"
+    ],
+    "exit_code": 3
+  }
+]

@@ -1,0 +1,149 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/route.go
++++ b/server/route.go
+@@ -2934,7 +2934,7 @@
+ 
+ }
+ 
+-func (s *Server) reConnectToRoute(rURL *url.URL, rtype RouteType, accName string) {
++func (s *Server) reConnectToRoute(rURL *url.URL, rtype RouteType, accName, remoteID string) {
+ 	// If A connects to B, and B to A (regardless if explicit or
+ 	// implicit - due to auto-discovery), and if each server first
+ 	// registers the route on the opposite TCP connection, the
+@@ -2949,6 +2949,34 @@
+ 	case <-s.quitCh:
+ 		s.grWG.Done()
+ 		return
++	}
++	// A peer may have established the replacement during the reconnect delay.
++	// Recheck dedicated accounts as well as the actual negotiated pool size.
++	if remoteID != _EMPTY_ {
++		s.mu.Lock()
++		var connected []*client
++		if accName != _EMPTY_ {
++			if remote := s.accRoutes[accName][remoteID]; remote != nil {
++				connected = []*client{remote}
++			}
++		} else if conns := s.routes[remoteID]; len(conns) > 0 {
++			connected = conns
++			for _, remote := range conns {
++				if remote == nil {
++					connected = nil
++					break
++				}
++			}
++		}
++		for _, remote := range connected {
++			// Preserve configured URL/type when an incoming route won the race.
++			upgradeRouteToSolicited(remote, rURL, rtype)
++		}
++		s.mu.Unlock()
++		if len(connected) > 0 {
++			s.grWG.Done()
++			return
++		}
+ 	}
+ 	s.connectToRoute(rURL, rtype, false, gossipDefault, accName)
+ }
+--- a/server/client.go
++++ b/server/client.go
+@@ -6510,7 +6510,7 @@
+ 			srv.Debugf("Attempting reconnect for solicited route %q", rurl.Redacted())
+ 			// Keep track of this go-routine so we can wait for it on
+ 			// server shutdown.
+-			srv.startGoRoutine(func() { srv.reConnectToRoute(rurl, rtype, accName) })
++			srv.startGoRoutine(func() { srv.reConnectToRoute(rurl, rtype, accName, rid) })
+ 		}
+ 	} else if srv != nil && kind == GATEWAY && gwIsOutbound {
+ 		if gwCfg != nil {
+--- a/server/routes_test.go
++++ b/server/routes_test.go
+@@ -6135,3 +6135,88 @@
+ 		}
+ 	}
+ }
++
++// Reconnect delays let another connection fill the same route before the dial.
++// The DNS counter makes an unnecessary retry observable without using sockets.
++func TestRouteReconnectRechecksPoolCapacity(t *testing.T) {
++	for _, tc := range []struct {
++		name        string
++		account     string
++		slots, used int
++		want        int32
++	}{
++		{"pinned-already-connected", "$SYS", 1, 1, 0},
++		{"pinned-missing", "$SYS", 1, 0, 1},
++		{"pool-filled", "", 3, 3, 0},
++		{"pool-has-room", "", 3, 2, 1},
++		{"larger-remote-pool-full", "", 5, 5, 0},
++		{"larger-remote-pool-has-room", "", 5, 3, 1},
++		{"remote-removed", "", 0, 0, 1},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			resolver := &testRoutePongResolver{}
++			opts := DefaultOptions()
++			opts.Cluster.PoolSize = 3
++			s := &Server{opts: opts, routes: make(map[string][]*client),
++				accRoutes:      map[string]map[string]*client{"$SYS": {}},
++				routesPoolSize: 3, routeResolver: resolver,
++				routesToSelf: map[string]struct{}{"127.0.0.1:6222": {}}, grRunning: true}
++			s.running.Store(true)
++			defer s.running.Store(false)
++			u := &url.URL{Scheme: "nats", Host: "route.test:6222"}
++			if tc.account != "" {
++				if tc.used > 0 {
++					s.accRoutes[tc.account]["remote"] = &client{route: &route{}}
++				}
++			} else if tc.slots > 0 {
++				conns := make([]*client, tc.slots)
++				for i := 0; i < tc.used; i++ {
++					conns[i] = &client{route: &route{}}
++				}
++				s.routes["remote"] = conns
++			}
++			c := &client{kind: ROUTER, srv: s, rref: 1, route: &route{
++				remoteID: "remote", url: u, accName: []byte(tc.account), routeType: Implicit, didSolicit: true}}
++			c.reconnect()
++			s.grWG.Wait()
++			if got := resolver.calls.Load(); got != tc.want {
++				t.Errorf("reconnection dials: got %d, want %d", got, tc.want)
++			}
++		})
++	}
++}
++
++func TestRouteReconnectPreservesConfiguredRoute(t *testing.T) {
++	for _, account := range []string{"", "$SYS"} {
++		t.Run("account="+account, func(t *testing.T) {
++			resolver := &testRoutePongResolver{}
++			configured := &url.URL{Scheme: "nats", Host: "configured.test:6222"}
++			gossiped := &url.URL{Scheme: "nats-route", Host: "127.0.0.1:6222"}
++			opts := DefaultOptions()
++			opts.Cluster.PoolSize = 1
++			opts.Routes = []*url.URL{configured}
++			incoming := &client{route: &route{url: gossiped, routeType: Implicit}}
++			s := &Server{opts: opts, routes: make(map[string][]*client),
++				accRoutes:     map[string]map[string]*client{"$SYS": {}},
++				routeResolver: resolver, routesPoolSize: 1,
++				routesToSelf: map[string]struct{}{"127.0.0.1:6222": {}}, grRunning: true}
++			if account == "" {
++				s.routes["remote"] = []*client{incoming}
++			} else {
++				s.accRoutes[account]["remote"] = incoming
++			}
++			s.running.Store(true)
++			defer s.running.Store(false)
++			failed := &client{kind: ROUTER, srv: s, rref: 1, route: &route{
++				remoteID: "remote", url: configured, accName: []byte(account), routeType: Explicit, didSolicit: true}}
++			failed.reconnect()
++			s.grWG.Wait()
++			if resolver.calls.Load() != 0 {
++				t.Fatal("configured route redialed a completed incoming replacement")
++			}
++			if incoming.route.url != configured || incoming.route.routeType != Explicit || !incoming.route.didSolicit {
++				t.Fatal("incoming replacement lost the configured URL or explicit reconnect policy")
++			}
++		})
++	}
++}

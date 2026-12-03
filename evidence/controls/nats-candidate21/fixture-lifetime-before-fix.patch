@@ -1,0 +1,51 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Diagnostic-only control; do not include in RPM sources.
+--- a/server/leafnode_test.go
++++ b/server/leafnode_test.go
+@@ -11502,9 +11502,7 @@
+ 			}
+ 
+ 			nch := natsConnect(t, sh.ClientURL(), nats.UserInfo("HA", "pwd"))
+-			defer nch.Close()
+ 			nc1 := natsConnect(t, sp1.ClientURL(), nats.UserInfo("A", "pwd"))
+-			defer nc1.Close()
+ 
+ 			// Create a north-south subscription on the hub that should be visible to both spokes.
+ 			nssub, err := nch.SubscribeSync("northsouth")
+@@ -11601,9 +11599,7 @@
+ 			}
+ 
+ 			nch := natsConnect(t, sh.ClientURL(), nats.UserInfo("HA", "pwd"))
+-			defer nch.Close()
+ 			nc1 := natsConnect(t, sp1.ClientURL(), nats.UserInfo("A", "pwd"))
+-			defer nc1.Close()
+ 
+ 			// Create a north-south subscription on the hub that should be visible to both spokes.
+ 			nssub, err := nch.SubscribeSync("northsouth")
+@@ -11708,9 +11704,7 @@
+ 			}
+ 
+ 			nch := natsConnect(t, sh.ClientURL(), nats.UserInfo("HA", "pwd"))
+-			defer nch.Close()
+ 			nc1 := natsConnect(t, sp1.ClientURL(), nats.UserInfo("A", "pwd"))
+-			defer nc1.Close()
+ 
+ 			// Create a north-south subscription on the hub that should be visible to both spokes.
+ 			nssub, err := nch.SubscribeSync("northsouth")
+--- a/server/gateway_test.go
++++ b/server/gateway_test.go
+@@ -237,6 +237,14 @@
+ 		nc.SetErrorHandler(noOpErrHandler)
+ 	}
+ 
++	if strings.HasPrefix(t.Name(), "TestLeafNodeIsolatedLeafSubjectPropagation") {
++		t.Cleanup(func() {
++			if !nc.IsClosed() {
++				nc.Close()
++				t.Error("fixture leaked a reconnecting client after server shutdown")
++			}
++		})
++	}
+ 	return nc
+ }
+ 

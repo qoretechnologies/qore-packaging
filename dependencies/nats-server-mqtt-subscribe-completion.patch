@@ -1,0 +1,113 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join live producer publication and independent retained indexing; use fresh ephemeral MQTT options.
+--- a/server/mqtt_test.go
++++ b/server/mqtt_test.go
+@@ -4758,6 +4758,13 @@
+ 	s := testMQTTRunServer(t, o)
+ 	defer testMQTTShutdownServer(s)
+ 
++	// Observe the independent retained consumer before any producer starts.
++	observerID := nuid.Next()
++	observer, reader := testMQTTConnect(t, &mqttConnInfo{clientID: observerID, cleanSess: true}, o.MQTT.Host, o.MQTT.Port)
++	testMQTTCheckConnAck(t, reader, mqttConnAckRCConnectionAccepted, false)
++	awaitRetained := testMQTTObserveRetained(t, testMQTTGetAccountSessionManager(t, s, observerID), nil)
++	defer observer.Close()
++
+ 	buf := strings.Builder{}
+ 	for i := 0; i < 128; i++ { // 128Kb
+ 		for j := 0; j < 64; j++ { // 16 * 64 = 1Kb
+@@ -4784,6 +4791,9 @@
+ 			testMQTTCheckConnAck(t, rs1, mqttConnAckRCConnectionAccepted, false)
+ 			testMQTTPublish(t, mc1, rs1, 0, false, test.retained, "foo", 0, []byte(test.sentValue))
+ 			testMQTTFlush(t, mc1, nil, rs1)
++			if test.retained {
++				awaitRetained(test.sentValue)
++			}
+ 
+ 			mc2, rs2 := testMQTTConnect(t, &mqttConnInfo{cleanSess: true}, o.MQTT.Host, o.MQTT.Port)
+ 			defer mc2.Close()
+@@ -8064,7 +8074,6 @@
+ }
+ 
+ func TestMQTTSubRetainedRace(t *testing.T) {
+-	o := testMQTTDefaultOptions()
+ 
+ 	useCases := []struct {
+ 		name string
+@@ -8082,6 +8091,8 @@
+ 				t.Run(subTopic, func(t *testing.T) {
+ 					for _, qos := range QOS {
+ 						t.Run(fmt.Sprintf("QOS%d", qos), func(t *testing.T) {
++							// Each server needs fresh ephemeral ports and its own store.
++							o := testMQTTDefaultOptions()
+ 							s := testMQTTRunServer(t, o)
+ 							defer testMQTTShutdownServer(s)
+ 
+@@ -8101,25 +8112,15 @@
+ 	pubID := nuid.Next()
+ 	pubc, pubr := testMQTTConnectRetry(t, &mqttConnInfo{clientID: pubID, cleanSess: true}, o.MQTT.Host, o.MQTT.Port, 3)
+ 	testMQTTCheckConnAck(t, pubr, mqttConnAckRCConnectionAccepted, false)
++	defer pubc.Close()
+ 	defer testMQTTDisconnectEx(t, pubc, nil, true)
+-	defer pubc.Close()
++	awaitRetained := testMQTTObserveRetained(t, testMQTTGetAccountSessionManager(t, s, pubID), nil)
+ 	testMQTTPublish(t, pubc, pubr, QOS, false, true, pubTopic, 1, payload)
+ 
+-	// Wait for retained messages stream to be populated.
+-	checkFor(t, time.Second, 10*time.Millisecond, func() error {
+-		acc, err := s.lookupAccount(globalAccountName)
+-		if err != nil {
+-			return err
+-		}
+-		mset, err := acc.lookupStream(mqttRetainedMsgsStreamName)
+-		if err != nil {
+-			return err
+-		}
+-		if mset.state().Msgs != 1 {
+-			return errors.New("retained message not populated yet")
+-		}
+-		return nil
+-	})
++	// Stored bytes and the retained-consumer index have separate completion.
++	// Join live publication on the producer as well as retained indexing.
++	testMQTTFlush(t, pubc, nil, pubr)
++	awaitRetained(string(payload))
+ 
+ 	subID := nuid.Next()
+ 	subc, subr := testMQTTConnect(t, &mqttConnInfo{clientID: subID, cleanSess: true}, o.MQTT.Host, o.MQTT.Port)
+@@ -8143,8 +8144,9 @@
+ 	pubID := nuid.Next()
+ 	pubc, pubr := testMQTTConnectRetry(t, &mqttConnInfo{clientID: pubID, cleanSess: true}, o.MQTT.Host, o.MQTT.Port, 3)
+ 	testMQTTCheckConnAck(t, pubr, mqttConnAckRCConnectionAccepted, false)
++	defer pubc.Close()
+ 	defer testMQTTDisconnectEx(t, pubc, nil, true)
+-	defer pubc.Close()
++	awaitRetained := testMQTTObserveRetained(t, testMQTTGetAccountSessionManager(t, s, pubID), nil)
+ 
+ 	subID := nuid.Next()
+ 	subc, subr := testMQTTConnect(t, &mqttConnInfo{clientID: subID, cleanSess: true}, o.MQTT.Host, o.MQTT.Port)
+@@ -8159,21 +8161,9 @@
+ 	testMQTTCheckPubMsg(t, subc, subr, pubTopic, 0, payload)
+ 	testMQTTExpectNothing(t, subr)
+ 
+-	// Wait for retained messages stream to be populated.
+-	checkFor(t, time.Second, 10*time.Millisecond, func() error {
+-		acc, err := s.lookupAccount(globalAccountName)
+-		if err != nil {
+-			return err
+-		}
+-		mset, err := acc.lookupStream(mqttRetainedMsgsStreamName)
+-		if err != nil {
+-			return err
+-		}
+-		if mset.state().Msgs != 1 {
+-			return errors.New("retained message not populated yet")
+-		}
+-		return nil
+-	})
++	// Join live publication on the producer as well as retained indexing.
++	testMQTTFlush(t, pubc, nil, pubr)
++	awaitRetained(string(payload))
+ 
+ 	// Now subscribe to the topic we want to test. We should get the retained
+ 	// message there.

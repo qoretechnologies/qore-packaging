@@ -1,0 +1,71 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/leafnode_test.go
++++ b/server/leafnode_test.go
+@@ -8733,15 +8733,17 @@
+ 
+ 	// These subs slightly different.
+ 	var r1, r2 atomic.Uint64
++	received := make(chan string, num)
++	drained := make(chan struct{}, 18)
+ 	for i := 0; i < 20; i++ {
+ 		nc := c1c[rand.IntN(len(c1c))]
+-		sub, err := nc.QueueSubscribe("REQUEST", "MC", func(m *nats.Msg) { r1.Add(1) })
++		sub, err := nc.QueueSubscribe("REQUEST", "MC", func(m *nats.Msg) { r1.Add(1); received <- string(m.Data) })
+ 		require_NoError(t, err)
+ 		subs1 = append(subs1, sub)
+ 		nc.Flush()
+ 
+ 		nc = c2c[rand.IntN(len(c2c))]
+-		sub, err = nc.QueueSubscribe("REQUEST", "MC", func(m *nats.Msg) { r2.Add(1) })
++		sub, err = nc.QueueSubscribe("REQUEST", "MC", func(m *nats.Msg) { r2.Add(1); received <- string(m.Data) })
+ 		require_NoError(t, err)
+ 		subs2 = append(subs2, sub)
+ 		nc.Flush()
+@@ -8754,15 +8756,41 @@
+ 	nc, _ := jsClientConnect(t, ln.randomServer())
+ 	defer nc.Close()
+ 
++	// Drain eighteen subscribers during the first ninety requests. The
++	// remainder measures the changed weights after client drains complete.
++	// Publishing the whole workload first can finish before any drain runs.
++	deadline := time.NewTimer(10 * time.Second)
++	defer deadline.Stop()
+ 	for i, dindex := 0, 1; i < num; i++ {
+-		require_NoError(t, nc.Publish("REQUEST", []byte("HELP")))
+-		// Check if we have more to simulate draining.
+-		// Will drain within first ~100 requests using 20% rand test below.
+-		// Will leave 1 behind.
+-		if dindex < len(subs1)-1 && rand.IntN(6) > 4 {
++		if i == 90 {
++			for completed := 0; completed < 18; completed++ {
++				select {
++				case <-drained:
++				case <-deadline.C:
++					t.Fatal("queue subscriptions did not finish draining")
++				}
++			}
++		}
++		payload := fmt.Sprintf("HELP %d", i)
++		require_NoError(t, nc.Publish("REQUEST", []byte(payload)))
++		if dindex < len(subs1)-1 && i%5 == 0 {
+ 			sub := subs1[dindex]
+ 			dindex++
+-			sub.Drain()
++			sub.SetClosedHandler(func(string) { drained <- struct{}{} })
++			require_NoError(t, sub.Drain())
++		}
++		if i >= 90 {
++			// Observe each steady-state request before sending the next one.
++			// This also lets route/leaf weight updates progress independently.
++			require_NoError(t, nc.FlushTimeout(time.Second))
++			for delivered := false; !delivered; {
++				select {
++				case msg := <-received:
++					delivered = msg == payload
++				case <-deadline.C:
++					t.Fatalf("post-drain request %d was not delivered", i)
++				}
++			}
+ 		}
+ 	}
+ 	nc.Flush()

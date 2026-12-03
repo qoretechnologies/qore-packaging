@@ -1,0 +1,62 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Verify new outbound TLS handshakes with missing and restored remembered hostnames.
+--- a/server/routes_test.go
++++ b/server/routes_test.go
+@@ -1875,33 +1875,36 @@
+ 	l := &captureErrorLogger{errCh: make(chan string, 1)}
+ 	s2.SetLogger(l, false, false)
+ 
+-	var gotIt bool
+-	for i := 0; !gotIt && i < 5; i++ {
+-		s2.mu.Lock()
+-		s2.routeTLSName = _EMPTY_
+-		s2.forEachRoute(func(r *client) {
+-			r.mu.Lock()
+-			if r.route.routeType == Implicit {
+-				r.nc.Close()
+-			}
+-			r.mu.Unlock()
+-		})
+-		s2.mu.Unlock()
+-		select {
+-		case <-l.errCh:
+-			gotIt = true
+-		case <-time.After(time.Second):
+-			// Try again
+-		}
+-	}
+-	if !gotIt {
+-		t.Fatal("Did not get the handshake error")
++	s2.mu.Lock()
++	s2.routeTLSName = _EMPTY_
++	s2.mu.Unlock()
++
++	// Exercise a new outbound handshake after clearing the name. Closing a
++	// registered route races incoming and already-in-flight handshakes, which
++	// may have captured the previous name and successfully win the reconnect.
++	target := &url.URL{Scheme: "nats", Host: fmt.Sprintf("127.0.0.1:%d", s3.getOpts().Cluster.Port)}
++	conn, err := net.DialTimeout("tcp", target.Host, time.Second)
++	require_NoError(t, err)
++	defer conn.Close()
++	route := s2.createRoute(conn, target, Implicit, gossipDisabled, _EMPTY_)
++	require_True(t, route == nil)
++	select {
++	case message := <-l.errCh:
++		require_Contains(t, message, "TLS route handshake error")
++		require_Contains(t, message, "IP SAN")
++	case <-time.After(time.Second):
++		t.Fatal("missing outbound hostname verification error")
+ 	}
+ 
+ 	// Now get back to localhost in config and reload config and
+ 	// it should start to work again.
+ 	reloadUpdateConfig(t, s2, c2And3Conf, fmt.Sprintf(tmpl, "localhost", o1.Cluster.Port))
+ 	checkClusterFormed(t, s1, s2, s3)
++	// The restored remembered name must also verify a fresh IP-address route.
++	restored, err := net.DialTimeout("tcp", target.Host, time.Second)
++	require_NoError(t, err)
++	defer restored.Close()
++	require_NotNil(t, s2.createRoute(restored, target, Implicit, gossipDisabled, _EMPTY_))
+ }
+ 
+ func TestRoutePoolAndPerAccountErrors(t *testing.T) {

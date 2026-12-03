@@ -26,6 +26,8 @@ MODULE_FIXTURES = {
     'pdf': {'debian/tests/compiler'} | {'test/' + name + '.qtest' for name in
         ('pdf', 'pdf-editor', 'pdf-encryption', 'pdf-forms', 'pdf-renderer', 'pdf-signatures',
          'PdfDataProvider')},
+    'openldap': {'rpm/run-tests.py', 'rpm/test_fixture.py', 'test/openldap.qtest',
+                 'test/fixtures/test-data.ldif', 'debian/tests/compiler'},
     'v8': {'debian/tests/compiler', 'debian/tests/cli', 'test/example.js', 'test/test.js',
            'test/google-discovery-fixture.q', 'test/PetStore.openapi3.yaml', 'test/PetStore.swagger.yaml'}
         | {'test/' + name + '.qtest' for name in
@@ -181,6 +183,9 @@ def validate_modules(manifest):
             raise ValueError('Module fixture URLs must match their pinned repository revision')
         if packages.get('qore-' + name + '-module', {}).get('phase') != 'runtime':
             raise ValueError('Missing module runtime RPM')
+        if name == 'openldap' and manifest.get('family') == 'suse':
+            if packages.get('cyrus-sasl-digestmd5', {}).get('phase') != 'runtime':
+                raise ValueError('Leap LDAP qualification requires the pinned DIGEST-MD5 backport')
         if name == 'v8':
             for dependency in ('qore-process-module', 'qore-uuid-module'):
                 if packages.get(dependency, {}).get('phase') != 'runtime':
@@ -263,6 +268,13 @@ def module_dependencies(name, phase, family):
             return ['valgrind']
         return ['qpdf', 'openssl', 'ImageMagick',
                 'dejavu-fonts' if family == 'suse' else 'dejavu-sans-fonts']
+    if name == 'openldap':
+        if phase == 'sdk':
+            return []
+        packages = ['openssl', 'cyrus-sasl-plain']
+        return packages + (['openldap2', 'openldap2-client', 'cyrus-sasl-crammd5']
+                           if family == 'suse' else
+                           ['openldap-servers', 'openldap-clients', 'cyrus-sasl-md5'])
     if name == 'v8':
         return ['openssl', 'which'] if phase == 'runtime' else ['valgrind']
     if name == 'grpc' and phase == 'runtime':
@@ -331,6 +343,14 @@ def module_commands(name, phase, directory, binary=None, driver=None, installed_
                     '--errors-for-leak-kinds=definite,indirect,possible', str(api)]),
             ])
         return commands
+
+    if name == 'openldap':
+        command = ['python3', '-B', '-W', 'error', str(directory / 'rpm/run-tests.py'), '--installed']
+        if phase == 'sdk':
+            command.append('--compiler')
+        return [('fixture-unit', ['python3', '-B', '-W', 'error',
+                                 str(directory / 'rpm/test_fixture.py'), '-v']),
+                ('directory', command)]
     if name == 'v8':
         if (binary is None or not binary.is_absolute() or binary.suffix != '.qmod'
                 or not binary.name.startswith('v8-api-') or '..' in binary.parts):

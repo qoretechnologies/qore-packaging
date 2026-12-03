@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "date": "2026-10-07",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Both uncommitted reply-handling proposals withdrawn; original distributed assignment behavior restored and ten race repetitions of the three affected integration tests pass per distribution.",
+  "root_cause": "The responded flag prevents repeated assignment-create side effects across leadership transitions. It is not merely a per-node claim that this node has personally sent an API reply. Keeping follower copies unclaimed lets later leaders repeat creation, pause advisories and sourcing-consumer reset actions.",
+  "why_previous_controls_were_invalid": "The controls cloned an assignment whose real create request had already completed, cleared its responded state and installed a private reply inbox outside the replicated assignment lifecycle. They demonstrated the proposed local flag behavior, but did not reproduce a real unacknowledged API request. Their result did not justify changing production ownership.",
+  "corrective_action": "Remove both proposal patches and their artificial tests from the spec/source manifest. Restore the original unconditional markResponded calls. Rebase the unchanged ghost-fixture tests onto the preceding qualified patch stack. Retain existing real restart, pause-advisory and sourcing-move assertions.",
+  "coverage": "Candidate41 repeats advisories and resets sourced delivery state across real elections/moves. Restoring both original paths eliminates those three failures; 30 further race-enabled integration results pass on each distribution.",
+  "limits": [
+    "The first restored Leap comparison still reproduced one rollup test failure; it is independently investigated and is not attributed to reply ownership.",
+    "Historical workqueue timeouts remain open; neither withdrawn proposal was causally tied to their real API request path.",
+    "The complete RPM matrix remains a publication gate."
+  ],
+  "results": {
+    "fedora": {
+      "candidate41": {
+        "exit_code": 1,
+        "reported_passes": 15,
+        "failed_tests": [
+          "--- FAIL: TestJetStreamClusterNoRestartAdvisories (11.52s)",
+          "--- FAIL: TestJetStreamClusterConsumerPauseAdvisories (2.60s)",
+          "--- FAIL: TestJetStreamClusterSourcingConsumerMoveDoesNotReset (4.65s)",
+          "--- FAIL: TestJetStreamClusterNoRestartAdvisories (11.51s)",
+          "--- FAIL: TestJetStreamClusterConsumerPauseAdvisories (2.59s)",
+          "--- FAIL: TestJetStreamClusterSourcingConsumerMoveDoesNotReset (4.66s)",
+          "--- FAIL: TestJetStreamClusterNoRestartAdvisories (11.58s)",
+          "--- FAIL: TestJetStreamClusterConsumerPauseAdvisories (2.63s)",
+          "--- FAIL: TestJetStreamClusterSourcingConsumerMoveDoesNotReset (4.71s)"
+        ]
+      },
+      "restored": {
+        "exit_code": 0,
+        "reported_passes": 24,
+        "failed_tests": []
+      },
+      "restored-integration": {
+        "exit_code": 0,
+        "reported_passes": 30,
+        "failed_tests": []
+      }
+    },
+    "leap": {
+      "candidate41": {
+        "exit_code": 1,
+        "reported_passes": 16,
+        "failed_tests": [
+          "--- FAIL: TestJetStreamClusterNoRestartAdvisories (11.63s)",
+          "--- FAIL: TestJetStreamClusterConsumerPauseAdvisories (2.62s)",
+          "--- FAIL: TestJetStreamClusterSourcingConsumerMoveDoesNotReset (4.66s)",
+          "--- FAIL: TestJetStreamClusterConsumerPauseAdvisories (2.63s)",
+          "--- FAIL: TestJetStreamClusterSourcingConsumerMoveDoesNotReset (4.65s)",
+          "--- FAIL: TestJetStreamClusterNoRestartAdvisories (11.34s)",
+          "--- FAIL: TestJetStreamClusterConsumerPauseAdvisories (2.67s)",
+          "--- FAIL: TestJetStreamClusterSourcingConsumerMoveDoesNotReset (4.66s)"
+        ]
+      },
+      "restored": {
+        "exit_code": 1,
+        "reported_passes": 22,
+        "failed_tests": [
+          "--- FAIL: TestJetStreamClusterRollupWithDiscardNewPerSubject (0.75s)",
+          "--- FAIL: TestJetStreamClusterRollupWithDiscardNewPerSubject/R3/Memory (0.35s)"
+        ]
+      },
+      "restored-integration": {
+        "exit_code": 0,
+        "reported_passes": 30,
+        "failed_tests": []
+      }
+    },
+    "el10": {
+      "candidate41": {
+        "exit_code": 1,
+        "reported_passes": 16,
+        "failed_tests": [
+          "--- FAIL: TestJetStreamClusterNoRestartAdvisories (11.60s)",
+          "--- FAIL: TestJetStreamClusterConsumerPauseAdvisories (2.60s)",
+          "--- FAIL: TestJetStreamClusterSourcingConsumerMoveDoesNotReset (4.65s)",
+          "--- FAIL: TestJetStreamClusterConsumerPauseAdvisories (2.58s)",
+          "--- FAIL: TestJetStreamClusterSourcingConsumerMoveDoesNotReset (4.65s)",
+          "--- FAIL: TestJetStreamClusterNoRestartAdvisories (11.33s)",
+          "--- FAIL: TestJetStreamClusterConsumerPauseAdvisories (2.59s)",
+          "--- FAIL: TestJetStreamClusterSourcingConsumerMoveDoesNotReset (4.66s)"
+        ]
+      },
+      "restored": {
+        "exit_code": 0,
+        "reported_passes": 24,
+        "failed_tests": []
+      },
+      "restored-integration": {
+        "exit_code": 0,
+        "reported_passes": 30,
+        "failed_tests": []
+      }
+    }
+  },
+  "files_sha256": {
+    "evidence/controls/nats-reply-withdrawal-20261007/config-integration.json": "8cc42189be5d637e94ae2ca2a6c93ed00aa8299cdd663d2baf3a11bbbed3e45c",
+    "evidence/controls/nats-reply-withdrawal-20261007/config.json": "4798c5d64b24717e18bf1d1807ab33b8ebe71f20882fbe5e87f34577e6b9b4ce",
+    "evidence/controls/nats-reply-withdrawal-20261007/el10-candidate41-status.json": "cd577fa627dc44a53bd5834d33d40e27e0889171b84c21f63633ce7f478f4001",
+    "evidence/controls/nats-reply-withdrawal-20261007/el10-candidate41.log.gz": "dc8aca5247f831a6ca6ef663c109ef8a451426f7cf930c2e280e657926f79402",
+    "evidence/controls/nats-reply-withdrawal-20261007/el10-restored-integration-status.json": "7dcba6296fd065bf30e072f09b5ec6ca864dfccf924c6efbe3606d01be688f71",
+    "evidence/controls/nats-reply-withdrawal-20261007/el10-restored-integration.log.gz": "8cc15333a8734fd88183a8b3c3aade5372c8c32511520c8f72a00a9a3cf4b48b",
+    "evidence/controls/nats-reply-withdrawal-20261007/el10-restored-status.json": "b342d7ec440bdc54b77829de588e5f26d61b1b367d62431429e770e77071d914",
+    "evidence/controls/nats-reply-withdrawal-20261007/el10-restored.log.gz": "377d3a1b5a95ac6b69e182b259eec99db0ddbf284dfaabe914601ef4202ed70a",
+    "evidence/controls/nats-reply-withdrawal-20261007/fedora-candidate41-status.json": "9066112085df1abc6378065a04b695fdc1f5764251da861e3d96a43937b17d0e",
+    "evidence/controls/nats-reply-withdrawal-20261007/fedora-candidate41.log.gz": "d1da73b965d3fe02d8c8c8d3d3dae030ac8abdcb0bb088e13bffae1d6ebb141a",
+    "evidence/controls/nats-reply-withdrawal-20261007/fedora-restored-integration-status.json": "0b94d54651ffcb35b5e6cb3210c76be3cd8ea4ad92c8f26a9147a95649342bec",
+    "evidence/controls/nats-reply-withdrawal-20261007/fedora-restored-integration.log.gz": "0f937cb609d3ce7e3a2736b6c03182231d64cf004a913c20cabe1c9b396c584a",
+    "evidence/controls/nats-reply-withdrawal-20261007/fedora-restored-status.json": "9190becfb004b827c201360408008ee1c8d56cc742138c0584c9201f1f1d6a0c",
+    "evidence/controls/nats-reply-withdrawal-20261007/fedora-restored.log.gz": "727141f1302e448734f2f856cde411dbd1bc7483c201e9c958516ee160ce4a21",
+    "evidence/controls/nats-reply-withdrawal-20261007/leap-candidate41-status.json": "7bf6e64773d1156708302fc507af477eda4a2a038198ca9f82d3ee7818fe989f",
+    "evidence/controls/nats-reply-withdrawal-20261007/leap-candidate41.log.gz": "b6a0c757b467a8e33b4e0c50c8c15359d09b0b4f08939b9a085a6b8664ba8f6a",
+    "evidence/controls/nats-reply-withdrawal-20261007/leap-restored-integration-status.json": "b9735e6380de966232eaef7035d56994941bb59fcec58d63975c7c514d4700d9",
+    "evidence/controls/nats-reply-withdrawal-20261007/leap-restored-integration.log.gz": "7f630f7e8b2e6c84f3e9c8fb83cc22bb94e0272f80644c88a6fbbc3b7b6eb074",
+    "evidence/controls/nats-reply-withdrawal-20261007/leap-restored-status.json": "8793a7421b6354859917b7447a095d74f26b2ca6f9aa451a8ab1fe4d4b1db61f",
+    "evidence/controls/nats-reply-withdrawal-20261007/leap-restored.log.gz": "361f87451330dcb95aae420d278427de534481e02d88ec25c8a55c544974b76d",
+    "evidence/controls/nats-reply-withdrawal-20261007/nats-server-consumer-pending-reply.patch": "860529c6a3dc4679b7c750de2504dd456a52ba854ed657fd7d6c6ab6d231780a",
+    "evidence/controls/nats-reply-withdrawal-20261007/nats-server-stream-pending-reply.patch": "a2546bccc2ebf1d17c22c8cba3973772dcbbda919e2e378927b4447e685bca10",
+    "evidence/controls/nats-reply-withdrawal-20261007/prepare-nats-candidate42-20261007.py": "d3a483dc6ec191ce1a2027afe0a573f33d7d3c6d29e862af843dc9633fc5b55c"
+  }
+}

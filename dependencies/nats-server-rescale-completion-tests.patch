@@ -1,0 +1,65 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/jetstream_cluster_3_test.go
++++ b/server/jetstream_cluster_3_test.go
+@@ -7600,6 +7600,21 @@
+ 	})
+ }
+ 
++// rescaleMonitorLogger observes the existing monitor-start diagnostic without
++// changing scheduling inside the server. Its fields are immutable except once.
++type rescaleMonitorLogger struct {
++	DummyLogger
++	group string
++	ready chan struct{}
++	once  sync.Once
++}
++
++func (l *rescaleMonitorLogger) Debugf(format string, args ...any) {
++	if format == "Starting stream monitor for '%s > %s' [%s]" && len(args) == 3 && args[0] == globalAccountName && args[1] == "TEST" && args[2] == l.group {
++		l.once.Do(func() { close(l.ready) })
++	}
++}
++
+ func TestJetStreamClusterStreamRescaleCatchup(t *testing.T) {
+ 	test := func(t *testing.T, doSnapshot bool) {
+ 		c := createJetStreamClusterExplicit(t, "R3S", 3)
+@@ -7660,7 +7675,38 @@
+ 		// Publish another message, after restart all servers should become synchronized.
+ 		_, err = js.Publish("foo", nil)
+ 		require_NoError(t, err)
+-		c.restartServer(rs)
++		// The restarted server first recovers its old stream, then replays the
++		// scale-down/up metadata and replaces it. Observe the monitor for the
++		// current group before attaching to that stream's storage.
++		leaderStream, err := c.streamLeader(globalAccountName, "TEST").GlobalAccount().lookupStream("TEST")
++		require_NoError(t, err)
++		monitor := &rescaleMonitorLogger{group: leaderStream.raftNode().Group(), ready: make(chan struct{})}
++		for i, srv := range c.servers {
++			if srv != rs {
++				continue
++			}
++			opts := LoadConfig(c.opts[i].ConfigFile)
++			restarted, err := NewServer(opts)
++			require_NoError(t, err)
++			restarted.SetLogger(monitor, true, false)
++			c.servers[i], c.opts[i] = restarted, opts
++			restarted.Start()
++			require_NoError(t, restarted.readyForConnections(10*time.Second))
++		}
++		select {
++		case <-monitor.ready:
++		case <-time.After(10 * time.Second):
++			t.Fatal("restarted stream did not start the current Raft group")
++		}
++
++		// A follower can request catchup before the leader applies its own
++		// snapshot. The normal five-second retry exceeds the final comparison's
++		// two-second budget. Observe storage completion before comparing state.
++		for _, srv := range c.servers {
++			mset, err := srv.GlobalAccount().lookupStream("TEST")
++			require_NoError(t, err)
++			observeStoredSequence(t, mset, 2)()
++		}
+ 
+ 		// Now all servers should end up being synchronized.
+ 		checkFor(t, 2*time.Second, 200*time.Millisecond, func() error {

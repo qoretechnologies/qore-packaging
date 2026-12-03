@@ -1,0 +1,84 @@
+{
+  "source": "work/nats-prepared-41/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "name": "fedora-nats-ocsp-delegate-224-fixed-writable",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ocsp-delegate-224/ocsp_peer_test.go": "test/ocsp_peer_test.go"
+      },
+      "package": "./test",
+      "race": true,
+      "count": 40,
+      "pattern": "^(TestOCSPPeerBadDelegatedCAResponseSigner|TestOCSPBadDelegateRejectionObserverScope|TestOCSPPostHandshakeRejection|TestOCSPRejectionObserverScope)$",
+      "writable_copy": true
+    },
+    {
+      "name": "fedora-nats-ocsp-delegate-224-negative-writable",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ocsp-delegate-224/negative-ocsp_peer_test.go": "test/ocsp_peer_test.go"
+      },
+      "package": "./test",
+      "race": true,
+      "count": 1,
+      "pattern": "^(TestOCSPPeerBadDelegatedCAResponseSigner|TestOCSPBadDelegateRejectionObserverScope|TestOCSPPostHandshakeRejection|TestOCSPRejectionObserverScope)$",
+      "writable_copy": true
+    },
+    {
+      "name": "leap-nats-ocsp-delegate-224-fixed-writable",
+      "target": "leap",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ocsp-delegate-224/ocsp_peer_test.go": "test/ocsp_peer_test.go"
+      },
+      "package": "./test",
+      "race": true,
+      "count": 40,
+      "pattern": "^(TestOCSPPeerBadDelegatedCAResponseSigner|TestOCSPBadDelegateRejectionObserverScope|TestOCSPPostHandshakeRejection|TestOCSPRejectionObserverScope)$",
+      "writable_copy": true
+    },
+    {
+      "name": "leap-nats-ocsp-delegate-224-negative-writable",
+      "target": "leap",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ocsp-delegate-224/negative-ocsp_peer_test.go": "test/ocsp_peer_test.go"
+      },
+      "package": "./test",
+      "race": true,
+      "count": 1,
+      "pattern": "^(TestOCSPPeerBadDelegatedCAResponseSigner|TestOCSPBadDelegateRejectionObserverScope|TestOCSPPostHandshakeRejection|TestOCSPRejectionObserverScope)$",
+      "writable_copy": true
+    },
+    {
+      "name": "el10-nats-ocsp-delegate-224-fixed-writable",
+      "target": "el10",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ocsp-delegate-224/ocsp_peer_test.go": "test/ocsp_peer_test.go"
+      },
+      "package": "./test",
+      "race": true,
+      "count": 40,
+      "pattern": "^(TestOCSPPeerBadDelegatedCAResponseSigner|TestOCSPBadDelegateRejectionObserverScope|TestOCSPPostHandshakeRejection|TestOCSPRejectionObserverScope)$",
+      "writable_copy": true
+    },
+    {
+      "name": "el10-nats-ocsp-delegate-224-negative-writable",
+      "target": "el10",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ocsp-delegate-224/negative-ocsp_peer_test.go": "test/ocsp_peer_test.go"
+      },
+      "package": "./test",
+      "race": true,
+      "count": 1,
+      "pattern": "^(TestOCSPPeerBadDelegatedCAResponseSigner|TestOCSPBadDelegateRejectionObserverScope|TestOCSPPostHandshakeRejection|TestOCSPRejectionObserverScope)$",
+      "writable_copy": true
+    }
+  ]
+}

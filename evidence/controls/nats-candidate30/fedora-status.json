@@ -1,0 +1,99 @@
+{
+  "exit_code": 0,
+  "command": [
+    "docker",
+    "run",
+    "--rm",
+    "--init",
+    "--network",
+    "792a85eed2edac674cb8a63b6f67d0445bcb052baf9c410ce0bb0ed821af19d5",
+    "--tmpfs",
+    "/tmp:rw,exec,size=4g,mode=1777",
+    "--user",
+    "1019:100",
+    "-e",
+    "GOMAXPROCS=2",
+    "-e",
+    "GOTOOLCHAIN=local",
+    "-e",
+    "GOPROXY=off",
+    "-e",
+    "GOSUMDB=off",
+    "-e",
+    "GOFLAGS=-mod=vendor",
+    "-e",
+    "GOCACHE=/cache",
+    "-e",
+    "GOPATH=/gopath",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-prepared-29/nats-server-2.15.0:/source:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-go-cache:/cache",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-go-path:/gopath",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-prepared-29/nats-server-2.15.0/server/sublist.go:/source/server/sublist.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-workqueue-delivery-162/jetstream_test.go:/source/server/jetstream_test.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-workqueue-delivery-162/mqtt_test.go:/source/server/mqtt_test.go:ro",
+    "-w",
+    "/source",
+    "sha256:f1f889474f303ffe6f98b381e3061e812daa34e9018a00c4a25cb65f9a82fee9",
+    "sh",
+    "-c",
+    "cp -a /source /tmp/source && cd /tmp/source && exec \"$@\"",
+    "nats-focused",
+    "go",
+    "test",
+    "-race",
+    "-v",
+    "-short",
+    "-count=100",
+    "-timeout=20m",
+    "-run",
+    "^Test(JetStream(WorkQueueRequest|ConsumerSignalCompletion)|MQTT(JSApiMapping|RetainedPingIsNotConsumerCompletion))$",
+    "./server"
+  ],
+  "network": {
+    "Name": "qore-rpm-isolated-c8e2b8d68bab4491a3b882094b6d5cbd",
+    "Id": "792a85eed2edac674cb8a63b6f67d0445bcb052baf9c410ce0bb0ed821af19d5",
+    "Created": "2026-10-06T14:51:00.195865821+02:00",
+    "Scope": "local",
+    "Driver": "bridge",
+    "EnableIPv4": true,
+    "EnableIPv6": false,
+    "IPAM": {
+      "Driver": "default",
+      "Options": {},
+      "Config": [
+        {
+          "Subnet": "192.168.48.0/20"
+        }
+      ]
+    },
+    "Internal": true,
+    "Attachable": false,
+    "Ingress": false,
+    "ConfigFrom": {
+      "Network": ""
+    },
+    "ConfigOnly": false,
+    "Options": {
+      "com.docker.network.bridge.gateway_mode_ipv4": "isolated",
+      "com.docker.network.bridge.gateway_mode_ipv6": "isolated"
+    },
+    "Labels": {},
+    "Containers": {},
+    "Status": {
+      "IPAM": {
+        "Subnets": {
+          "192.168.48.0/20": {
+            "IPsInUse": 2,
+            "DynamicIPsAvailable": 4094
+          }
+        }
+      }
+    }
+  }
+}

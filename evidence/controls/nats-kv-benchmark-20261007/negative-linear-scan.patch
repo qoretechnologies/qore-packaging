@@ -1,0 +1,14 @@
+--- a/server/filestore.go
++++ b/server/filestore.go
+@@ -9486,8 +9486,9 @@
+ 		}
+ 		// These need to be swapped.
+ 		start, stop = stop, start
+-	} else if info, ok := fs.psim.Find(stringToBytes(subj)); ok {
+-		start, stop = info.lblk, info.fblk
++	} else if _, ok := fs.psim.Find(stringToBytes(subj)); ok {
++		// Negative control: remove subject block bounds and scan every block.
++		start, stop = fs.lmb.index, fs.blks[0].index
+ 	} else {
+ 		return nil, ErrStoreMsgNotFound
+ 	}

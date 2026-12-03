@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "image": "sha256:eba82b9b3966e12c8363455ca8c89fa8b5d9f50d9741739280040422b5ebb4a0",
+  "source": {
+    "schema": 1,
+    "commit": "d32601505b85b07823f98cc006fe438baa6dd3bc",
+    "source_date_epoch": 1790887855,
+    "name": "qore-xml-module",
+    "version": "2.3.0",
+    "exclusions": [
+      "test/wsdl-interop/oracle/*.jar",
+      "test/wsdl-interop/axis-peer/jars/*.jar",
+      "test/wsdl-interop/cxf-peer/jars/*.jar",
+      "test/enterprise.wsdl",
+      "test/partner.wsdl",
+      "test/wsdl-interop/normative/rfc2392.txt"
+    ],
+    "sources": {
+      "libxml2-2.15.4.tar.xz": "aebc730eae36cd4677255e9d4cb14f26dbf17192ace5aee9e5cba99cb0f09085",
+      "qore-xml-module-2.3.0.tar.xz": "45b3568d20c05a368839b12934e8ea9f56d5b145fb540fb13b635bffa6834ee5",
+      "qore-xml-module.changes": "9de4ab8f4af3d061aab957ac1911fda60160a23162bb60176f3246d7e047379d",
+      "qore-xml-module.spec": "c67f407dfde37672a9e0838a29e6a472bf60f8bdb62e7452101dd8d036089971"
+    },
+    "spec": "qore-xml-module.spec",
+    "vendor_manifest": "rpm/vendor-sources.json",
+    "components": [
+      {
+        "version": "2.15.4",
+        "url": "https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz",
+        "sha256": "98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821",
+        "excluded": [
+          "test",
+          "result"
+        ],
+        "name": "libxml2",
+        "archive": "libxml2-2.15.4.tar.xz",
+        "top": "libxml2-2.15.4",
+        "licenses": [
+          "Copyright"
+        ]
+      }
+    ],
+    "candidate": true,
+    "qualification_only": true,
+    "source_overlay": {
+      "CMakeLists.txt": "38d1b597ba2ee18b5f85c1502ce8ef122cdbbecaf10b734754ba891e4e25e4fe",
+      "Makefile.am": "aa555e27c2c76b0a729d5009291cb0ed68b38db25924ec9c8d766ff98a75ab71",
+      "src/Makefile.am": "b14dbb0c321dc35bf657c5e88b8e7baa701c805b72d050ee2247c7cb6d74f471",
+      "src/MakeXmlOpts.cpp": "56e46e84c6cdaf62015a1e9bba842534f55551bee0e87c9718fc154046fa36ed",
+      "docs/release-notes.doxygen.tmpl": "432fe63366429d87ca9e462662b248708ddcc700b1c84c64aa291ee3be0266fc",
+      "test/cmake/test_native_source_debug.py": "6c2b8c1031b5e84ab238b7a9068262764d0eb6beea48c69ed67dae94d35acd27",
+      "qore-xml-module.spec": "c67f407dfde37672a9e0838a29e6a472bf60f8bdb62e7452101dd8d036089971",
+      "rpm/README.rst": "ebb1a530641af9b424eecf27be145338a09aa122b5fde46898e18dfb57ca3715",
+      "rpm/test-metadata.py": "66e5d628e6dc4f423a761e8898d1aa197649a0ad179adec1db65a7bec57008a7"
+    },
+    "source_removed": [
+      "src/MakeXmlOpts.qpp"
+    ]
+  },
+  "jobs": 2,
+  "network": "none",
+  "command": [
+    "docker",
+    "run",
+    "--rm",
+    "--init",
+    "--network",
+    "none",
+    "--hostname",
+    "qore-rpm-builder",
+    "--user",
+    "1019:100",
+    "-e",
+    "HOME=/work/home",
+    "-e",
+    "SOURCE_DATE_EPOCH=1790887855",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/xml-native-source-candidate-20261008:/sources:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/results/leap-xml-native-source-candidate-20261008:/work",
+    "sha256:eba82b9b3966e12c8363455ca8c89fa8b5d9f50d9741739280040422b5ebb4a0",
+    "sh",
+    "-c",
+    "set -eu\nmkdir -p /work/home /work/rpmbuild\nrpm -qa --qf '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\\n' | sort > /work/installed-packages.txt\nexec rpmbuild \"$@\"\n",
+    "build-local",
+    "-ba",
+    "--noclean",
+    "--define",
+    "_topdir /work/rpmbuild",
+    "--define",
+    "_sourcedir /sources",
+    "--define",
+    "_smp_build_ncpus 2",
+    "--define",
+    "_buildhost qore-rpm-builder",
+    "/sources/qore-xml-module.spec"
+  ],
+  "source_only": false,
+  "tmpfs_mib": null,
+  "keep_build": true,
+  "exit_code": 0,
+  "artifacts": {
+    "rpmbuild/RPMS/noarch/qore-xml-module-doc-2.3.0-2.noarch.rpm": "a81b555ed89773627a7298eb8385cc37d77cbbe6096a90ac83dff8a7e7d5a2e3",
+    "rpmbuild/RPMS/x86_64/qore-xml-module-2.3.0-2.x86_64.rpm": "eb1effb41becf35083b472e5c14cc80b20f831ef69effef65943625390823695",
+    "rpmbuild/RPMS/x86_64/qore-xml-module-debuginfo-2.3.0-2.x86_64.rpm": "29a59c51f220f0532ffe53542227dcf3edf06bb493d6c5b4c2a6075a8a191906",
+    "rpmbuild/RPMS/x86_64/qore-xml-module-debugsource-2.3.0-2.x86_64.rpm": "1cb2d6d8305060ab90008ae54afb0cb89732e5dc3febdab807fed8c9e0ce889f",
+    "rpmbuild/SRPMS/qore-xml-module-2.3.0-2.src.rpm": "f03fe154b4dc816d45bfd781aa09d9b4ca72ef71b3f4ac566f62f2acc8c7686f"
+  }
+}

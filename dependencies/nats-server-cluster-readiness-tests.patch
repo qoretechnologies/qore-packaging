@@ -1,0 +1,94 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe account-route readiness, isolate stale health snapshots and close fixture clients.
+--- a/server/jetstream_cluster_1_test.go
++++ b/server/jetstream_cluster_1_test.go
+@@ -823,6 +823,9 @@
+ 		t.Fatalf("Unexpected error: %v", err)
+ 	}
+ 
++	// Creation replies use the API route; pull interest uses the account route.
++	c.waitOnConsumerLeader(globalAccountName, "TEST", "dlc")
++	awaitConsumerRouteInterest(t, c, nc, c.consumerLeader(globalAccountName, "TEST", "dlc"))
+ 	fetchMsgs(t, sub, 1, 5*time.Second)
+ 
+ 	// Now purge the stream.
+@@ -8525,17 +8528,17 @@
+ 	require_NoError(t, err)
+ 	waitForNoConsumerAssignments()
+ 
+-	// Underlying layer would be aware the health check made a copy.
+-	// So we sneakily set these values back, which simulates a race condition where
+-	// the health check is called while the deletion is in progress. This could happen
+-	// depending on how the locks are used.
++	// Simulate a health check holding a stale assignment snapshot. Consumer
++	// deletion can still clear its original group's node after removing the
++	// assignment; that asynchronous cleanup must not mutate this snapshot.
+ 	sjs.mu.Lock()
+-	sjs.cluster.streams = make(map[string]map[string]*streamAssignment)
+-	sjs.cluster.streams[globalAccountName] = make(map[string]*streamAssignment)
+-	sjs.cluster.streams[globalAccountName]["TEST"] = sa
+-	ca.Created = time.Time{}
+-	ca.Group.node = n
++	stale := *ca
++	staleGroup := *ca.Group
++	stale.Group = &staleGroup
++	stale.Created = time.Time{}
++	stale.Group.node = n
+ 	sjs.mu.Unlock()
++	ca = &stale
+ 
+ 	// The underlying consumer has been deleted. Checking health must not recreate the consumer.
+ 	checkNodeIsClosed(sjs, ca)
+--- a/server/jetstream_cluster_3_test.go
++++ b/server/jetstream_cluster_3_test.go
+@@ -594,6 +594,8 @@
+ 	req, err = json.Marshal(nreq)
+ 	require_NoError(t, err)
+ 
++	c.waitOnConsumerLeader(globalAccountName, "TEST", consName)
++	awaitConsumerRouteInterest(t, c, nc, c.consumerLeader(globalAccountName, "TEST", consName))
+ 	sub := natsSubSync(t, nc, "xxx")
+ 	rsubj := fmt.Sprintf(JSApiRequestNextT, "TEST", consName)
+ 	err = nc.PublishRequest(rsubj, "xxx", req)
+@@ -3173,6 +3175,9 @@
+ 				Storage:  test.storage,
+ 			})
+ 			require_NoError(t, err)
++
++			c.waitOnStreamLeader(globalAccountName, test.stream)
++			awaitStreamRouteInterest(t, c, nc, test.stream)
+ 
+ 			// Add some messages.
+ 			for i := 0; i < 10; i++ {
+--- a/server/leafnode_test.go
++++ b/server/leafnode_test.go
+@@ -11502,7 +11502,9 @@
+ 			}
+ 
+ 			nch := natsConnect(t, sh.ClientURL(), nats.UserInfo("HA", "pwd"))
++			defer nch.Close()
+ 			nc1 := natsConnect(t, sp1.ClientURL(), nats.UserInfo("A", "pwd"))
++			defer nc1.Close()
+ 
+ 			// Create a north-south subscription on the hub that should be visible to both spokes.
+ 			nssub, err := nch.SubscribeSync("northsouth")
+@@ -11599,7 +11601,9 @@
+ 			}
+ 
+ 			nch := natsConnect(t, sh.ClientURL(), nats.UserInfo("HA", "pwd"))
++			defer nch.Close()
+ 			nc1 := natsConnect(t, sp1.ClientURL(), nats.UserInfo("A", "pwd"))
++			defer nc1.Close()
+ 
+ 			// Create a north-south subscription on the hub that should be visible to both spokes.
+ 			nssub, err := nch.SubscribeSync("northsouth")
+@@ -11704,7 +11708,9 @@
+ 			}
+ 
+ 			nch := natsConnect(t, sh.ClientURL(), nats.UserInfo("HA", "pwd"))
++			defer nch.Close()
+ 			nc1 := natsConnect(t, sp1.ClientURL(), nats.UserInfo("A", "pwd"))
++			defer nc1.Close()
+ 
+ 			// Create a north-south subscription on the hub that should be visible to both spokes.
+ 			nssub, err := nch.SubscribeSync("northsouth")

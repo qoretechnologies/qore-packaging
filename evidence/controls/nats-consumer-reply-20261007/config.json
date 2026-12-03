@@ -1,0 +1,75 @@
+{
+  "source": "work/nats-prepared-40/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "name": "fedora-nats-consumer-reply-221-baseline",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-consumer-reply-221/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go"
+      },
+      "race": true,
+      "count": 1,
+      "pattern": "^TestRPMConsumerFollowerPreservesPendingReply$"
+    },
+    {
+      "name": "fedora-nats-consumer-reply-221-fixed",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-consumer-reply-221/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-consumer-reply-221/jetstream_cluster.go": "server/jetstream_cluster.go"
+      },
+      "race": true,
+      "count": 20,
+      "pattern": "^TestRPMConsumerFollowerPreservesPendingReply$"
+    },
+    {
+      "name": "leap-nats-consumer-reply-221-baseline",
+      "target": "leap",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-consumer-reply-221/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go"
+      },
+      "race": true,
+      "count": 1,
+      "pattern": "^TestRPMConsumerFollowerPreservesPendingReply$"
+    },
+    {
+      "name": "leap-nats-consumer-reply-221-fixed",
+      "target": "leap",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-consumer-reply-221/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-consumer-reply-221/jetstream_cluster.go": "server/jetstream_cluster.go"
+      },
+      "race": true,
+      "count": 20,
+      "pattern": "^TestRPMConsumerFollowerPreservesPendingReply$"
+    },
+    {
+      "name": "el10-nats-consumer-reply-221-baseline",
+      "target": "el10",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-consumer-reply-221/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go"
+      },
+      "race": true,
+      "count": 1,
+      "pattern": "^TestRPMConsumerFollowerPreservesPendingReply$"
+    },
+    {
+      "name": "el10-nats-consumer-reply-221-fixed",
+      "target": "el10",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-consumer-reply-221/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-consumer-reply-221/jetstream_cluster.go": "server/jetstream_cluster.go"
+      },
+      "race": true,
+      "count": 20,
+      "pattern": "^TestRPMConsumerFollowerPreservesPendingReply$"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "source": "work/nats-prepared-41/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "name": "fedora-nats-reply-ownership-225-restored-integration",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-reply-ownership-225/restored-jetstream_cluster.go": "server/jetstream_cluster.go"
+      },
+      "package": "./server",
+      "race": true,
+      "count": 10,
+      "pattern": "^(TestJetStreamClusterNoRestartAdvisories|TestJetStreamClusterConsumerPauseAdvisories|TestJetStreamClusterSourcingConsumerMoveDoesNotReset)$"
+    },
+    {
+      "name": "leap-nats-reply-ownership-225-restored-integration",
+      "target": "leap",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-reply-ownership-225/restored-jetstream_cluster.go": "server/jetstream_cluster.go"
+      },
+      "package": "./server",
+      "race": true,
+      "count": 10,
+      "pattern": "^(TestJetStreamClusterNoRestartAdvisories|TestJetStreamClusterConsumerPauseAdvisories|TestJetStreamClusterSourcingConsumerMoveDoesNotReset)$"
+    },
+    {
+      "name": "el10-nats-reply-ownership-225-restored-integration",
+      "target": "el10",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-reply-ownership-225/restored-jetstream_cluster.go": "server/jetstream_cluster.go"
+      },
+      "package": "./server",
+      "race": true,
+      "count": 10,
+      "pattern": "^(TestJetStreamClusterNoRestartAdvisories|TestJetStreamClusterConsumerPauseAdvisories|TestJetStreamClusterSourcingConsumerMoveDoesNotReset)$"
+    }
+  ]
+}

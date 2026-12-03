@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "date": "2026-10-07",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "WITHDRAWN: synthetic assignment control does not model the real replicated request lifecycle; production changes cause integration regressions.",
+  "root_cause": "processConsumerLeaderChangeWithAssignment claimed the pending response before testing isLeader. A follower callback could mark an unanswered assignment as answered, preventing the later real leader callback from sending its success or error reply.",
+  "change": "Only leader callbacks claim the atomic response flag. Follower transitions preserve both already-claimed and unclaimed flags; leadership cleanup and duplicate protection are unchanged.",
+  "coverage": {
+    "negative_subtests": 6,
+    "fixed_subtests": 120,
+    "integration_cases": 210,
+    "race_detector": true,
+    "integration_names": [
+      "ConsumerAssignmentCreateAPI",
+      "ConsumerAssignmentCreateCompressedAPI",
+      "ConsumerCreateResponseConsumerClosed",
+      "ConsumerLeaderStepDownWithInflightStreamUpdate",
+      "LostConsumerAfterInflightConsumerUpdate",
+      "PullConsumerLeaderChange",
+      "WorkQueueAfterScaleUp"
+    ]
+  },
+  "regression": "Real three-node cluster, private assignment copy, repeated follower callbacks, targeted actual election and separate system-account subscriber. Checks success/error response data, previously claimed flags and no repeated API sends from duplicate leader callbacks.",
+  "limits": [
+    "The historical workqueue timeout is not yet causally tied to this interleaving. Passing focused runs do not establish that connection.",
+    "Full candidate-40 RPM tests do not include this newly qualified patch.",
+    "No sleeps, retries, runtime test hooks or changed API deadlines are introduced."
+  ],
+  "results": {
+    "fedora": {
+      "baseline": {
+        "exit_code": 1,
+        "reported_passes": 0
+      },
+      "fixed": {
+        "exit_code": 0,
+        "reported_passes": 60
+      },
+      "integration": {
+        "exit_code": 0,
+        "reported_passes": 70
+      }
+    },
+    "leap": {
+      "baseline": {
+        "exit_code": 1,
+        "reported_passes": 0
+      },
+      "fixed": {
+        "exit_code": 0,
+        "reported_passes": 60
+      },
+      "integration": {
+        "exit_code": 0,
+        "reported_passes": 70
+      }
+    },
+    "el10": {
+      "baseline": {
+        "exit_code": 1,
+        "reported_passes": 0
+      },
+      "fixed": {
+        "exit_code": 0,
+        "reported_passes": 60
+      },
+      "integration": {
+        "exit_code": 0,
+        "reported_passes": 70
+      }
+    }
+  },
+  "files_sha256": {
+    "evidence/controls/nats-consumer-reply-20261007/config.json": "f3348833482baf1b9d5cbdbc4cca432ec4a674e357c53d5008a4da3be6572b98",
+    "evidence/controls/nats-consumer-reply-20261007/el10-baseline-status.json": "9d8c41bc0d24f8802557b28880bc90c9a7bb2eefa714c733ff31f43a56a3204c",
+    "evidence/controls/nats-consumer-reply-20261007/el10-baseline.log.gz": "1347ffabd25f63d5045ff71551ee994c5c269ba79ab8266fa83dd00ba4abe3af",
+    "evidence/controls/nats-consumer-reply-20261007/el10-fixed-status.json": "d0278ac1a2def6a3363a755464fea49cd2dc56f81bac3ee1dcd045435276af54",
+    "evidence/controls/nats-consumer-reply-20261007/el10-fixed.log.gz": "c578e20ce9b62b47bb91ca151c80a2876f75cb9eb9b2b32a7e370eb692788923",
+    "evidence/controls/nats-consumer-reply-20261007/el10-integration-status.json": "b78ce74bc0926191046b49c9c87dfe0917a710462fb20b6de7c1446a29aff25a",
+    "evidence/controls/nats-consumer-reply-20261007/el10-integration.log.gz": "b13c4650efb724b2147600016a0fec519f57c10ee25237c889d997ed7529de78",
+    "evidence/controls/nats-consumer-reply-20261007/fedora-baseline-status.json": "ed3e7e594b48f442ca979a146695a02c26319d9f889352615cfac864e7275530",
+    "evidence/controls/nats-consumer-reply-20261007/fedora-baseline.log.gz": "c00e676b8faa5f1cb132489fac3e908e78a4c109c3725ae135a35bc1a1a29e52",
+    "evidence/controls/nats-consumer-reply-20261007/fedora-fixed-status.json": "01d4d8928405d32ef1187ca7addeea31c7d643d14d91f3a35a5d6eb8716cfb1e",
+    "evidence/controls/nats-consumer-reply-20261007/fedora-fixed.log.gz": "84b472c5531f333f2cb2093c74cb7adb6d5080ddfb9438ad99772d215ec5875a",
+    "evidence/controls/nats-consumer-reply-20261007/fedora-integration-status.json": "524a3e326b9ebacd84686a672b3d58c8290e1f147021094c2b3f7b1be1ea984e",
+    "evidence/controls/nats-consumer-reply-20261007/fedora-integration.log.gz": "bb8e317a704af1c9195dd14a67036ad0c34faf2c4b0b58597eadbccb8e84545e",
+    "evidence/controls/nats-consumer-reply-20261007/integration.json": "c6ebe51cda21548be2b1525875ce7e9a15832cc761039a70c327efa3767bad01",
+    "evidence/controls/nats-consumer-reply-20261007/leap-baseline-status.json": "7b7febe1cc9d77532e8a244263f1ac2121d8397ed93c82c6c1637edca93ff8e2",
+    "evidence/controls/nats-consumer-reply-20261007/leap-baseline.log.gz": "6b61978dfff13318947b91c086e06c8ea65f2668391d490655e0335210d15565",
+    "evidence/controls/nats-consumer-reply-20261007/leap-fixed-status.json": "a852fcbaa05654ca24e660ef476a48f25df15de2afac80046ba3df4261e61398",
+    "evidence/controls/nats-consumer-reply-20261007/leap-fixed.log.gz": "e3ea69c5cfa12219d94e83a495def5783b7dadcb4ba88e492434572a247ad529",
+    "evidence/controls/nats-consumer-reply-20261007/leap-integration-status.json": "eb19a7d9e34b00b0421e205e9c4d24df95ec6903e222aaf34c925a16a5513f51",
+    "evidence/controls/nats-consumer-reply-20261007/leap-integration.log.gz": "b41083c6968ee2088d08e04a27322e3f056cdf2c4ffc971b274cb228a139c6fd",
+    "evidence/controls/nats-consumer-reply-20261007/nats-server-consumer-pending-reply.patch": "860529c6a3dc4679b7c750de2504dd456a52ba854ed657fd7d6c6ab6d231780a",
+    "evidence/controls/nats-consumer-reply-20261007/regression.go": "637ab4f48e8ed43f14f860e3dae354bc40a1c3663d0393c7a6ffd48778725fb3"
+  },
+  "superseded_by": "evidence/nats-reply-withdrawal-20261007.json"
+}

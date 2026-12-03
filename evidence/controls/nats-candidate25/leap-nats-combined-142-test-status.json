@@ -1,0 +1,113 @@
+{
+  "exit_code": 0,
+  "command": [
+    "docker",
+    "run",
+    "--rm",
+    "--init",
+    "--network",
+    "3fda562bc84126319dbf40551f22cd7117333dbb964cb02b99f587f43a196b97",
+    "--tmpfs",
+    "/tmp:rw,exec,size=4g,mode=1777",
+    "--user",
+    "1019:100",
+    "-e",
+    "GOMAXPROCS=2",
+    "-e",
+    "GOTOOLCHAIN=local",
+    "-e",
+    "GOPROXY=off",
+    "-e",
+    "GOSUMDB=off",
+    "-e",
+    "GOFLAGS=-mod=vendor",
+    "-e",
+    "GOCACHE=/cache",
+    "-e",
+    "GOPATH=/gopath",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-prepared-24/nats-server-2.15.0:/source:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-go-cache:/cache",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-go-path:/gopath",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-prepared-24/nats-server-2.15.0/server/sublist.go:/source/server/sublist.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-combined-142/server/jetstream_consumer_test.go:/source/server/jetstream_consumer_test.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-combined-142/server/rpm_route_interest_test.go:/source/server/rpm_route_interest_test.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-combined-142/server/jetstream_cluster_4_test.go:/source/server/jetstream_cluster_4_test.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-combined-142/server/jetstream_cluster_3_test.go:/source/server/jetstream_cluster_3_test.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-combined-142/server/msgtrace_test.go:/source/server/msgtrace_test.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-combined-142/server/mqtt_test.go:/source/server/mqtt_test.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-combined-142/test/ocsp_peer_test.go:/source/test/ocsp_peer_test.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-combined-142/server/jetstream_cluster_1_test.go:/source/server/jetstream_cluster_1_test.go:ro",
+    "-v",
+    "/home/david/src/qore/git/qore-packaging/work/nats-combined-142/server/norace_1_test.go:/source/server/norace_1_test.go:ro",
+    "-w",
+    "/source",
+    "sha256:2b44d9f9636b4e454c93b06c95cd9ff9f23136b159e80ac2ded68b32d7f1190b",
+    "sh",
+    "-c",
+    "cp -a /source /tmp/source && cd /tmp/source && exec \"$@\"",
+    "nats-focused",
+    "go",
+    "test",
+    "-race",
+    "-v",
+    "-short",
+    "-count=10",
+    "-timeout=20m",
+    "-run",
+    "^TestOCSP(PeerPreserveRevokedCacheItem|RejectionObserverScope|PostHandshakeRejection)$",
+    "./test"
+  ],
+  "network": {
+    "Name": "qore-rpm-isolated-0241fab46568443ea776085e50b00028",
+    "Id": "3fda562bc84126319dbf40551f22cd7117333dbb964cb02b99f587f43a196b97",
+    "Created": "2026-10-06T08:16:45.653469413+02:00",
+    "Scope": "local",
+    "Driver": "bridge",
+    "EnableIPv4": true,
+    "EnableIPv6": false,
+    "IPAM": {
+      "Driver": "default",
+      "Options": {},
+      "Config": [
+        {
+          "Subnet": "192.168.32.0/20"
+        }
+      ]
+    },
+    "Internal": true,
+    "Attachable": false,
+    "Ingress": false,
+    "ConfigFrom": {
+      "Network": ""
+    },
+    "ConfigOnly": false,
+    "Options": {
+      "com.docker.network.bridge.gateway_mode_ipv4": "isolated",
+      "com.docker.network.bridge.gateway_mode_ipv6": "isolated"
+    },
+    "Labels": {},
+    "Containers": {},
+    "Status": {
+      "IPAM": {
+        "Subnets": {
+          "192.168.32.0/20": {
+            "IPsInUse": 2,
+            "DynamicIPsAvailable": 4094
+          }
+        }
+      }
+    }
+  }
+}

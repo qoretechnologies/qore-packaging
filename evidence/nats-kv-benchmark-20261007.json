@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "date": "2026-10-07",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Focused calibrated benchmark and negative-regression controls passed; combined next-candidate full builds remain required.",
+  "observed_failure": "Candidate39 Leap measured 8.706 microseconds for the last key and 230.874 microseconds for the first key, exceeding the unchanged 200-microsecond first-key budget.",
+  "root_cause": "The test applies a performance regression budget to one wall-clock sample. The sample includes off-CPU stalls and runtime variability, rather than estimating the workload cost. The last message block is warm while the first is cold; a correction must retain that distinction.",
+  "independent_evidence": [
+    "All three distribution controls confirm original first-block cache and elastic pointer are absent while the last-block cache is present; per-subject metadata is present for both.",
+    "A fixed 10000-sample warm/cold matrix reproduces budget-exceeding outliers. Leap cold first-key example: 2.898060 ms elapsed versus 49.884 microseconds of thread CPU; the normal cold median is 16.050 microseconds.",
+    "Thread CPU uses CLOCK_THREAD_CPUTIME_ID on a locked OS thread. Initial Getrusage samples had insufficient clock resolution and are not used to attribute outliers."
+  ],
+  "fix": "Use Go calibrated benchmarks for the same four operations and all 100000 keys. Explicitly flush and clear the first block cache outside every timed cold lookup; verify both cache references are empty. Preserve 100/200 microsecond bounds, exact message contents and expected sequence values. Keep subject-index operations under the original store lock.",
+  "qualification": [
+    {
+      "target": "fedora",
+      "mode": "fixed",
+      "exit_code": 0,
+      "measurements": [
+        "norace_1_test.go:5676: last-key warm=1.287\u00b5s first-key cold=16.736\u00b5s",
+        "norace_1_test.go:5694: first-sequence=411ns last-sequence=385ns",
+        "norace_1_test.go:5676: last-key warm=1.135\u00b5s first-key cold=18.948\u00b5s",
+        "norace_1_test.go:5694: first-sequence=326ns last-sequence=366ns",
+        "norace_1_test.go:5676: last-key warm=1.021\u00b5s first-key cold=17.177\u00b5s",
+        "norace_1_test.go:5694: first-sequence=304ns last-sequence=349ns"
+      ]
+    },
+    {
+      "target": "fedora",
+      "mode": "linear-control",
+      "exit_code": 1,
+      "measurements": [
+        "norace_1_test.go:5676: last-key warm=1.197\u00b5s first-key cold=8.004723ms"
+      ]
+    },
+    {
+      "target": "leap",
+      "mode": "fixed",
+      "exit_code": 0,
+      "measurements": [
+        "norace_1_test.go:5676: last-key warm=1.142\u00b5s first-key cold=16.829\u00b5s",
+        "norace_1_test.go:5694: first-sequence=372ns last-sequence=386ns",
+        "norace_1_test.go:5676: last-key warm=1.062\u00b5s first-key cold=20.164\u00b5s",
+        "norace_1_test.go:5694: first-sequence=311ns last-sequence=341ns",
+        "norace_1_test.go:5676: last-key warm=1.005\u00b5s first-key cold=15.477\u00b5s",
+        "norace_1_test.go:5694: first-sequence=326ns last-sequence=336ns"
+      ]
+    },
+    {
+      "target": "leap",
+      "mode": "linear-control",
+      "exit_code": 1,
+      "measurements": [
+        "norace_1_test.go:5676: last-key warm=1.351\u00b5s first-key cold=10.482523ms"
+      ]
+    },
+    {
+      "target": "el10",
+      "mode": "fixed",
+      "exit_code": 0,
+      "measurements": [
+        "norace_1_test.go:5676: last-key warm=1.53\u00b5s first-key cold=21.168\u00b5s",
+        "norace_1_test.go:5694: first-sequence=358ns last-sequence=402ns",
+        "norace_1_test.go:5676: last-key warm=1.172\u00b5s first-key cold=23.275\u00b5s",
+        "norace_1_test.go:5694: first-sequence=609ns last-sequence=731ns",
+        "norace_1_test.go:5676: last-key warm=2.102\u00b5s first-key cold=28.704\u00b5s",
+        "norace_1_test.go:5694: first-sequence=629ns last-sequence=666ns"
+      ]
+    },
+    {
+      "target": "el10",
+      "mode": "linear-control",
+      "exit_code": 1,
+      "measurements": [
+        "norace_1_test.go:5676: last-key warm=1.507\u00b5s first-key cold=9.748165ms"
+      ]
+    }
+  ],
+  "negative_control": "Remove only the subject-index block bounds in loadLastLocked, forcing literal lookups to scan all blocks. The same final benchmark fails its original 200-microsecond limit on all distributions, measuring approximately 8-10 ms. This deliberate degradation is never included in the package.",
+  "limits": [
+    "The original failing operation was not traced. The controls establish the measurement flaw and reproduce off-CPU outliers; they do not distinguish every scheduler, lock or runtime contribution to that historical sample.",
+    "The corrected test qualifies calibrated workload cost, not a hard real-time maximum for every individual operation. Cache state and numerical regression thresholds are retained.",
+    "This does not resolve the separate historical sparse-consumer benchmark gate or other NATS timeout investigations.",
+    "The final diagnostic-only clock control releases the block lock before reporting a failure. Initial Docker mounts for a new file on a read-only source failed before running tests; the control subsequently overlays an existing fixture file."
+  ],
+  "source_hashes": {
+    "before": "543c24ee0a036280bdb8e3a24cb74e95a7f5af96bd94918ee4d4306bb36eb97f",
+    "after": "39f9dfd41954e51374fbdf454882f410433616a6c82876601cbf86b795ab097f",
+    "patch": "677221c9f527aab4f7866e5bea8487c2e1c6892320d74eaa4bba6936fc573a21"
+  },
+  "files_sha256": {
+    "evidence/controls/nats-kv-benchmark-20261007/config.json": "3f4c5ae0afb464eec8258a714543b051b4276916b35bb5d962fef4b5d110f7a4",
+    "evidence/controls/nats-kv-benchmark-20261007/config4.json": "2b5519db0d00da66c068937d1128a8c329a6f9ff38dfcf986454002a4180938a",
+    "evidence/controls/nats-kv-benchmark-20261007/el10-clock-status.json": "3ef661e05e717763c362a67f1d6c47af1386e94435818fc8797b7cdb5178a0a5",
+    "evidence/controls/nats-kv-benchmark-20261007/el10-clock-tests.log.gz": "7636b3217f7352884664a7d1fa1394e35ab94b8cf4e3f2cb08d6f8abb91b11b0",
+    "evidence/controls/nats-kv-benchmark-20261007/el10-clock-v3-status.json": "281b2480eb3bf97ce917e024f22bbd87ea42fd2f8364c2b1df679557a63ec43a",
+    "evidence/controls/nats-kv-benchmark-20261007/el10-clock-v3-tests.log.gz": "9eab7f13ae68fbba16e12c14b55c55c17eec0446ff380748c9dbe0dc25c6acce",
+    "evidence/controls/nats-kv-benchmark-20261007/el10-fixed-status.json": "b01aa0f657beaa427f500546d239aae187f5f726cd0e2bc7ac7c2c4fa3f2f7fb",
+    "evidence/controls/nats-kv-benchmark-20261007/el10-fixed-tests.log.gz": "e4dd558c5d177b2dac0db93804fdb3728c128ded91381074b4ae2c5c4a0d09ab",
+    "evidence/controls/nats-kv-benchmark-20261007/el10-linear-control-status.json": "afee364c9cbd2600cda9eced1db64769993b77716852972c7738cbd65908c573",
+    "evidence/controls/nats-kv-benchmark-20261007/el10-linear-control-tests.log.gz": "5b693b879ccd9edffc5e7e09cf3f31cc26962b3fb8aeb30dd982dfd0fa1c758d",
+    "evidence/controls/nats-kv-benchmark-20261007/fedora-clock-status.json": "ec0d721451a463935c2891b98e770e8c1b64c3dbad687114335e9cc722b23481",
+    "evidence/controls/nats-kv-benchmark-20261007/fedora-clock-tests.log.gz": "b743033934781a1f484b9c8c095a512e7847a2c78d7ed9118f366150389b7405",
+    "evidence/controls/nats-kv-benchmark-20261007/fedora-clock-v3-status.json": "3cf3265b8e925543cb8be67f6c33fc58ef2c08a6ad3d7273977019d272a69421",
+    "evidence/controls/nats-kv-benchmark-20261007/fedora-clock-v3-tests.log.gz": "b423d65cd75a74896f4e1fa680c9a5516357dc4f7c7bf9213b1c5e2cf6b6d971",
+    "evidence/controls/nats-kv-benchmark-20261007/fedora-fixed-status.json": "d51b6a8411ed41a038ed705a622ca62de944bbd60f8e9d61400216ec4f963d1d",
+    "evidence/controls/nats-kv-benchmark-20261007/fedora-fixed-tests.log.gz": "92c4b24e88f91f6c4b822220d23db93428914961f0dd5ec450d8da73cfa5921d",
+    "evidence/controls/nats-kv-benchmark-20261007/fedora-linear-control-status.json": "d650c2c3f7d3868ccfb7634c74aa216c55820bbb953456efb56cf935620b1fe3",
+    "evidence/controls/nats-kv-benchmark-20261007/fedora-linear-control-tests.log.gz": "04dfe9b43f657ab1493e23d5f57e936f9585797a72369a8a2aadae308a0db6aa",
+    "evidence/controls/nats-kv-benchmark-20261007/leap-clock-status.json": "1e3aecd628ad4bc80b6fe59e30f5239dfebb7c2f4c148961ce8172e4cbdb736c",
+    "evidence/controls/nats-kv-benchmark-20261007/leap-clock-tests.log.gz": "fac0444da92fdb255c57600e679db330173d7b716849902c498e5eb4ae51f21b",
+    "evidence/controls/nats-kv-benchmark-20261007/leap-clock-v3-status.json": "344462f4aa6f52c2f14ba0ceab09c2da2d444e82ab44a11545b456daf5268b68",
+    "evidence/controls/nats-kv-benchmark-20261007/leap-clock-v3-tests.log.gz": "a226c0bb6451af69bd2f478c0bae79c7941d939c92d1dfa8a3e0d8b7182669f4",
+    "evidence/controls/nats-kv-benchmark-20261007/leap-fixed-status.json": "75199a820188d5a7c1e330e6d5fe5f4a417566c14e244a4454c96ee3ed625755",
+    "evidence/controls/nats-kv-benchmark-20261007/leap-fixed-tests.log.gz": "e50567d61e5590eba0977ddd8ada42ae86ec228542a43d6750f57c486e3d7562",
+    "evidence/controls/nats-kv-benchmark-20261007/leap-linear-control-status.json": "8edf9535689608ca7aa028abc414449f62551ea5e2a184555d8fdb280633098c",
+    "evidence/controls/nats-kv-benchmark-20261007/leap-linear-control-tests.log.gz": "52817cb193500b117ef4b4bd02e035a2468f997a26f176255ca7ba57ad567acd",
+    "evidence/controls/nats-kv-benchmark-20261007/nats-server-kv-lookup-benchmark-tests.patch": "677221c9f527aab4f7866e5bea8487c2e1c6892320d74eaa4bba6936fc573a21",
+    "evidence/controls/nats-kv-benchmark-20261007/negative-linear-scan.patch": "5990e85d98faff78236b7b002fccc248616764dcfdeb1671802b7f6c263b6c82",
+    "evidence/controls/nats-kv-benchmark-20261007/prepare-nats-kv-benchmark-218.py": "637106ee481c4dd8d199ed6b914ca5a90dd78449719baec1e231bb04e3cd733c",
+    "evidence/controls/nats-kv-benchmark-20261007/rpm_route_interest_clock_final_test.go": "5ec631308bd52870aed1f650dfc3eb2f7c585a5a4024c272a2d2cb737b1b4644"
+  }
+}

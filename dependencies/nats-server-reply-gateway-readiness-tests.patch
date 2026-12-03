@@ -1,0 +1,85 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join responder interest on each gateway parser before the first request.
+# The deliberate delayed reply-route race remains in place.
+--- a/server/gateway_test.go
++++ b/server/gateway_test.go
+@@ -5292,10 +5292,21 @@
+ 		{"per account", 0, true},
+ 	} {
+ 		t.Run(test.name, func(t *testing.T) {
++			// Establish tracing before connection read loops capture their flags.
++			runObservedGateway := func(options *Options) *Server {
++				options.DisableShortFirstPing = true
++				options.PingInterval = time.Hour
++				s, err := NewServer(options)
++				require_NoError(t, err)
++				s.SetLogger(&DummyLogger{}, true, true)
++				s.Start()
++				require_NoError(t, s.readyForConnections(10*time.Second))
++				return s
++			}
+ 			ob := testDefaultOptionsForGateway("B")
+ 			ob.Accounts = []*Account{NewAccount("ACC")}
+ 			ob.Users = []*User{{Username: "user", Password: "pwd", Account: ob.Accounts[0]}}
+-			sb := runGatewayServer(ob)
++			sb := runObservedGateway(ob)
+ 			defer sb.Shutdown()
+ 
+ 			oa1 := testGatewayOptionsFromToWithServers(t, "A", "B", sb)
+@@ -5305,7 +5316,7 @@
+ 			}
+ 			oa1.Accounts = []*Account{NewAccount("ACC")}
+ 			oa1.Users = []*User{{Username: "user", Password: "pwd", Account: oa1.Accounts[0]}}
+-			sa1 := runGatewayServer(oa1)
++			sa1 := runObservedGateway(oa1)
+ 			defer sa1.Shutdown()
+ 
+ 			waitForOutboundGateways(t, sb, 1, time.Second)
+@@ -5325,7 +5336,7 @@
+ 			oa2.Accounts = []*Account{NewAccount("ACC")}
+ 			oa2.Users = []*User{{Username: "user", Password: "pwd", Account: oa2.Accounts[0]}}
+ 			oa2.Routes = RoutesFromStr(fmt.Sprintf("nats://%s:%d", oa1.Cluster.Host, oa1.Cluster.Port))
+-			sa2 := runGatewayServer(oa2)
++			sa2 := runObservedGateway(oa2)
+ 			defer sa2.Shutdown()
+ 
+ 			waitForOutboundGateways(t, sa2, 1, time.Second)
+@@ -5344,6 +5355,38 @@
+ 			subSB := natsSubSync(t, ncb, replySubj)
+ 			natsFlush(t, ncb)
+ 			checkExpectedSubs(t, 2, sb)
++
++			// Client flush joins B's parser, not either A gateway parser. Queue
++			// PING after B's responder/reply RS+ updates on each same socket.
++			// Join both gateways before the first request. The deliberate reply
++			// route delay below remains unchanged.
++			var barriers []*testGatewayProtocolBarrier
++			for _, server := range []*Server{sa1, sa2} {
++				gateway := server.getOutboundGatewayConnection("B")
++				require_NotNil(t, gateway)
++				logger := &testGatewayProtocolBarrier{
++					prefix:  gateway.String() + " - <<- [PING]",
++					arrived: make(chan struct{}, 1),
++				}
++				server.SetLogger(logger, true, true)
++				barriers = append(barriers, logger)
++			}
++			var inbound []*client
++			sb.getInboundGatewayConnections(&inbound)
++			require_Equal(t, len(inbound), 2)
++			for _, gateway := range inbound {
++				gateway.mu.Lock()
++				gateway.queueOutbound([]byte("PING\r\n"))
++				gateway.flushSignal()
++				gateway.mu.Unlock()
++			}
++			for _, barrier := range barriers {
++				select {
++				case <-barrier.arrived:
++				case <-time.After(time.Second):
++					t.Fatal("responder interest did not reach gateway")
++				}
++			}
+ 
+ 			testReqReply := func(t *testing.T, host string, port int, createSubOnA bool) {
+ 				t.Helper()

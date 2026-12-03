@@ -1,0 +1,65 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Listen on both localhost address families while preserving DNS advertising and TLS hostname verification.
+--- a/test/gateway_test.go
++++ b/test/gateway_test.go
+@@ -634,7 +634,8 @@
+ 			server_name: A2
+ 			gateway {
+ 				name: "A"
+-				listen: "localhost:-1"
++				listen: "[::]:-1"
++                advertise: "localhost"
+ 				tls {
+ 					cert_file: "./configs/certs/server-cert.pem"
+ 					key_file:  "./configs/certs/server-key.pem"
+@@ -653,6 +654,12 @@
+ 				optsA1.Cluster.Host, optsA1.Cluster.Port)))
+ 			srvA2, optsA2 := RunServerWithConfig(confA2)
+ 			defer srvA2.Shutdown()
++			// localhost resolves to IPv4 and IPv6. A hostname listener binds
++			// one address only; use a dual-stack socket while advertising and
++			// verifying exactly the original DNS name.
++			if !srvA2.GatewayAddr().IP.IsUnspecified() {
++				t.Fatal("expected dual-stack gateway listener")
++			}
+ 
+ 			checkClusterFormed(t, srvA1, srvA2)
+ 
+@@ -678,7 +685,7 @@
+ 
+ 			o.Gateway.TLSConfig = tlsConfig.Clone()
+ 
+-			rurl, _ := url.Parse(fmt.Sprintf("nats://%s:%d", optsA2.Gateway.Host, optsA2.Gateway.Port))
++			rurl, _ := url.Parse(fmt.Sprintf("nats://localhost:%d", optsA2.Gateway.Port))
+ 			remote := &server.RemoteGatewayOpts{Name: "A", URLs: []*url.URL{rurl}}
+ 			remote.TLSConfig = tlsConfig.Clone()
+ 			o.Gateway.Gateways = []*server.RemoteGatewayOpts{remote}
+@@ -837,3 +844,28 @@
+ 	// We should get the first PING
+ 	gAExpect(pingRe)
+ }
++
++// Verify every address a localhost client can choose is served by the fixture.
++func TestGatewayDNSListenerCoversResolvedAddresses(t *testing.T) {
++	ips, err := net.LookupHost("localhost")
++	if err != nil {
++		t.Fatal(err)
++	}
++	listener, err := net.Listen("tcp", "[::]:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer listener.Close()
++	_, port, err := net.SplitHostPort(listener.Addr().String())
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, ip := range ips {
++		conn, err := net.DialTimeout("tcp", net.JoinHostPort(ip, port), time.Second)
++		if err != nil {
++			t.Errorf("resolved localhost address %s is not served by %s: %v", ip, listener.Addr(), err)
++			continue
++		}
++		conn.Close()
++	}
++}

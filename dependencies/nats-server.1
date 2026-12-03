@@ -1,0 +1,179 @@
+.\" Copyright 2026 Qore Technologies, s.r.o.
+.\" SPDX-License-Identifier: Apache-2.0
+.TH NATS-SERVER 1 "October 2026" "NATS Server 2.14.7" "User Commands"
+.SH NAME
+nats-server \- NATS messaging and JetStream server
+.SH SYNOPSIS
+.B nats-server
+.RI [ options ]
+.SH DESCRIPTION
+.B nats-server
+provides publish/subscribe messaging, request/reply services and queue groups.
+JetStream adds persistent streams and consumers.
+The server runs in the foreground until stopped.
+.PP
+The RPM includes a local development configuration in its documentation
+directory. Copy that file to a writable working directory before using it.
+It listens on 127.0.0.1:4222 and stores JetStream data below ./nats-data.
+Installation does not create or start a service.
+.SH SERVER OPTIONS
+.TP
+.BR \-a ", " \-\-addr ", " \-\-net " " \fIhost\fR
+Select the client listener address. The default is 0.0.0.0.
+.TP
+.BR \-p ", " \-\-port " " \fIport\fR
+Select the client listener port. The default is 4222.
+.TP
+.BR \-n ", " \-\-name ", " \-\-server_name " " \fIname\fR
+Set the server name; otherwise a name is generated.
+.TP
+.BR \-c ", " \-\-config " " \fIfile\fR
+Read server settings from a configuration file.
+.TP
+.B \-t
+Check configuration syntax and exit without starting the server.
+.TP
+.BR \-P ", " \-\-pid " " \fIfile\fR
+Write the process identifier to a file.
+.TP
+.BR \-m ", " \-\-http_port " " \fIport\fR
+Enable the HTTP monitoring listener on the specified port.
+.TP
+.BR \-ms ", " \-\-https_port " " \fIport\fR
+Enable the HTTPS monitoring listener on the specified port.
+.TP
+.BI \-\-client_advertise " address"
+Advertise this client connection address to other servers.
+.TP
+.BI \-\-ports_file_dir " directory"
+Write a file named after the executable and process identifier with listener
+port information in this directory.
+.TP
+.BR \-sl ", " \-\-signal " " \fIcommand\fR[=\fIpid\fR]
+Send a control command to a running server. Commands are ldm, stop, quit,
+term, reopen and reload. The target may be a process identifier or PID-file path.
+.SH JETSTREAM OPTIONS
+.TP
+.BR \-js ", " \-\-jetstream
+Enable JetStream.
+.TP
+.BR \-sd ", " \-\-store_dir " " \fIdirectory\fR
+Set the JetStream storage directory.
+.SH AUTHENTICATION AND TLS
+.TP
+.BI \-\-user " user"
+Require this user name for client connections.
+.TP
+.BI \-\-pass " password"
+Require this password for client connections.
+.TP
+.BI \-\-auth " token"
+Require an authentication token for client connections.
+.TP
+.B \-\-tls
+Enable TLS without requiring a client certificate.
+.TP
+.BI \-\-tlscert " file"
+Read the server certificate from this file.
+.TP
+.BI \-\-tlskey " file"
+Read the server private key from this file.
+.TP
+.B \-\-tlsverify
+Enable TLS and require verified client certificates.
+.TP
+.BI \-\-tlscacert " file"
+Read the certificate authority certificates used to verify clients.
+.SH CLUSTER OPTIONS
+.TP
+.BI \-\-routes " url[,url...]"
+Connect to the listed route endpoints.
+.TP
+.BI \-\-cluster " url"
+Set the cluster listener URL.
+.TP
+.BI \-\-cluster_name " name"
+Set the cluster name; otherwise one is generated.
+.TP
+.BI \-\-cluster_listen " url"
+Set the cluster listener URL from which peers can establish routes.
+.TP
+.BI \-\-cluster_advertise " address"
+Advertise this route endpoint to other servers.
+.TP
+.BI \-\-no_advertise " boolean"
+Control whether known cluster information is advertised to clients.
+.TP
+.BI \-\-connect_retries " count"
+Set the retry count for implicit route connections.
+.SH LOGGING AND PROFILING
+.TP
+.BR \-l ", " \-\-log " " \fIfile\fR
+Write log output to a file.
+.TP
+.BR \-T ", " \-\-logtime
+Include timestamps in log records; enabled by default.
+.TP
+.B \-\-logtime_utc
+Use UTC timestamps instead of local time.
+.TP
+.BR \-s ", " \-\-syslog
+Send log output to the system logger.
+.TP
+.BR \-r ", " \-\-remote_syslog " " \fIaddress\fR
+Send log output to a remote system logger, for example udp://localhost:514.
+.TP
+.BR \-D ", " \-\-debug
+Enable debug logging.
+.TP
+.BR \-V ", " \-\-trace
+Trace protocol traffic.
+.TP
+.B \-VV
+Trace protocol traffic including the system account.
+.TP
+.B \-DV
+Enable both debug logging and protocol tracing.
+.TP
+.B \-DVV
+Enable debug logging and tracing including the system account.
+.TP
+.BI \-\-log_size_limit " size"
+Set the log file size limit.
+.TP
+.BI \-\-max_traced_msg_len " length"
+Limit the message content included in trace records.
+.TP
+.BI \-\-profile " port"
+Enable the profiling HTTP listener on the specified port.
+.SH INFORMATION OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Print command-line help and exit.
+.TP
+.BR \-v ", " \-\-version
+Print the server version and exit.
+.TP
+.B \-\-help_tls
+Print TLS configuration help and exit.
+.SH EXAMPLES
+Validate and start the packaged example after copying it to the current directory:
+.PP
+.nf
+nats-server -t -c nats-server.conf
+nats-server -c nats-server.conf
+.fi
+.PP
+Start a local JetStream server with an explicit storage directory:
+.PP
+.nf
+nats-server --addr 127.0.0.1 --jetstream --store_dir ./nats-data
+.fi
+.SH FILES
+Use
+.B rpm -qd nats-server
+to locate the packaged example and upstream documentation.
+.SH SEE ALSO
+The configuration and administration documentation is available at
+.UR https://docs.nats.io/running-a-nats-service/configuration
+.UE .

@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-03",
+  "status": "WebSocket fixtures qualified on all three targets; full NATS package qualification pending.",
+  "root_cause": "The 50000-message unbounded burst exceeds the server pending-byte limit under load and disconnects one or both slow consumers. Client asynchronous errors were handled by the upstream no-op fixture handler; the test only reported a final count timeout. Every diagnostic failure records nonzero server slow-consumer counters.",
+  "change": "Synchronize both remote subscriptions using ordered account-route markers. Limit in-flight traffic to 100 messages, advancing when both subscribers finish that batch. Preserve the original 1000/50000 message counts, payloads and exact corruption comparisons. The single 10-second deadline now covers publication and receipt, and successful runs additionally require zero slow consumers.",
+  "rejected_hypothesis": "Readiness alone was not the timeout root cause: that candidate still failed 17 of 60 cases. It is retained as the prerequisite that both required subscriptions exist.",
+  "tests": {
+    "nats-ws-interest-baseline-2": {
+      "exit_code": 1,
+      "top_level_pass": 41,
+      "top_level_fail": 19,
+      "subcase_pass": 0
+    },
+    "nats-ws-interest-fixed-2": {
+      "exit_code": 1,
+      "top_level_pass": 43,
+      "top_level_fail": 17,
+      "subcase_pass": 0
+    },
+    "nats-ws-interest-diagnostic-3": {
+      "exit_code": 1,
+      "top_level_pass": 20,
+      "top_level_fail": 10,
+      "subcase_pass": 0
+    },
+    "nats-ws-interest-bounded-4": {
+      "exit_code": 0,
+      "top_level_pass": 60,
+      "top_level_fail": 0,
+      "subcase_pass": 0
+    },
+    "nats-ws-interest-corruption-5": {
+      "exit_code": 1,
+      "top_level_pass": 0,
+      "top_level_fail": 2,
+      "subcase_pass": 0
+    },
+    "nats-ws-bounded-fedora-matrix-1": {
+      "exit_code": 0,
+      "top_level_pass": 25,
+      "top_level_fail": 0,
+      "subcase_pass": 60
+    },
+    "nats-ws-bounded-leap-matrix-1": {
+      "exit_code": 0,
+      "top_level_pass": 25,
+      "top_level_fail": 0,
+      "subcase_pass": 60
+    },
+    "nats-ws-bounded-el10-matrix-1": {
+      "exit_code": 0,
+      "top_level_pass": 25,
+      "top_level_fail": 0,
+      "subcase_pass": 60
+    }
+  },
+  "sha256": {
+    "results/nats-ws-interest-baseline-2/status.json": "3f68bc0ecba492341c0c220ff98b85c4a42b573cfffcc80b3df61bb76cde53f7",
+    "results/nats-ws-interest-baseline-2/tests.log": "277b3b33442ec90f454ee8b8d926a21fe000c66f817570386ff5607c8c8628e5",
+    "results/nats-ws-interest-fixed-2/status.json": "acdb3f5694acc99bb1a1bb46448bd046af85a37112f746c34fca308c7bda378a",
+    "results/nats-ws-interest-fixed-2/tests.log": "e4d2c0975f2d0f7950fd416e8e5d25060d6c24d17c7cade2987f096757682778",
+    "results/nats-ws-interest-diagnostic-3/status.json": "ed1ab1bdd46a9908be821bab0c300e16c4e0a146b37a98d606f0dba00f43dfd9",
+    "results/nats-ws-interest-diagnostic-3/tests.log": "30e3e68bdb0773daff2a6194adfa92737221c107f31187bab6456c647ea34b03",
+    "results/nats-ws-interest-bounded-4/status.json": "a0ad3b1f033f9d92d0d625b2bea0c9e07a5dd26ee511a2c9444d0a07e246613f",
+    "results/nats-ws-interest-bounded-4/tests.log": "6e00a81491585d4261a7762d4c4a55552b5eac3d2003e3832ee738dc43a0a868",
+    "results/nats-ws-interest-corruption-5/status.json": "454931ab09937227d9ec5ee9abb90895c486be0a8aa677c4bde6a002751ad701",
+    "results/nats-ws-interest-corruption-5/tests.log": "c5736236935042a27af58cf3f90cd9b3ac1b74d61f66cef6bf4cec55188cd3a9",
+    "results/nats-ws-bounded-fedora-matrix-1/status.json": "bfde5c54af472e699a6bfd28dc70872731e4caf1dfdadae71faca725637d4c94",
+    "results/nats-ws-bounded-fedora-matrix-1/tests.log": "aa9fb9a91cd55d1e57ec62084aeaecc060bb04ea436f196cd37c59e18cfe6b7c",
+    "results/nats-ws-bounded-leap-matrix-1/status.json": "dcd764e6c05d66938ca6eabeb0c050a7b1f79920680eed1df758dd4506e8d803",
+    "results/nats-ws-bounded-leap-matrix-1/tests.log": "3b1d2bd5fe537ea6972883ac7792281e100905db88242fefcbe8708ce85844d4",
+    "results/nats-ws-bounded-el10-matrix-1/status.json": "e7a5c8bc58c0f74d8bb31b482ac2765467bdd3375e1b63630124cce417809b7b",
+    "results/nats-ws-bounded-el10-matrix-1/tests.log": "97cc7bb809c15f854b5a2e1370b3513f402de4f9eccdb54fbad8f16f26518b90",
+    "dependencies/nats-server-websocket-tests.patch": "891aa867b16ab96a267d686dc841880dbdbabd3faa7a14ccc6241ea9dbb5d503"
+  },
+  "limitations": [
+    "Initial controls numbered 1 had a bad fixed overlay mount and are excluded.",
+    "The full package build in progress is candidate 16 and does not yet contain this patch."
+  ]
+}

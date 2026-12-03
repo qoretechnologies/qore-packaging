@@ -1,0 +1,35 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Complete account-route announcements before batch publication or consumer fetch.
+--- a/server/jetstream_batching_test.go
++++ b/server/jetstream_batching_test.go
+@@ -631,6 +631,9 @@
+ 			Replicas:           replicas,
+ 		})
+ 		require_NoError(t, err)
++
++		// Creation replies arrive on the API route, before data-route interest.
++		awaitStreamRouteInterest(t, c, nc, "TEST")
+ 
+ 		for seq := uint64(1); seq <= 3; seq++ {
+ 			m := nats.NewMsg("foo")
+--- a/server/jetstream_test.go
++++ b/server/jetstream_test.go
+@@ -19791,6 +19791,8 @@
+ 	})
+ 	require_NoError(t, err)
+ 
++	awaitStreamRouteInterest(t, c, nc, "TEST")
++
+ 	for range 3 {
+ 		_, err = js.Publish("foo", nil)
+ 		require_NoError(t, err)
+@@ -19804,6 +19806,9 @@
+ 	)
+ 	require_NoError(t, err)
+ 	defer sub.Drain()
++
++	c.waitOnConsumerLeader(globalAccountName, "TEST", "CONSUMER")
++	awaitConsumerRouteInterest(t, c, nc, c.consumerLeader(globalAccountName, "TEST", "CONSUMER"))
+ 
+ 	msgs, err := sub.Fetch(3, nats.MaxWait(time.Second))
+ 	require_NoError(t, err)

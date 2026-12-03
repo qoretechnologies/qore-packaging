@@ -1,0 +1,80 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe actual asynchronous expiry, preserving normal stream accounting callbacks.
+--- a/server/jetstream_test.go
++++ b/server/jetstream_test.go
+@@ -19149,6 +19149,45 @@
+ 			_, err = jsStreamCreate(t, nc, ttlDisabledConfig)
+ 			require_NoError(t, err)
+ 
++			// Expiration runs asynchronously. Observe the actual storage removal
++			// instead of racing its timer with a sleep of exactly the same TTL.
++			removed := map[string]chan struct{}{
++				"TTLEnabled":  make(chan struct{}, 1),
++				"TTLDisabled": make(chan struct{}, 1),
++			}
++			observeRemoval := func(previous StorageUpdateHandler, signal chan struct{}) StorageUpdateHandler {
++				return func(msgs, bytes int64, seq uint64, subject string) {
++					if previous != nil {
++						previous(msgs, bytes, seq, subject)
++					}
++					if msgs < 0 {
++						select {
++						case signal <- struct{}{}:
++						default:
++						}
++					}
++				}
++			}
++			for stream, signal := range removed {
++				mset, err := s.GlobalAccount().lookupStream(stream)
++				require_NoError(t, err)
++				mset.mu.RLock()
++				store := mset.store
++				mset.mu.RUnlock()
++				switch st := store.(type) {
++				case *memStore:
++					st.mu.Lock()
++					st.scb = observeRemoval(st.scb, signal)
++					st.mu.Unlock()
++				case *fileStore:
++					st.mu.Lock()
++					st.scb = observeRemoval(st.scb, signal)
++					st.mu.Unlock()
++				default:
++					t.Fatalf("Unexpected store implementation: %T", store)
++				}
++			}
++
+ 			hdr := nats.Header{}
+ 			hdr.Add(JSMessageTTL, "1s")
+ 
+@@ -19168,7 +19207,13 @@
+ 					require_Len(t, len(msgs), 1)
+ 					require_Equal(t, msgs[0].Header.Get(JSMessageTTL), "1s")
+ 
+-					time.Sleep(time.Second)
++					if stream == "TTLEnabled" {
++						select {
++						case <-removed[stream]:
++						case <-time.After(5 * time.Second):
++							t.Fatal("TTL-enabled stream did not expire the sourced message")
++						}
++					}
+ 
+ 					si, err := js.StreamInfo(stream)
+ 					require_NoError(t, err)
+@@ -19183,6 +19228,14 @@
+ 					ttlDisabledConfig.AllowMsgTTL = true
+ 					_, err = jsStreamUpdate(t, nc, ttlDisabledConfig)
+ 					require_NoError(t, err)
++
++					// Enabling TTL schedules expiration; the update response
++					// does not guarantee that its asynchronous timer ran.
++					select {
++					case <-removed[stream]:
++					case <-time.After(5 * time.Second):
++						t.Fatal("Newly enabled TTL did not expire the sourced message")
++					}
+ 
+ 					si, err = js.StreamInfo(stream)
+ 					require_NoError(t, err)

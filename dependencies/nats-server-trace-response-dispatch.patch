@@ -1,0 +1,185 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Retain trace response imports until local dispatch has enumerated every hop.
+--- a/server/msgtrace.go
++++ b/server/msgtrace.go
+@@ -259,20 +259,21 @@
+ )
+ 
+ type msgTrace struct {
+-	kind  int
+-	ready int32
+-	srv   *Server
+-	acc   *Account
+-	dest  string
+-	event *MsgTraceEvent
+-	js    *MsgTraceJetStream
+-	siMu  sync.RWMutex
+-	si    []*msgTraceServiceImport
+-	rsi   *msgTraceRespServiceImport
+-	hop   string
+-	nhop  string
+-	tonly bool // Will only trace the message, not do delivery.
+-	ct    compressionType
++	kind             int
++	ready            int32
++	srv              *Server
++	acc              *Account
++	dest             string
++	event            *MsgTraceEvent
++	js               *MsgTraceJetStream
++	siMu             sync.RWMutex
++	dispatchComplete bool // Protected by siMu; no further hops can be added.
++	si               []*msgTraceServiceImport
++	rsi              *msgTraceRespServiceImport
++	hop              string
++	nhop             string
++	tonly            bool // Will only trace the message, not do delivery.
++	ct               compressionType
+ }
+ 
+ type msgTraceServiceImport struct {
+@@ -820,6 +821,12 @@
+ 			return
+ 		}
+ 	}
++	// Remote trace responses may arrive while local dispatch still creates
++	// imports and hops. Only now is the expected response tree complete.
++	t.siMu.Lock()
++	t.dispatchComplete = true
++	t.removeCompleteRespServiceImports()
++	t.siMu.Unlock()
+ 	t.srv.sendInternalAccountSysMsg(t.acc, t.dest, &t.event.Server, t.event, t.ct)
+ }
+ 
+@@ -845,7 +852,13 @@
+ 	}
+ 	t.updateRespServiceImport(e)
+ 
+-	if t.allRespServiceImportReceived(t.rsi) {
++	t.removeCompleteRespServiceImports()
++}
++
++// Lock is held on entry. Recheck both when a response arrives and when local
++// dispatch finishes, including the case where every response arrived early.
++func (t *msgTrace) removeCompleteRespServiceImports() {
++	if t.dispatchComplete && t.rsi != nil && t.allRespServiceImportReceived(t.rsi) {
+ 		for _, rsi := range t.si {
+ 			rsi.acc.removeRespServiceImport(rsi.si, rsiOk)
+ 		}
+--- a/server/msgtrace_test.go
++++ b/server/msgtrace_test.go
+@@ -6897,3 +6897,114 @@
+ 		}
+ 	}
+ }
++
++// A remote hop can finish before the origin has enumerated all local imports.
++// Reproduce the ordering directly rather than relying on network timing.
++func TestMsgTraceResponseCleanupWaitsForDispatch(t *testing.T) {
++	origin, exporter := NewAccount("origin"), NewAccount("exporter")
++	si := &serviceImport{acc: origin, from: "_R_.early", to: "trace"}
++	exporter.exports.responses = map[string]*serviceImport{si.from: si}
++	mt := &msgTrace{kind: CLIENT, srv: &Server{}, acc: origin, dest: si.from, event: &MsgTraceEvent{}, si: []*msgTraceServiceImport{{si, exporter}}}
++	c := &client{}
++	mt.setHopHeader(c, []byte("request\r\n"))
++	mt.handleRespServiceImport(&MsgTraceEvent{Request: MsgTraceRequest{Header: map[string][]string{MsgTraceHop: {"1"}}}})
++	require_Equal(t, len(exporter.exports.responses), 1)
++	require_True(t, mt.rsi != nil)
++	require_Equal(t, mt.rsi.received, 1)
++	c.pa.hdr = 0
++	mt.setHopHeader(c, []byte("request\r\n"))
++	require_Equal(t, mt.rsi.hops, 2)
++	mt.sendEvent()
++	require_Equal(t, len(exporter.exports.responses), 1)
++	mt.handleRespServiceImport(&MsgTraceEvent{Request: MsgTraceRequest{Header: map[string][]string{MsgTraceHop: {"2"}}}})
++	require_Equal(t, len(exporter.exports.responses), 0)
++	require_True(t, mt.rsi == nil && len(mt.si) == 0)
++}
++
++func TestMsgTraceResponseCleanupDispatchOrders(t *testing.T) {
++	for _, early := range []int{0, 1, 2} {
++		for _, js := range []bool{false, true} {
++			t.Run(fmt.Sprintf("early=%d/js=%t", early, js), func(t *testing.T) {
++				origin, exporter := NewAccount("origin"), NewAccount("exporter")
++				si := &serviceImport{acc: origin, from: "_R_.orders", to: "trace"}
++				exporter.exports.responses = map[string]*serviceImport{si.from: si}
++				mt := &msgTrace{kind: CLIENT, srv: &Server{}, acc: origin, dest: si.from, event: &MsgTraceEvent{}, si: []*msgTraceServiceImport{{si, exporter}}}
++				if js {
++					mt.js = &MsgTraceJetStream{}
++				}
++				response := func(hop string, hops int) {
++					mt.handleRespServiceImport(&MsgTraceEvent{Hops: hops, Request: MsgTraceRequest{Header: map[string][]string{MsgTraceHop: {hop}}}})
++				}
++				for i := 1; i <= 2; i++ {
++					mt.setHopHeader(&client{}, []byte("request\r\n"))
++					if i <= early {
++						response(fmt.Sprint(i), 0)
++					}
++					require_Equal(t, len(exporter.exports.responses), 1)
++				}
++				// A malformed header must not count as another response.
++				mt.handleRespServiceImport(&MsgTraceEvent{})
++				if js {
++					mt.sendEvent()
++					require_Equal(t, len(exporter.exports.responses), 1)
++					require_Equal(t, mt.dispatchComplete, false)
++				}
++				mt.sendEvent()
++				if early < 2 {
++					require_Equal(t, len(exporter.exports.responses), 1)
++				}
++				for i := early + 1; i <= 2; i++ {
++					response(fmt.Sprint(i), 0)
++				}
++				require_Equal(t, len(exporter.exports.responses), 0)
++				require_True(t, mt.rsi == nil && len(mt.si) == 0)
++				// Repeated late responses do not recreate or retain state.
++				response("2", 0)
++				require_True(t, mt.rsi == nil && len(mt.si) == 0)
++			})
++		}
++	}
++}
++
++func TestMsgTraceResponseCleanupNestedDuplicate(t *testing.T) {
++	origin, exporter := NewAccount("origin"), NewAccount("exporter")
++	si := &serviceImport{acc: origin, from: "_R_.nested", to: "trace"}
++	exporter.exports.responses = map[string]*serviceImport{si.from: si}
++	mt := &msgTrace{kind: CLIENT, srv: &Server{}, acc: origin, dest: si.from, event: &MsgTraceEvent{}, si: []*msgTraceServiceImport{{si, exporter}}}
++	mt.setHopHeader(&client{}, []byte("request\r\n"))
++	response := func(hop string, hops int) {
++		mt.handleRespServiceImport(&MsgTraceEvent{Hops: hops, Request: MsgTraceRequest{Header: map[string][]string{MsgTraceHop: {hop}}}})
++	}
++	response("1.1", 0)
++	response("1.1", 0)
++	mt.sendEvent()
++	require_Equal(t, len(exporter.exports.responses), 1)
++	response("1", 2)
++	response("1", 2)
++	require_Equal(t, len(exporter.exports.responses), 1)
++	response("1.2", 0)
++	require_Equal(t, len(exporter.exports.responses), 0)
++	require_True(t, mt.rsi == nil && len(mt.si) == 0)
++}
++
++func TestMsgTraceResponseCleanupConcurrentFinish(t *testing.T) {
++	for i := 0; i < 100; i++ {
++		origin, exporter := NewAccount("origin"), NewAccount("exporter")
++		si := &serviceImport{acc: origin, from: "_R_.concurrent", to: "trace"}
++		exporter.exports.responses = map[string]*serviceImport{si.from: si}
++		mt := &msgTrace{kind: CLIENT, srv: &Server{}, acc: origin, dest: si.from, event: &MsgTraceEvent{}, si: []*msgTraceServiceImport{{si, exporter}}}
++		mt.setHopHeader(&client{}, []byte("request\r\n"))
++		start, done := make(chan struct{}), make(chan struct{}, 2)
++		go func() { <-start; mt.sendEvent(); done <- struct{}{} }()
++		go func() {
++			<-start
++			mt.handleRespServiceImport(&MsgTraceEvent{Request: MsgTraceRequest{Header: map[string][]string{MsgTraceHop: {"1"}}}})
++			done <- struct{}{}
++		}()
++		close(start)
++		<-done
++		<-done
++		require_Equal(t, len(exporter.exports.responses), 0)
++		require_True(t, mt.rsi == nil && len(mt.si) == 0)
++	}
++}

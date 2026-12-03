@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "date": "2026-10-08",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Five additional PCRE2 patterns root-caused and qualified; user approval pending. Existing four patterns retain their exact prior approval.",
+  "scope": {
+    "targets": [
+      "fedora",
+      "leap",
+      "el10"
+    ],
+    "architecture": "x86_64",
+    "new_patterns": [
+      "((?:{).*(?:}))$",
+      "(?<!\\\\)\\.",
+      ":.*",
+      "TestElement",
+      "\\\\."
+    ],
+    "compile_options": 524288,
+    "previously_approved_patterns": [
+      "[-_]",
+      "^.?soft",
+      "\\{([^\\}]*)}",
+      "\\.qm$"
+    ]
+  },
+  "root_cause": "A tracing interposer associates every uninitialized-branch report in both XML suites with nine PCRE2 patterns. Standalone controls reproduce reports when alignment/capacity padding is explicitly undefined; defined padding gives zero errors. Every JIT result and capture matches the interpreter and explicit expected outcomes across all 16 alignments and 256 padding bytes.",
+  "qualification": {
+    "fedora": {
+      "cases_each_control_run": 185,
+      "checks_each_run": 757760,
+      "runs": 3,
+      "undefined_contexts": 2350,
+      "undefined_reports": 306046,
+      "defined_memory": "zero errors; all allocations freed",
+      "undefined_memory": "only JIT conditional reports; all allocations freed",
+      "xml_functional_cases": 37,
+      "xml_functional_assertions": 448
+    },
+    "leap": {
+      "cases_each_control_run": 185,
+      "checks_each_run": 757760,
+      "runs": 3,
+      "undefined_contexts": 2350,
+      "undefined_reports": 306046,
+      "defined_memory": "zero errors; all allocations freed",
+      "undefined_memory": "only JIT conditional reports; all allocations freed",
+      "xml_functional_cases": 37,
+      "xml_functional_assertions": 448
+    },
+    "el10": {
+      "cases_each_control_run": 185,
+      "checks_each_run": 757760,
+      "runs": 3,
+      "undefined_contexts": 2350,
+      "undefined_reports": 306046,
+      "defined_memory": "zero errors; all allocations freed",
+      "undefined_memory": "only JIT conditional reports; all allocations freed",
+      "xml_functional_cases": 37,
+      "xml_functional_assertions": 448
+    }
+  },
+  "total_control_checks": 6819840,
+  "boundaries": "185 input cases include all 118 distinct traced calls, positive/negative/empty/newline/escaped subjects, and 15/16/31/32/63/64/127/128-byte prefix boundaries for every new pattern.",
+  "policy": "No suppression, JIT disabling, buffer initialization or library substitution is proposed for Qore packages. PCRE2_NO_JIT is only the independent result oracle in the standalone control.",
+  "reader_diagnostic": "Fedora also emits the already approved GCC/Valgrind missing-DW_AT_abstract_origin diagnostic. Its 14 inline DIEs occur in TLS access helpers for xml_io_callback and qore_xml_schema_resource_xsink; the recorded source lines and disassembly match the established compiler family. Existing approval: evidence/core-close-rpm-qualification-20261002.json.",
+  "limits": [
+    "Only the five named patterns extend the exception; wrong results, invalid accesses, growing memory or other native errors remain excluded.",
+    "Initial control images lacked development headers; final images add tools only and preserve every existing package version.",
+    "The first undefined-padding control reached Valgrind's default context limit. The archived complete rerun uses --error-limit=no; all 2350 contexts are classified. The usual 100-error message reduces comparison detail; the complete run continues recording all error kinds.",
+    "Final-source native OBS and installed ARM qualification remain required."
+  ],
+  "related": [
+    "evidence/amqp-pcre2-diagnostics-20261006.json",
+    "evidence/odbc-pcre2-diagnostic-20261005.json",
+    "evidence/zmq-pcre2-diagnostic-20261006.json"
+  ],
+  "files_sha256": {
+    "evidence/controls/xml-pcre-20261008/control.c": "e2c498017236ed49458fcb5302c7de3626925972b5ebb1ee87024461975eed3b",
+    "evidence/controls/xml-pcre-20261008/cases.json": "3b4ad607a9ab00845c4f910421ad2e7e7fa20106d9ebde7a89bdf552f2f87445",
+    "evidence/controls/xml-pcre-20261008/parse-traces.py": "d3732135e9c1b07e7faecb360002d9c2ab04d4957120948eadd1b4f7f59056f6",
+    "evidence/controls/xml-pcre-20261008/trace.c": "ce9106169b5ec39bdf7e5ef2a85dbf8ad1be67655dcf6fc4109e3f6b82e4f1e4",
+    "evidence/controls/xml-pcre-20261008/all-cases.json": "efaa010b6f984c956a5789b8a8dccf10a0e10bf2e1f03a0c804d7725292c6f45",
+    "evidence/controls/xml-pcre-20261008/inventory.json": "164cb687e42aec649db1527ae9edf5cb7b6b44d552ab384a89221fc511fa16ee",
+    "evidence/controls/xml-pcre-20261008/tls-dwarf.json": "6be85a408bc0ee8d501fd05d6f022dc522e577ef26c8a8ecef44b948de50f2cd",
+    "evidence/controls/xml-pcre-20261008/control-status.json": "21cbce6fd8c1c82980d7840cad7e7a39c332395d672b1e109075c675b56c23ee",
+    "evidence/controls/xml-pcre-20261008/fedora/command.json": "ea9bdd75fd5df4cf1679469fd9dcd67a1792b5aa8b95c47ba744ab540e32eef8",
+    "evidence/controls/xml-pcre-20261008/fedora/run.log.gz": "14e26eb38a34a0024a08d5382eec1f41a15fd901b2719f0562be0b63edc38731",
+    "evidence/controls/xml-pcre-20261008/fedora/defined-valgrind.log.gz": "00aa3b5db7d20c6462fa25f0fa26b0fe77c0b0508b4a30e82acf538d3bc2444d",
+    "evidence/controls/xml-pcre-20261008/fedora/undefined-complete.log.gz": "dd3509316e46cefc40e7a1d8d368833a33e26fe777a5603e716cda2d8a32fdfd",
+    "evidence/controls/xml-pcre-20261008/fedora/undefined-complete-valgrind.log.gz": "ef4c27929519a0824e7a1028162056d663875bb9dd042b673f2da939befcf6b8",
+    "evidence/controls/xml-pcre-20261008/fedora/xml.qtest.tests.log.gz": "6e88d6a12b1f8b474c9c9735aaef09b62976ecc24b031d07a36958dab110d129",
+    "evidence/controls/xml-pcre-20261008/fedora/xml.qtest.valgrind.log.gz": "73ad3dd76715e94fc59c29160bd78cbcf6ba362bc84191519149db8f8e3c9027",
+    "evidence/controls/xml-pcre-20261008/fedora/xml.qtest.trace.log.gz": "4fc2ef546354e878c31fb2704c2a2f0c5b7891837ae3fd6c5ee1ed16ee2489b9",
+    "evidence/controls/xml-pcre-20261008/fedora/xml-literal.qtest.tests.log.gz": "dbaefca3dd4cbe44b204d6c32c3e953abf7c33d8b63bceace69f2adb8be59220",
+    "evidence/controls/xml-pcre-20261008/fedora/xml-literal.qtest.valgrind.log.gz": "37ba36186dafa111b38d90b453cc55503e2136d481fad3fa4cc7d3de14d68391",
+    "evidence/controls/xml-pcre-20261008/fedora/xml-literal.qtest.trace.log.gz": "65e3e83bf141909eadd65aef03afa4e2429f69164dde2de1cd2f480476984768",
+    "evidence/controls/xml-pcre-20261008/leap/command.json": "27b5d1bb1fa9805af1d05ba641c94f0d7583be55e7b2ff98a9d51eb84c62fe56",
+    "evidence/controls/xml-pcre-20261008/leap/run.log.gz": "14e26eb38a34a0024a08d5382eec1f41a15fd901b2719f0562be0b63edc38731",
+    "evidence/controls/xml-pcre-20261008/leap/defined-valgrind.log.gz": "eaa4b69218304b778ec7f863b5ce34e7a01bf3daed2dd7f1dd47ad6a1f18a847",
+    "evidence/controls/xml-pcre-20261008/leap/undefined-complete.log.gz": "dd3509316e46cefc40e7a1d8d368833a33e26fe777a5603e716cda2d8a32fdfd",
+    "evidence/controls/xml-pcre-20261008/leap/undefined-complete-valgrind.log.gz": "6e7a268bd6d1973f0c3f01424360826cae86e2567734a93f6e817e34bb15a86f",
+    "evidence/controls/xml-pcre-20261008/leap/xml.qtest.tests.log.gz": "75fdefa7c8f85933cae854934c294c4fce6ba7cff46ec732b33e552d063eceda",
+    "evidence/controls/xml-pcre-20261008/leap/xml.qtest.valgrind.log.gz": "e5c0f63081eced4091cb4a01e3fce4567a1b2081702ae36d25b86f130b587f88",
+    "evidence/controls/xml-pcre-20261008/leap/xml.qtest.trace.log.gz": "bfeb1cd7c9e8bbf75deaac1f5ffa6d225c3ab9a485e5bbc0f4c63dc7da6ac50c",
+    "evidence/controls/xml-pcre-20261008/leap/xml-literal.qtest.tests.log.gz": "dbaefca3dd4cbe44b204d6c32c3e953abf7c33d8b63bceace69f2adb8be59220",
+    "evidence/controls/xml-pcre-20261008/leap/xml-literal.qtest.valgrind.log.gz": "703b420404c7e2e6ea2f626ee88b7d1a4ddda5476db44f9a34d9b1eb0c601894",
+    "evidence/controls/xml-pcre-20261008/leap/xml-literal.qtest.trace.log.gz": "4c56463b1892f99c6bf6c796cc49743b3c70fd4e95a3bb83eaf23727a1e8c80b",
+    "evidence/controls/xml-pcre-20261008/el10/command.json": "03dc1f6816edb0bac0c88e1b02ed3eebe7ade0edd2bdeabf7cd233a83d42d517",
+    "evidence/controls/xml-pcre-20261008/el10/run.log.gz": "14e26eb38a34a0024a08d5382eec1f41a15fd901b2719f0562be0b63edc38731",
+    "evidence/controls/xml-pcre-20261008/el10/defined-valgrind.log.gz": "48bf9111829d54aa3526d7e0bdaa2c116ad03c3454d7f17b65d54d28cda76021",
+    "evidence/controls/xml-pcre-20261008/el10/undefined-complete.log.gz": "dd3509316e46cefc40e7a1d8d368833a33e26fe777a5603e716cda2d8a32fdfd",
+    "evidence/controls/xml-pcre-20261008/el10/undefined-complete-valgrind.log.gz": "60a7b929b1890c3b28b0dde36049f8d2c8d000fb9cd0fac3f5fb9e9d9699e161",
+    "evidence/controls/xml-pcre-20261008/el10/xml.qtest.tests.log.gz": "6e88d6a12b1f8b474c9c9735aaef09b62976ecc24b031d07a36958dab110d129",
+    "evidence/controls/xml-pcre-20261008/el10/xml.qtest.valgrind.log.gz": "f011ee58b52254c92a736563c3c0749f3840be4fd4215280c81f6b3f6e9d2e77",
+    "evidence/controls/xml-pcre-20261008/el10/xml.qtest.trace.log.gz": "5aa091cb1259889f59105c677842072ed4b73ca2912ea5e5e9f954f9c97ca37e",
+    "evidence/controls/xml-pcre-20261008/el10/xml-literal.qtest.tests.log.gz": "dbaefca3dd4cbe44b204d6c32c3e953abf7c33d8b63bceace69f2adb8be59220",
+    "evidence/controls/xml-pcre-20261008/el10/xml-literal.qtest.valgrind.log.gz": "35ec5b42c0e31c81905961fdb8b9d7cdf6a959a0dee115d4b20d7fe2218d415f",
+    "evidence/controls/xml-pcre-20261008/el10/xml-literal.qtest.trace.log.gz": "93893bc1eb6ed505d05e1f0861de3b4b4c1ae4136abdcd7f8b31f408143fcd27"
+  }
+}

@@ -1,0 +1,52 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Wait for the leader to process the real remote shutdown before testing offline selection.
+--- a/server/jetstream_cluster_1_test.go
++++ b/server/jetstream_cluster_1_test.go
+@@ -10446,7 +10446,47 @@
+ 	meta := cc.meta
+ 	require_NotNil(t, meta)
+ 	rsid := meta.ID()
++	// Shutdown completion on rs does not mean its event has run on the leader.
++	// Replace the subscription through the ordinary subscription APIs, retaining
++	// the exact production callback and signalling only after it has completed.
++	shutdownSubject := fmt.Sprintf(shutdownEventSubj, "*")
++	targetSubject := fmt.Sprintf(shutdownEventSubj, rs.ID())
++	ml.mu.RLock()
++	sysc := ml.sys.client
++	ml.mu.RUnlock()
++	var original *subscription
++	sysc.mu.Lock()
++	for _, sub := range sysc.subs {
++		if string(sub.subject) == shutdownSubject {
++			original = sub
++			break
++		}
++	}
++	sysc.mu.Unlock()
++	require_NotNil(t, original)
++	processed := make(chan struct{}, 1)
++	_, subscribeErr := ml.sysSubscribe(shutdownSubject, ml.noInlineCallback(
++		func(sub *subscription, client *client, acc *Account, subject, reply string, hdr, msg []byte) {
++			ml.remoteServerShutdown(sub, client, acc, subject, reply, hdr, msg)
++			if subject == targetSubject {
++				select {
++				case processed <- struct{}{}:
++				default:
++				}
++			}
++		}))
++	require_NoError(t, subscribeErr)
++	ml.sysUnsubscribe(original)
+ 	rs.Shutdown()
++	timer := time.NewTimer(5 * time.Second)
++	defer timer.Stop()
++	select {
++	case <-processed:
++	case <-timer.C:
++		t.Fatal("leader did not process the remote shutdown event")
++	}
++	info, ok := ml.nodeToInfo.Load(rsid)
++	require_True(t, ok && info.(nodeInfo).offline)
+ 
+ 	cfg := &StreamConfig{Storage: FileStorage, Replicas: 3}
+ 	js = ml.getJetStream()

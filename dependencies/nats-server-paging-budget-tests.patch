@@ -1,0 +1,102 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Keep direct-get page and transport byte limits separate.
+# Upstream default-budget edge case accepted by the user on 2026-10-04.
+--- a/server/jetstream_test.go
++++ b/server/jetstream_test.go
+@@ -17669,7 +17669,13 @@
+ }
+ 
+ func TestJetStreamDirectGetMultiPaging(t *testing.T) {
+-	s := RunBasicJetStreamServer(t)
++	// The direct-get API byte budget is a soft stored-message limit; the
++	// transport pending limit additionally counts generated headers/framing.
++	const pageBytes = 64 * 1024 * 1024
++	opts := DefaultTestOptions
++	opts.Port, opts.JetStream, opts.StoreDir = -1, true, t.TempDir()
++	opts.MaxPending = 2 * pageBytes
++	s := RunServer(&opts)
+ 	defer s.Shutdown()
+ 
+ 	nc, js := jsClientConnect(t, s)
+@@ -17688,21 +17694,38 @@
+ 
+ 	// Add in messages
+ 	data, sent := bytes.Repeat([]byte("Z"), 512*1024), 500
++	futures := make([]nats.PubAckFuture, 0, sent)
+ 	for i := 1; i <= sent; i++ {
+-		js.PublishAsync(fmt.Sprintf("foo.%d", i), data)
++		future, err := js.PublishAsync(fmt.Sprintf("foo.%d", i), data)
++		require_NoError(t, err)
++		futures = append(futures, future)
+ 	}
+ 	select {
+ 	case <-js.PublishAsyncComplete():
+ 	case <-time.After(5 * time.Second):
+ 		t.Fatalf("Did not receive completion signal")
+ 	}
+-	// Wait for all replicas to be correct.
+-	time.Sleep(time.Second)
++	// Completion alone also fires after failed publications; inspect every ACK.
++	for i, future := range futures {
++		select {
++		case ack := <-future.Ok():
++			require_Equal(t, ack.Stream, "TEST")
++			require_Equal(t, ack.Sequence, uint64(i+1))
++		case err := <-future.Err():
++			t.Fatalf("Publish %d failed: %v", i+1, err)
++		default:
++			t.Fatalf("Publish %d completed without a result", i+1)
++		}
++	}
++	info, err := js.StreamInfo("TEST")
++	require_NoError(t, err)
++	require_Equal(t, info.State.Msgs, uint64(sent))
+ 
+ 	// Direct subjects.
+ 	sendRequest := func(mreq *JSApiMsgGetRequest) *nats.Subscription {
+ 		t.Helper()
+-		req, _ := json.Marshal(mreq)
++		req, err := json.Marshal(mreq)
++		require_NoError(t, err)
+ 		// We will get multiple responses so can't do normal request.
+ 		reply := nats.NewInbox()
+ 		sub, err := nc.SubscribeSync(reply)
+@@ -17717,13 +17740,15 @@
+ 
+ 	processPartial := func(expected int) {
+ 		t.Helper()
+-		sub := sendRequest(&JSApiMsgGetRequest{Seq: uint64(start), Batch: b, MultiLastFor: []string{"foo.*"}})
+-		checkSubsPending(t, sub, expected)
++		sub := sendRequest(&JSApiMsgGetRequest{Seq: uint64(start), Batch: b, MaxBytes: pageBytes, MultiLastFor: []string{"foo.*"}})
++		defer sub.Unsubscribe()
++		deadline := time.Now().Add(10 * time.Second)
+ 		// Check partial.
+ 		// We should receive seqs seq-(seq+bsz-1)
+ 		for ; seq < start+(expected-1); seq++ {
+-			msg, err := sub.NextMsg(10 * time.Millisecond)
++			msg, err := sub.NextMsg(time.Until(deadline))
+ 			require_NoError(t, err)
++			require_True(t, bytes.Equal(msg.Data, data))
+ 			// Make sure sequence is correct.
+ 			require_Equal(t, strconv.Itoa(int(seq)), msg.Header.Get(JSSequence))
+ 			// Check we have NumPending and it's correct.
+@@ -17733,7 +17758,7 @@
+ 			require_Equal(t, strconv.Itoa(np), msg.Header.Get(JSNumPending))
+ 		}
+ 		// Now check EOB
+-		msg, err := sub.NextMsg(10 * time.Millisecond)
++		msg, err := sub.NextMsg(time.Until(deadline))
+ 		require_NoError(t, err)
+ 		// We mark status as 204 - No Content
+ 		require_Equal(t, msg.Header.Get("Status"), "204")
+@@ -17745,6 +17770,10 @@
+ 		require_Equal(t, strconv.Itoa(seq-1), msg.Header.Get(JSLastSequence))
+ 		// Check we have UpToSequence and it's correct.
+ 		require_Equal(t, strconv.Itoa(sent), msg.Header.Get(JSUpToSequence))
++		dropped, err := sub.Dropped()
++		require_NoError(t, err)
++		require_Equal(t, dropped, 0)
++		require_Equal(t, s.NumSlowConsumers(), int64(0))
+ 		// Update start
+ 		start = seq
+ 	}

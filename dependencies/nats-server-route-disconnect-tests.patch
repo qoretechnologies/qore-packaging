@@ -1,0 +1,43 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Complete server-side subscription removal before exercising route bounce.
+--- a/test/new_routes_test.go
++++ b/test/new_routes_test.go
+@@ -1573,11 +1573,15 @@
+ 	urlA := fmt.Sprintf("nats://%s:%d/", optsA.Host, optsA.Port)
+ 	urlB := fmt.Sprintf("nats://%s:%d/", optsB.Host, optsB.Port)
+ 
+-	ncA, err := nats.Connect(urlA)
++	ncA, err := nats.Connect(urlA, nats.NoReconnect())
+ 	if err != nil {
+ 		t.Fatalf("Failed to create connection for ncA: %v\n", err)
+ 	}
+ 	defer ncA.Close()
++	clientID, err := ncA.GetClientID()
++	if err != nil {
++		t.Fatalf("Get A client ID: %v", err)
++	}
+ 
+ 	ncB, err := nats.Connect(urlB)
+ 	if err != nil {
+@@ -1603,12 +1607,19 @@
+ 	// Send all requests from B
+ 	numAnswers := 0
+ 	for i := 0; i < 500; i++ {
+-		if _, err := ncB.Request("foo.request", []byte("Help Me"), time.Second); err != nil {
++		if reply, err := ncB.Request("foo.request", []byte("Help Me"), time.Second); err != nil {
+ 			t.Fatalf("Received an error on Request test [%d]: %s", i, err)
++		} else if string(reply.Data) != string(response) {
++			t.Fatalf("Wrong response at %d: %q", i, reply.Data)
+ 		}
+ 		numAnswers++
+-		// After we have sent 20 close the ncA client.
++		// Remove A's queue subscriptions before exercising the no-subscriber
++		// route bounce. A client-side Close returns before A processes EOF;
++		// an in-flight message may then be delivered to the disappearing client.
+ 		if i == 20 {
++			if err := srvA.DisconnectClientByID(clientID); err != nil {
++				t.Fatalf("Disconnect A client: %v", err)
++			}
+ 			ncA.Close()
+ 		}
+ 	}

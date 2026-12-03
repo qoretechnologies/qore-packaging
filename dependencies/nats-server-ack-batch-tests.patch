@@ -1,0 +1,37 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe consumer NAK completion and stream route interest before assertions.
+--- a/server/jetstream_test.go
++++ b/server/jetstream_test.go
+@@ -2407,8 +2407,10 @@
+ 			// Grab #6
+ 			m := getMsg(6, 6)
+ 			// NAK this one and make sure its processed.
+-			m.Respond(AckNak)
+-			nc.Flush()
++			// PONG only orders protocol parsing, not the consumer's ack worker.
++			// Its explicit reply is sent after processNak queues the redelivery.
++			_, err = nc.Request(m.Reply, AckNak, time.Second)
++			require_NoError(t, err)
+ 
+ 			// When we request again should be store sequence 6 again.
+ 			getMsg(6, 7)
+--- a/server/jetstream_batching_test.go
++++ b/server/jetstream_batching_test.go
+@@ -255,6 +255,8 @@
+ 			AllowAtomicPublish: true,
+ 		})
+ 		require_NoError(t, err)
++
++		awaitStreamRouteInterest(t, c, nc, "TEST")
+ 
+ 		// A batch that immediately commits through EOB is an error.
+ 		m := nats.NewMsg("foo")
+@@ -4449,6 +4451,8 @@
+ 		})
+ 		require_NoError(t, err)
+ 
++		awaitStreamRouteInterest(t, c, nc, "TEST")
++
+ 		inbox := nats.NewInbox()
+ 		sub, err := nc.SubscribeSync(fmt.Sprintf("%s.>", inbox))
+ 		require_NoError(t, err)

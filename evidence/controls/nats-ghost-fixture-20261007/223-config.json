@@ -1,0 +1,78 @@
+{
+  "source": "work/nats-prepared-40/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "name": "fedora-nats-ghost-health-223-race",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ghost-health-223/jetstream_helpers_test.go": "server/jetstream_helpers_test.go",
+        "work/nats-ghost-health-223/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go"
+      },
+      "race": true,
+      "count": 10,
+      "pattern": "^TestRPMGhost"
+    },
+    {
+      "name": "fedora-nats-ghost-health-223-integration",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ghost-health-223/jetstream_helpers_test.go": "server/jetstream_helpers_test.go",
+        "work/nats-ghost-health-223/norace_1_test.go": "server/norace_1_test.go"
+      },
+      "race": false,
+      "count": 3,
+      "pattern": "^TestNoRaceJetStreamClusterGhostConsumers$"
+    },
+    {
+      "name": "leap-nats-ghost-health-223-race",
+      "target": "leap",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ghost-health-223/jetstream_helpers_test.go": "server/jetstream_helpers_test.go",
+        "work/nats-ghost-health-223/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go"
+      },
+      "race": true,
+      "count": 10,
+      "pattern": "^TestRPMGhost"
+    },
+    {
+      "name": "leap-nats-ghost-health-223-integration",
+      "target": "leap",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ghost-health-223/jetstream_helpers_test.go": "server/jetstream_helpers_test.go",
+        "work/nats-ghost-health-223/norace_1_test.go": "server/norace_1_test.go"
+      },
+      "race": false,
+      "count": 3,
+      "pattern": "^TestNoRaceJetStreamClusterGhostConsumers$"
+    },
+    {
+      "name": "el10-nats-ghost-health-223-race",
+      "target": "el10",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ghost-health-223/jetstream_helpers_test.go": "server/jetstream_helpers_test.go",
+        "work/nats-ghost-health-223/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go"
+      },
+      "race": true,
+      "count": 10,
+      "pattern": "^TestRPMGhost"
+    },
+    {
+      "name": "el10-nats-ghost-health-223-integration",
+      "target": "el10",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ghost-health-223/jetstream_helpers_test.go": "server/jetstream_helpers_test.go",
+        "work/nats-ghost-health-223/norace_1_test.go": "server/norace_1_test.go"
+      },
+      "race": false,
+      "count": 3,
+      "pattern": "^TestNoRaceJetStreamClusterGhostConsumers$"
+    }
+  ]
+}

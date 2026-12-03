@@ -1,0 +1,100 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Preserve CONNECT tunnel bytes buffered with HTTP response headers; retain error cleanup.
+--- a/server/leafnode.go
++++ b/server/leafnode.go
+@@ -648,7 +648,13 @@
+ 		return nil, fmt.Errorf("failed to write CONNECT request: %v", err)
+ 	}
+ 
+-	resp, err := http.ReadResponse(bufio.NewReader(conn), req)
++	return readHTTPProxyResponse(conn, req)
++}
++
++// readHTTPProxyResponse preserves tunnel bytes read alongside the CONNECT headers.
++func readHTTPProxyResponse(conn net.Conn, req *http.Request) (net.Conn, error) {
++	reader := bufio.NewReader(conn)
++	resp, err := http.ReadResponse(reader, req)
+ 	if err != nil {
+ 		conn.Close()
+ 		return nil, fmt.Errorf("failed to read proxy response: %v", err)
+@@ -660,8 +666,8 @@
+ 		return nil, fmt.Errorf("proxy CONNECT failed: %s", resp.Status)
+ 	}
+ 
+-	// Close the response body
+-	resp.Body.Close()
++	// A successful CONNECT switches protocols; it has no HTTP response body.
++	// Closing a body inferred from response headers could consume tunnel bytes.
+ 
+ 	// Clear the deadline now that we've finished the proxy handshake
+ 	if err := conn.SetDeadline(time.Time{}); err != nil {
+@@ -669,6 +675,10 @@
+ 		return nil, fmt.Errorf("failed to clear deadline: %v", err)
+ 	}
+ 
++	if reader.Buffered() > 0 {
++		buffered, _ := reader.Peek(reader.Buffered())
++		return &tlsMixConn{Conn: conn, pre: bytes.NewBuffer(buffered)}, nil
++	}
+ 	return conn, nil
+ }
+ 
+--- a/server/leafnode_proxy_test.go
++++ b/server/leafnode_proxy_test.go
+@@ -16,7 +16,9 @@
+ import (
+ 	"errors"
+ 	"fmt"
++	"io"
+ 	"net"
++	"net/http"
+ 	"net/url"
+ 	"strings"
+ 	"testing"
+@@ -927,3 +929,46 @@
+ 		})
+ 	}
+ }
++
++// TestHTTPProxyBufferedTunnel forces response and initial tunnel data into the
++// same read, independent of TCP packet timing. Large and short reads exercise
++// the transition from buffered data back to the underlying connection.
++func TestHTTPProxyBufferedTunnel(t *testing.T) {
++	for _, size := range []int{0, 1, 32, 8192} {
++		for _, header := range []string{"", "Content-Length: 19\r\n"} {
++			t.Run(fmt.Sprintf("bytes=%d/content-length=%v", size, header != ""), func(t *testing.T) {
++				payload := strings.Repeat("x", size)
++				raw := newMockConn([]byte("HTTP/1.1 200 Connection established\r\n" + header + "\r\n" + payload))
++				conn, err := readHTTPProxyResponse(raw, &http.Request{Method: http.MethodConnect})
++				require_NoError(t, err)
++				require_False(t, raw.closed)
++				require_True(t, raw.deadline.IsZero())
++				result := make([]byte, size)
++				for offset := 0; offset < size; {
++					end := offset + 7
++					if end > size {
++						end = size
++					}
++					n, err := io.ReadFull(conn, result[offset:end])
++					require_NoError(t, err)
++					offset += n
++				}
++				require_Equal(t, string(result), payload)
++				_, err = conn.Write([]byte("PING\r\n"))
++				require_NoError(t, err)
++				require_Equal(t, raw.writeBuf.String(), "PING\r\n")
++				require_NoError(t, conn.Close())
++				require_True(t, raw.closed)
++			})
++		}
++	}
++	for _, response := range []string{"invalid\r\n\r\n", "HTTP/1.1 200", "HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\n\r\n"} {
++		t.Run(response, func(t *testing.T) {
++			raw := newMockConn([]byte(response))
++			conn, err := readHTTPProxyResponse(raw, &http.Request{Method: http.MethodConnect})
++			require_Error(t, err)
++			require_True(t, conn == nil)
++			require_True(t, raw.closed)
++		})
++	}
++}

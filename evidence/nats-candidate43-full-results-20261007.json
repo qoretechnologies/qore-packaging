@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "date": "2026-10-07",
+  "status": "All three full RPM builds failed; four distinct failures are preserved for diagnosis. The C-client handoff stopped before any build. Historical unresolved timeout/performance gates remain open.",
+  "results": {
+    "fedora": {
+      "build_exit_code": 1,
+      "terminal_results": {
+        "pass": 10129,
+        "skip": 72,
+        "fail": 1
+      },
+      "failures": [
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestInsecureSkipVerifyWarning",
+          "output": "=== RUN   TestInsecureSkipVerifyWarning\n    server_test.go:1812: failed to be ready for connections after 1s: server(listen tcp 127.0.0.1:34383: bind: address already in use)\n--- FAIL: TestInsecureSkipVerifyWarning (1.04s)\n"
+        }
+      ],
+      "artifacts": {}
+    },
+    "leap": {
+      "build_exit_code": 1,
+      "terminal_results": {
+        "pass": 10128,
+        "skip": 72,
+        "fail": 2
+      },
+      "failures": [
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestJetStreamClusterConsumerRemovalMatchesRenamedGroup",
+          "output": "=== RUN   TestJetStreamClusterConsumerRemovalMatchesRenamedGroup\n    jetstream_cluster_4_test.go:9723: require not nil, but got nil\n--- FAIL: TestJetStreamClusterConsumerRemovalMatchesRenamedGroup (0.25s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestClusteredInterestConsumerFilterEdit",
+          "output": "=== RUN   TestClusteredInterestConsumerFilterEdit\n    jetstream_cluster_4_test.go:1002: expected 1 message got 10\n--- FAIL: TestClusteredInterestConsumerFilterEdit (0.36s)\n"
+        }
+      ],
+      "artifacts": {}
+    },
+    "el10": {
+      "build_exit_code": 1,
+      "terminal_results": {
+        "pass": 10129,
+        "skip": 72,
+        "fail": 1
+      },
+      "failures": [
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestExpirationUpdate",
+          "output": "=== RUN   TestExpirationUpdate\n=== PAUSE TestExpirationUpdate\n=== CONT  TestExpirationUpdate\n    dirstore_test.go:809: require len, but got: 1 != 0\n--- FAIL: TestExpirationUpdate (6.00s)\n"
+        }
+      ],
+      "artifacts": {}
+    }
+  },
+  "files_sha256": {
+    "evidence/controls/nats-candidate43/leap-build.json": "715eb3e6d34b3a29ed6b68ff1a0564a445dc4a8ff57da4e0f57b9b8b4ba20e8b",
+    "evidence/controls/nats-candidate43/fedora-build.log.gz": "9fe22c6a8602d8e0f5a919697b2adf9593256581beb539872fbab71576436307",
+    "evidence/controls/nats-candidate43/fedora-build.json": "b29328bfce193ec254bd516249b411d7b70e08166bfb72309e7eb06fd1e935a9",
+    "evidence/controls/nats-candidate43/el10-build.json": "7b90f83055d0a09bc4127bb3bd84109208fe3a30711ce04f5f81836b1ecb273b",
+    "evidence/controls/nats-candidate43/el10-build.log.gz": "cb817a796355b49260d8bde8cb76621473de143f1d350f26d63aa2fcfd16ec50",
+    "evidence/controls/nats-candidate43/leap-build.log.gz": "663bec651fa40ba20b1bf275b352aa607b2dba8d8cb12a6f8320ad46a335e557"
+  }
+}

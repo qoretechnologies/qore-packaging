@@ -1,0 +1,80 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Synchronize fast batch fixtures on ordered account-route subscription events.
+--- a/server/jetstream_batching_test.go
++++ b/server/jetstream_batching_test.go
+@@ -3569,6 +3569,8 @@
+ 		_, err := jsStreamCreate(t, nc, cfg)
+ 		require_NoError(t, err)
+ 
++		awaitStreamRouteInterest(t, c, nc, "TEST")
++
+ 		inbox := nats.NewInbox()
+ 		sub, err := nc.SubscribeSync(fmt.Sprintf("%s.>", inbox))
+ 		require_NoError(t, err)
+@@ -4034,6 +4036,8 @@
+ 		})
+ 		require_NoError(t, err)
+ 
++		awaitStreamRouteInterest(t, c, nc, "TEST")
++
+ 		for seq := uint64(1); seq <= 3; seq++ {
+ 			m := nats.NewMsg("foo")
+ 			if seq == 1 {
+--- /dev/null
++++ b/server/rpm_route_interest_test.go
+@@ -0,0 +1,55 @@
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++package server
++
++import (
++	"testing"
++	"time"
++
++	"github.com/nats-io/nats.go"
++)
++
++// awaitStreamRouteInterest synchronizes the randomly selected publisher with
++// stream interest on its account route. Creation replies use a separate API
++// route and can arrive before the stream's subscription announcement. A fresh
++// marker subscribed on the stream leader is ordered after that announcement
++// on the same account route, including wildcard stream subscriptions.
++func awaitStreamRouteInterest(t testing.TB, c *cluster, publisher *nats.Conn, stream string) {
++	t.Helper()
++	var ingress *Server
++	for _, srv := range c.servers {
++		if srv.ID() == publisher.ConnectedServerId() {
++			ingress = srv
++			break
++		}
++	}
++	require_NotNil(t, ingress)
++	leader := c.streamLeader(globalAccountName, stream)
++	require_NotNil(t, leader)
++	if ingress == leader {
++		return
++	}
++	marker := nats.NewInbox()
++	interest := make(chan bool, 2)
++	list := ingress.GlobalAccount().sl
++	require_NoError(t, list.RegisterNotification(marker, interest))
++	defer list.ClearNotification(marker, interest)
++
++	nc, _ := jsClientConnect(t, leader)
++	defer nc.Close()
++	sub, err := nc.SubscribeSync(marker)
++	require_NoError(t, err)
++	defer sub.Unsubscribe()
++	require_NoError(t, nc.FlushTimeout(time.Second))
++	deadline := time.NewTimer(3 * time.Second)
++	defer deadline.Stop()
++	for {
++		select {
++		case ready := <-interest:
++			if ready {
++				return
++			}
++		case <-deadline.C:
++			t.Fatalf("stream %q interest did not reach server %q", stream, ingress.Name())
++		}
++	}
++}

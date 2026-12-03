@@ -1,0 +1,51 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe snapshot delivery interest and check every restored chunk.
+--- a/server/jetstream_cluster_1_test.go
++++ b/server/jetstream_cluster_1_test.go
+@@ -2905,7 +2905,8 @@
+ 	defer c.shutdown()
+ 
+ 	// Client based API
+-	nc, js := jsClientConnect(t, c.randomServer())
++	ingress := c.randomServer()
++	nc, js := jsClientConnect(t, ingress)
+ 	defer nc.Close()
+ 
+ 	// FIXME(dlc) - Do case with R=1
+@@ -2991,6 +2992,26 @@
+ 		if rresp.DeliverSubject == _EMPTY_ {
+ 			t.Fatalf("No deliver subject set on response: %+v", rresp)
+ 		}
++		// The API response and delivery interest use separate routes. Observe
++		// the delivery subject at this connection's server before sending data.
++		interest := make(chan bool, 2)
++		list := ingress.GlobalAccount().sl
++		require_NoError(t, list.RegisterNotification(rresp.DeliverSubject, interest))
++		defer list.ClearNotification(rresp.DeliverSubject, interest)
++		timer := time.NewTimer(time.Second)
++		defer timer.Stop()
++	ready:
++		for {
++			select {
++			case present := <-interest:
++				if present {
++					break ready
++				}
++			case <-timer.C:
++				t.Fatal("restore delivery interest did not reach the client server")
++			}
++		}
++
+ 		// Send our snapshot back in to restore the stream.
+ 		// Can be any size message.
+ 		var chunk [1024]byte
+@@ -2999,7 +3020,8 @@
+ 			if err != nil {
+ 				break
+ 			}
+-			nc.Request(rresp.DeliverSubject, chunk[:n], time.Second)
++			_, err = nc.Request(rresp.DeliverSubject, chunk[:n], time.Second)
++			require_NoError(t, err)
+ 		}
+ 		rmsg, err = nc.Request(rresp.DeliverSubject, nil, 2*time.Second)
+ 		if err != nil {

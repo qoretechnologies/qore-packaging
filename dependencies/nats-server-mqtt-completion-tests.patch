@@ -1,0 +1,108 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/mqtt_test.go
++++ b/server/mqtt_test.go
+@@ -9496,12 +9496,58 @@
+ 			s, o := RunServerWithConfig(conf)
+ 			defer s.Shutdown()
+ 
+-			// Connect a user on "B" to create the MQTT assets.
+-			c, r := testMQTTConnect(t, &mqttConnInfo{cleanSess: true, user: "b", pass: "x"}, "127.0.0.1", o.MQTT.Port)
+-			defer c.Close()
+-			testMQTTCheckConnAck(t, r, mqttConnAckRCConnectionAccepted, false)
+-			testMQTTDisconnect(t, c, nil)
+-			c.Close()
++			// Start both account consumers before any retained publication. Install
++			// observers using fresh subscriptions, keeping callbacks immutable.
++			applied := make(map[string]<-chan string)
++			lastApplied := make(map[string]string)
++			for _, user := range []string{"a", "b"} {
++				c, r := testMQTTConnect(t, &mqttConnInfo{cleanSess: true, user: user, pass: "x"}, "127.0.0.1", o.MQTT.Port)
++				testMQTTCheckConnAck(t, r, mqttConnAckRCConnectionAccepted, false)
++				testMQTTDisconnect(t, c, nil)
++				c.Close()
++				s.mqtt.sessmgr.mu.RLock()
++				as := s.mqtt.sessmgr.sessions[strings.ToUpper(user)]
++				s.mqtt.sessmgr.mu.RUnlock()
++				require_NotNil(t, as)
++				ic := as.jsa.c
++				var original *subscription
++				ic.mu.Lock()
++				for _, sub := range ic.subs {
++					if strings.HasPrefix(string(sub.subject), mqttSubPrefix) {
++						require_True(t, original == nil)
++						original = sub
++					}
++				}
++				ic.mu.Unlock()
++				require_NotNil(t, original)
++				events := make(chan string, 16)
++				applied[user] = events
++				require_NoError(t, ic.processUnsub(original.sid))
++				_, err := ic.processSub(original.subject, nil, original.sid,
++					func(sub *subscription, producer *client, acc *Account, subject, reply string, msg []byte) {
++						hdr, body := producer.msgParts(msg)
++						body = bytes.TrimSuffix(body, []byte("\r\n"))
++						rm, err := mqttDecodeRetainedMessage(subject, hdr, body)
++						original.icb(sub, producer, acc, subject, reply, msg)
++						if err == nil {
++							events <- string(rm.Msg)
++						}
++					}, false)
++				require_NoError(t, err)
++			}
++			awaitRetained := func(user, expected string) {
++				t.Helper()
++				deadline := time.NewTimer(2 * time.Second)
++				defer deadline.Stop()
++				for value, ok := lastApplied[user]; !ok || value != expected; value, ok = lastApplied[user] {
++					select {
++					case value := <-applied[user]:
++						lastApplied[user] = value
++					case <-deadline.C:
++						t.Fatalf("account %s did not apply retained payload %q", user, expected)
++					}
++				}
++			}
+ 
+ 			pubRetained := func(user, dest, msg string) {
+ 				t.Helper()
+@@ -9559,11 +9605,14 @@
+ 
+ 			getRetained := func(user, dest, msg string) {
+ 				t.Helper()
++				// PING/PUBACK confirm the producer, not the asynchronous retained consumer.
++				awaitRetained(user, msg)
+ 				c, r := testMQTTConnect(t, &mqttConnInfo{
+ 					cleanSess: true,
+ 					user:      user,
+ 					pass:      "x",
+ 				}, "127.0.0.1", o.MQTT.Port)
++				defer c.Close()
+ 				testMQTTCheckConnAck(t, r, mqttConnAckRCConnectionAccepted, false)
+ 				testMQTTSub(t, 1, c, r, []*mqttFilter{{filter: dest, qos: 0}}, []byte{0})
+ 				if msg == _EMPTY_ {
+@@ -9595,9 +9644,22 @@
+ 			getRetained("a", "foo/x", retainInAMsg)
+ 			getRetained("b", test.bDest, retainInAMsg)
+ 
+-			// Now publish an empty body retained message from "A". This
+-			// should remove the retained message from both "A" and "B".
++			// Sourcing does not replicate deletions, and can only copy messages
++			// still present in its origin. Pause A's local retained consumer so
++			// it cannot delete the empty marker before the source copies it.
++			ncA, jsA := jsClientConnect(t, s, nats.UserInfo("a", "x"))
++			defer ncA.Close()
++			var retainedConsumers []string
++			for name := range jsA.ConsumerNames(mqttRetainedMsgsStreamName) {
++				retainedConsumers = append(retainedConsumers, name)
++			}
++			require_Equal(t, len(retainedConsumers), 1)
++			pauseUntil := time.Now().Add(time.Minute)
++			require_True(t, jsTestPause_PauseConsumer(t, ncA, mqttRetainedMsgsStreamName, retainedConsumers[0], pauseUntil).Equal(pauseUntil))
+ 			pubRetained("a", "foo/x", _EMPTY_)
++			awaitRetained("b", _EMPTY_)
++			require_True(t, jsTestPause_PauseConsumer(t, ncA, mqttRetainedMsgsStreamName, retainedConsumers[0], time.Time{}).IsZero())
++			awaitRetained("a", _EMPTY_)
+ 
+ 			// We will check that the message gets removed from the stream.
+ 			checkFor(t, 2*time.Second, 15*time.Millisecond, func() error {

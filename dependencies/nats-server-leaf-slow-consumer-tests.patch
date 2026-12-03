@@ -1,0 +1,134 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe registration and expected TCP closure without sleeps or polling.
+--- a/server/leafnode_test.go
++++ b/server/leafnode_test.go
+@@ -20,6 +20,7 @@
+ 	"context"
+ 	"crypto/tls"
+ 	"encoding/json"
++	"errors"
+ 	"fmt"
+ 	"io"
+ 	"math/rand/v2"
+@@ -32,6 +33,7 @@
+ 	"strings"
+ 	"sync"
+ 	"sync/atomic"
++	"syscall"
+ 	"testing"
+ 	"time"
+ 
+@@ -9346,57 +9348,62 @@
+ }
+ 
+ func TestLeafNodeSlowConsumer(t *testing.T) {
+-	ao := DefaultOptions()
+-	ao.LeafNode.Host = "127.0.0.1"
+-	ao.LeafNode.Port = -1
+-	ao.WriteDeadline = 1 * time.Millisecond
+-	a := RunServer(ao)
+-	defer a.Shutdown()
+-
+-	c, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", ao.LeafNode.Port))
+-	if err != nil {
+-		t.Fatalf("Error connecting: %v", err)
+-	}
+-	time.Sleep(5 * time.Millisecond)
+-	a.mu.Lock()
+-	checkFor(t, 2*time.Second, 15*time.Millisecond, func() error {
+-		a.grMu.Lock()
+-		defer a.grMu.Unlock()
+-		for _, cli := range a.grTmpClients {
+-			cli.out.wdl = time.Nanosecond
+-			return nil
+-		}
+-		return nil
+-	})
+-	a.mu.Unlock()
+-
+-	// Only leafnode slow consumers that made it past connect are tracked
+-	// in the slow consumers counter.
+-	if _, err := c.Write([]byte("CONNECT {}\r\n")); err != nil {
+-		t.Fatalf("Error writing connect: %v", err)
+-	}
+-	// Read info
+-	br := bufio.NewReader(c)
+-	br.ReadLine()
+-	for i := 0; i < 10; i++ {
+-		if _, err := c.Write([]byte("PING\r\n")); err != nil {
+-			t.Fatalf("Unexpected error writing PING: %v", err)
+-		}
+-	}
+-	defer c.Close()
+-	timeout := time.Now().Add(time.Second)
+-	var (
+-		got      uint64
+-		expected uint64 = 1
+-	)
+-	for time.Now().Before(timeout) {
+-		got = a.NumSlowConsumersLeafs()
+-		if got == expected {
+-			return
+-		}
+-		time.Sleep(1 * time.Millisecond)
+-	}
+-	t.Fatalf("Timed out waiting for slow consumer leafnodes, got: %v, expected: %v", got, expected)
++	for _, connected := range []bool{false, true} {
++		t.Run(fmt.Sprintf("connected=%t", connected), func(t *testing.T) {
++			ao := DefaultOptions()
++			ao.LeafNode.Host = "127.0.0.1"
++			ao.LeafNode.Port = -1
++			a := RunServer(ao)
++			defer a.Shutdown()
++			// Accept a real TCP pair explicitly so createLeafNode returning is
++			// the registration event even before CONNECT is sent.
++			listener, err := net.Listen("tcp", "127.0.0.1:0")
++			require_NoError(t, err)
++			defer listener.Close()
++			c, err := net.Dial("tcp", listener.Addr().String())
++			require_NoError(t, err)
++			defer c.Close()
++			require_NoError(t, c.SetDeadline(time.Now().Add(2*time.Second)))
++			peer, err := listener.Accept()
++			require_NoError(t, err)
++			defer peer.Close()
++			cli := a.createLeafNode(peer, nil, nil, nil)
++			require_NotNil(t, cli)
++			br := bufio.NewReader(c)
++			info, err := br.ReadString('\n')
++			require_NoError(t, err)
++			require_True(t, strings.HasPrefix(info, "INFO "))
++			if connected {
++				_, err = c.Write([]byte("CONNECT {}\r\nPING\r\n"))
++				require_NoError(t, err)
++				for {
++					line, err := br.ReadString('\n')
++					require_NoError(t, err)
++					if line == "PONG\r\n" {
++						break
++					}
++					require_True(t, strings.HasPrefix(line, "INFO ") || strings.HasPrefix(line, "LS"))
++				}
++			}
++			require_Equal(t, a.NumSlowConsumersLeafs(), 0)
++			cli.mu.Lock()
++			// An expired write deadline guarantees the next actual socket
++			// write times out, independent of scheduler/clock resolution.
++			cli.out.wdl = -time.Second
++			cli.queueOutbound([]byte("PING\r\n"))
++			cli.flushSignal()
++			cli.mu.Unlock()
++			// EOF/reset is the expected result. Do not send more PINGs after
++			// the server has already closed this intentionally slow leaf.
++			_, err = io.Copy(io.Discard, br)
++			require_True(t, err == nil || errors.Is(err, syscall.ECONNRESET))
++			expected := uint64(0)
++			if connected {
++				expected = 1
++			}
++			require_Equal(t, a.NumSlowConsumersLeafs(), expected)
++		})
++	}
+ }
+ 
+ // https://github.com/nats-io/nats-server/issues/4367

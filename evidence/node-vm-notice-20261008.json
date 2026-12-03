@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "date": "2026-10-08",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Standalone qualified control; user exception requested before accepting the retained notice.",
+  "diagnostic": "ExperimentalWarning: VM Modules is an experimental feature and might change at any time",
+  "root_cause": "The upstream native EnvironmentTest explicitly enables experimental VM modules. Constructing a VM Module deliberately invokes the experimental API notice in lib/internal/vm/module.js.",
+  "coverage": {
+    "normal_module_lifetimes": [
+      2,
+      20000
+    ],
+    "assertions": [
+      6,
+      50001
+    ],
+    "warning_count_each": 1,
+    "checks": "Reject invalid syntax, link imports, validate link/evaluation states and verify exported values. The same notice occurs independently of Qore and does not grow with module count."
+  },
+  "proposal": "Retain only the exact VM Modules experimental API notice as an expected Node qualification diagnostic. Keep the API, flags, logging and tests unchanged; no suppression.",
+  "approval": {
+    "status": "pending",
+    "source": "User-supplied AGENTS.md requires tests to pass without warnings or errors."
+  },
+  "limits": [
+    "This is a JavaScript functional/diagnostic control; no new C++ code or memory-allocation exception is proposed.",
+    "The earlier stripTypeScriptTypes notice approval names a different API and is not treated as authorization for this scope.",
+    "Native ARM and full final build-diagnostic qualification remain required."
+  ],
+  "files_sha256": {
+    "evidence/controls/node-vm-notice-20261008/1.stderr": "da7ba853efaa9bf52c1d8b962afefcbe8e5e94bf169bb91598cefd44d877d408",
+    "evidence/controls/node-vm-notice-20261008/1.stdout": "a77d6f6750e7947c18cd28510bc974a158e906cc47422ea1198f7f7c5047ba47",
+    "evidence/controls/node-vm-notice-20261008/10000.stderr": "da7ba853efaa9bf52c1d8b962afefcbe8e5e94bf169bb91598cefd44d877d408",
+    "evidence/controls/node-vm-notice-20261008/10000.stdout": "aa55004d05ea06c8d4059992cc2e88df935e7cbaffba4e59d3a51158a651450a",
+    "evidence/controls/node-vm-notice-20261008/check-node-vm-notice-20261008.py": "4d6b2e33f15489a2f707063b3ee3c806e361020f590ba34fd6ad6385cac6b252",
+    "evidence/controls/node-vm-notice-20261008/node-vm-notice-control-20261008.js": "ba8c515cccafb2b9f7c0755d8a0a1dd2d0b0d30af231b956ff7d9e4444117b85",
+    "evidence/controls/node-vm-notice-20261008/source-review.json": "9cf04e500b550852d3a38478b50655bdfb71823abb1452dcc732c3768450003c",
+    "evidence/controls/node-vm-notice-20261008/status.json": "80ee1e73729aaf779071bc1ce421fce0f2a4c58f1e46cb1c3977bd711112c496"
+  }
+}

@@ -1,0 +1,118 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join server-side client removal before changing pinned-account policy.
+--- a/server/jwt_test.go
++++ b/server/jwt_test.go
+@@ -6591,9 +6591,19 @@
+ 
+ 	connectPass := func(keys ...nkeys.KeyPair) {
+ 		for _, kp := range keys {
+-			nc, err := nats.Connect(srv.ClientURL(), createUserCreds(t, srv, kp))
++			nc, err := nats.Connect(srv.ClientURL(), createUserCreds(t, srv, kp), nats.NoReconnect())
+ 			require_NoError(t, err)
+ 			defer nc.Close()
++			// Client Close does not join the server's EOF cleanup. Complete
++			// server removal before reloading pinned accounts, otherwise that
++			// old connection is correctly counted as a reload rejection.
++			cid, err := nc.GetClientID()
++			require_NoError(t, err)
++			client := srv.getClient(cid)
++			require_NotNil(t, client)
++			client.closeConnection(ClientClosed)
++			nc.Close()
++			require_True(t, srv.getClient(cid) == nil)
+ 		}
+ 	}
+ 	var pinnedFail uint64
+@@ -6603,7 +6613,7 @@
+ 		require_Contains(t, err.Error(), "Authorization Violation")
+ 		v, err := srv.Varz(&VarzOptions{})
+ 		require_NoError(t, err)
+-		require_True(t, pinnedFail+1 == v.PinnedAccountFail)
++		require_Equal(t, v.PinnedAccountFail, pinnedFail+1)
+ 		pinnedFail = v.PinnedAccountFail
+ 	}
+ 
+@@ -6620,6 +6630,83 @@
+ 	reloadUpdateConfig(t, srv, conf, fmt.Sprintf(cfgFmt, pubs[2], pubs[3]))
+ 	connectPass(kps[0], kps[2], kps[3]) // make sure user from accounts listed and system account (index 0) work
+ 	connectFail(kps[1])                 // make sure the other user does not work
++}
++
++func TestJWTOperatorPinnedAccountReloadCountsActiveClient(t *testing.T) {
++	kps, pubs, jwts := [4]nkeys.KeyPair{}, [4]string{}, [4]string{}
++	for i := 0; i < 4; i++ {
++		kps[i], pubs[i] = createKey(t)
++		jwts[i] = encodeClaim(t, jwt.NewAccountClaims(pubs[i]), pubs[i])
++	}
++	// create system account user credentials, index 0 is handled as system account
++	newUser(t, kps[0])
++
++	cfgCommon := fmt.Sprintf(`
++		listen: 127.0.0.1:-1
++		operator: %s
++		system_account: %s
++		resolver: MEM
++		resolver_preload: {
++			%s:%s
++			%s:%s
++			%s:%s
++			%s:%s
++		}`, ojwt, pubs[0], pubs[0], jwts[0], pubs[1], jwts[1], pubs[2], jwts[2], pubs[3], jwts[3])
++	cfgFmt := cfgCommon + `
++		resolver_pinned_accounts: [%s, %s]
++	`
++	conf := createConfFile(t, []byte(fmt.Sprintf(cfgFmt, pubs[1], pubs[2])))
++	srv, _ := RunServerWithConfig(conf)
++	defer srv.Shutdown()
++
++	closed := make(chan struct{})
++	authErrors := make(chan error, 1)
++	nc, err := nats.Connect(srv.ClientURL(), createUserCreds(t, srv, kps[1]),
++		nats.NoReconnect(), nats.ClosedHandler(func(*nats.Conn) { close(closed) }),
++		nats.ErrorHandler(func(_ *nats.Conn, _ *nats.Subscription, err error) { authErrors <- err }))
++	require_NoError(t, err)
++	defer nc.Close()
++	cid, err := nc.GetClientID()
++	require_NoError(t, err)
++	require_NotNil(t, srv.getClient(cid))
++	before, err := srv.Varz(&VarzOptions{})
++	require_NoError(t, err)
++	require_Equal(t, before.PinnedAccountFail, uint64(0))
++	reloadUpdateConfig(t, srv, conf, fmt.Sprintf(cfgFmt, pubs[2], pubs[3]))
++	after, err := srv.Varz(&VarzOptions{})
++	require_NoError(t, err)
++	require_Equal(t, after.PinnedAccountFail, uint64(1))
++	deadline := time.NewTimer(time.Second)
++	defer deadline.Stop()
++	select {
++	case <-closed:
++	case <-deadline.C:
++		t.Fatal("unpinned active client was not disconnected")
++	}
++	// Authentication is reported through the async error callback; LastError
++	// can already hold the following socket EOF by the time Close completes.
++	select {
++	case authErr := <-authErrors:
++		require_Error(t, authErr, nats.ErrAuthorization)
++	case <-deadline.C:
++		t.Fatal("missing pinned-account authorization callback")
++	}
++	require_True(t, srv.getClient(cid) == nil)
++	// Repeating the reload cannot count the removed client again.
++	reloadUpdateConfig(t, srv, conf, fmt.Sprintf(cfgFmt, pubs[2], pubs[3]))
++	after, err = srv.Varz(&VarzOptions{})
++	require_NoError(t, err)
++	require_Equal(t, after.PinnedAccountFail, uint64(1))
++	// A fresh unauthorized connection has its own independent failure count.
++	denied, err := nats.Connect(srv.ClientURL(), createUserCreds(t, srv, kps[1]), nats.NoReconnect())
++	if denied != nil {
++		denied.Close()
++	}
++	require_Error(t, err)
++	require_Equal(t, err.Error(), "nats: Authorization Violation")
++	after, err = srv.Varz(&VarzOptions{})
++	require_NoError(t, err)
++	require_Equal(t, after.PinnedAccountFail, uint64(2))
+ }
+ 
+ func TestJWTNoSystemAccountButNatsResolver(t *testing.T) {

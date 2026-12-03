@@ -1,0 +1,131 @@
+{
+  "source": "work/nats-prepared-24/nats-server-2.15.0",
+  "cases": [
+    {
+      "target": "fedora",
+      "name": "fedora-nats-combined-142-server",
+      "count": 3,
+      "race": true,
+      "pattern": "^Test(JetStreamConsumer(SignalCompletion|InfoNumPending|PullNoWaitBatchLargerThanPending)|JetStreamCluster(ConsumerPauseResumeViaEndpoint|KeyValueDesyncAfterHardKill|ConsumerMaxDeliveryNumAckPendingBug|CreateResponseAdvisoriesHaveSubject)|MsgTrace(WithRoutes|ResponsesServiceImport)|MQTT(RetainedNoMsgBodyCorruption|RetainedObserverCompletion|RetainedPingIsNotConsumerCompletion|TransferSessionStreamsToMuxed))$",
+      "package": "./server",
+      "writable_copy": false,
+      "sublist": "work/nats-prepared-24/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-combined-142/server/jetstream_consumer_test.go": "server/jetstream_consumer_test.go",
+        "work/nats-combined-142/server/rpm_route_interest_test.go": "server/rpm_route_interest_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_3_test.go": "server/jetstream_cluster_3_test.go",
+        "work/nats-combined-142/server/msgtrace_test.go": "server/msgtrace_test.go",
+        "work/nats-combined-142/server/mqtt_test.go": "server/mqtt_test.go",
+        "work/nats-combined-142/test/ocsp_peer_test.go": "test/ocsp_peer_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go",
+        "work/nats-combined-142/server/norace_1_test.go": "server/norace_1_test.go"
+      }
+    },
+    {
+      "target": "leap",
+      "name": "leap-nats-combined-142-server",
+      "count": 3,
+      "race": true,
+      "pattern": "^Test(JetStreamConsumer(SignalCompletion|InfoNumPending|PullNoWaitBatchLargerThanPending)|JetStreamCluster(ConsumerPauseResumeViaEndpoint|KeyValueDesyncAfterHardKill|ConsumerMaxDeliveryNumAckPendingBug|CreateResponseAdvisoriesHaveSubject)|MsgTrace(WithRoutes|ResponsesServiceImport)|MQTT(RetainedNoMsgBodyCorruption|RetainedObserverCompletion|RetainedPingIsNotConsumerCompletion|TransferSessionStreamsToMuxed))$",
+      "package": "./server",
+      "writable_copy": false,
+      "sublist": "work/nats-prepared-24/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-combined-142/server/jetstream_consumer_test.go": "server/jetstream_consumer_test.go",
+        "work/nats-combined-142/server/rpm_route_interest_test.go": "server/rpm_route_interest_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_3_test.go": "server/jetstream_cluster_3_test.go",
+        "work/nats-combined-142/server/msgtrace_test.go": "server/msgtrace_test.go",
+        "work/nats-combined-142/server/mqtt_test.go": "server/mqtt_test.go",
+        "work/nats-combined-142/test/ocsp_peer_test.go": "test/ocsp_peer_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go",
+        "work/nats-combined-142/server/norace_1_test.go": "server/norace_1_test.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-combined-142-server",
+      "count": 3,
+      "race": true,
+      "pattern": "^Test(JetStreamConsumer(SignalCompletion|InfoNumPending|PullNoWaitBatchLargerThanPending)|JetStreamCluster(ConsumerPauseResumeViaEndpoint|KeyValueDesyncAfterHardKill|ConsumerMaxDeliveryNumAckPendingBug|CreateResponseAdvisoriesHaveSubject)|MsgTrace(WithRoutes|ResponsesServiceImport)|MQTT(RetainedNoMsgBodyCorruption|RetainedObserverCompletion|RetainedPingIsNotConsumerCompletion|TransferSessionStreamsToMuxed))$",
+      "package": "./server",
+      "writable_copy": false,
+      "sublist": "work/nats-prepared-24/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-combined-142/server/jetstream_consumer_test.go": "server/jetstream_consumer_test.go",
+        "work/nats-combined-142/server/rpm_route_interest_test.go": "server/rpm_route_interest_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_3_test.go": "server/jetstream_cluster_3_test.go",
+        "work/nats-combined-142/server/msgtrace_test.go": "server/msgtrace_test.go",
+        "work/nats-combined-142/server/mqtt_test.go": "server/mqtt_test.go",
+        "work/nats-combined-142/test/ocsp_peer_test.go": "test/ocsp_peer_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go",
+        "work/nats-combined-142/server/norace_1_test.go": "server/norace_1_test.go"
+      }
+    },
+    {
+      "target": "fedora",
+      "name": "fedora-nats-combined-142-test",
+      "count": 10,
+      "race": true,
+      "pattern": "^TestOCSP(PeerPreserveRevokedCacheItem|RejectionObserverScope|PostHandshakeRejection)$",
+      "package": "./test",
+      "writable_copy": true,
+      "sublist": "work/nats-prepared-24/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-combined-142/server/jetstream_consumer_test.go": "server/jetstream_consumer_test.go",
+        "work/nats-combined-142/server/rpm_route_interest_test.go": "server/rpm_route_interest_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_3_test.go": "server/jetstream_cluster_3_test.go",
+        "work/nats-combined-142/server/msgtrace_test.go": "server/msgtrace_test.go",
+        "work/nats-combined-142/server/mqtt_test.go": "server/mqtt_test.go",
+        "work/nats-combined-142/test/ocsp_peer_test.go": "test/ocsp_peer_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go",
+        "work/nats-combined-142/server/norace_1_test.go": "server/norace_1_test.go"
+      }
+    },
+    {
+      "target": "leap",
+      "name": "leap-nats-combined-142-test",
+      "count": 10,
+      "race": true,
+      "pattern": "^TestOCSP(PeerPreserveRevokedCacheItem|RejectionObserverScope|PostHandshakeRejection)$",
+      "package": "./test",
+      "writable_copy": true,
+      "sublist": "work/nats-prepared-24/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-combined-142/server/jetstream_consumer_test.go": "server/jetstream_consumer_test.go",
+        "work/nats-combined-142/server/rpm_route_interest_test.go": "server/rpm_route_interest_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_3_test.go": "server/jetstream_cluster_3_test.go",
+        "work/nats-combined-142/server/msgtrace_test.go": "server/msgtrace_test.go",
+        "work/nats-combined-142/server/mqtt_test.go": "server/mqtt_test.go",
+        "work/nats-combined-142/test/ocsp_peer_test.go": "test/ocsp_peer_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go",
+        "work/nats-combined-142/server/norace_1_test.go": "server/norace_1_test.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-combined-142-test",
+      "count": 10,
+      "race": true,
+      "pattern": "^TestOCSP(PeerPreserveRevokedCacheItem|RejectionObserverScope|PostHandshakeRejection)$",
+      "package": "./test",
+      "writable_copy": true,
+      "sublist": "work/nats-prepared-24/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-combined-142/server/jetstream_consumer_test.go": "server/jetstream_consumer_test.go",
+        "work/nats-combined-142/server/rpm_route_interest_test.go": "server/rpm_route_interest_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_3_test.go": "server/jetstream_cluster_3_test.go",
+        "work/nats-combined-142/server/msgtrace_test.go": "server/msgtrace_test.go",
+        "work/nats-combined-142/server/mqtt_test.go": "server/mqtt_test.go",
+        "work/nats-combined-142/test/ocsp_peer_test.go": "test/ocsp_peer_test.go",
+        "work/nats-combined-142/server/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go",
+        "work/nats-combined-142/server/norace_1_test.go": "server/norace_1_test.go"
+      }
+    }
+  ]
+}

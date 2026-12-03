@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "date": "2026-10-08",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Both native revision-5 builds completed; six identical fixture failures are fixed locally. Updated native builds remain required.",
+  "project": "home:davidnichols:qore:testing",
+  "package": "nodejs24-libnode",
+  "revision": 5,
+  "srcmd5": "4deae1c099435cb9b5dfa52d0f8f45a2",
+  "source_commit": "f91f5468a9d9f7413568f17f35791fd1bd0e735a",
+  "source_files_verified": 52,
+  "architectures": {
+    "x86_64": {
+      "status": "failed",
+      "native_tests_passed": 192,
+      "javascript_reported_results_including_skips": 5249,
+      "failed_tests": [
+        "parallel/test-http2-invalid-last-stream-id",
+        "parallel/test-http2-premature-close",
+        "parallel/test-net-socket-connect-without-cb",
+        "parallel/test-process-euid-egid",
+        "parallel/test-tcp-wrap-listen",
+        "report/test-report-exclude-network"
+      ],
+      "warning_occurrences": 4755,
+      "unique_warning_lines": 571,
+      "exact_x86_review_matches": 571,
+      "additional_warning_lines": []
+    },
+    "aarch64": {
+      "status": "failed",
+      "native_tests_passed": 192,
+      "javascript_reported_results_including_skips": 5245,
+      "failed_tests": [
+        "parallel/test-http2-invalid-last-stream-id",
+        "parallel/test-http2-premature-close",
+        "parallel/test-net-socket-connect-without-cb",
+        "parallel/test-process-euid-egid",
+        "parallel/test-tcp-wrap-listen",
+        "report/test-report-exclude-network"
+      ],
+      "warning_occurrences": 4560,
+      "unique_warning_lines": 567,
+      "exact_x86_review_matches": 544,
+      "additional_warning_lines": [
+        "../deps/v8/src/ast/ast-source-ranges.h:322:9: warning: \u2018optional_link_begin\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/base/ieee754.cc:617:16: warning: \u2018fq\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/codegen/arm64/assembler-arm64-inl.h:1056:18: warning: \u2018op\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/codegen/arm64/assembler-arm64-inl.h:296:30: warning: \u2018D.1815261.shift_\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/codegen/arm64/assembler-arm64-inl.h:366:10: warning: \u2018D.1815261.shift_amount_\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/codegen/arm64/assembler-arm64.h:94:10: warning: inline function \u2018v8::internal::Operand::Operand(T) [with T = int]\u2019 used but never defined",
+        "../deps/v8/src/compiler/backend/arm64/code-generator-arm64.cc:1229:16: warning: \u2018MEM <signed int> [(struct Operand *)&offset + 44B]\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/compiler/backend/arm64/code-generator-arm64.cc:1229:16: warning: \u2018MEM <signed int> [(struct Operand *)&offset + 48B]\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/compiler/backend/arm64/code-generator-arm64.cc:1229:16: warning: \u2018offset.shift_amount_\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/compiler/backend/arm64/code-generator-arm64.cc:1288:16: warning: \u2018MEM <signed int> [(struct Operand *)&offset + 44B]\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/compiler/backend/arm64/code-generator-arm64.cc:1288:16: warning: \u2018MEM <signed int> [(struct Operand *)&offset + 48B]\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/compiler/backend/arm64/code-generator-arm64.cc:1288:16: warning: \u2018offset.shift_amount_\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/compiler/backend/arm64/instruction-selector-arm64.cc:1211:1: warning: control reaches end of non-void function [-Wreturn-type]",
+        "../deps/v8/src/compiler/backend/arm64/instruction-selector-arm64.cc:1269:1: warning: control reaches end of non-void function [-Wreturn-type]",
+        "../deps/v8/src/compiler/backend/arm64/instruction-selector-arm64.cc:900:1: warning: control reaches end of non-void function [-Wreturn-type]",
+        "../deps/v8/src/compiler/backend/instruction.h:1251:58: warning: \u2018index_constant\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/compiler/turboshaft/operations.h:8002:3: warning: control reaches end of non-void function [-Wreturn-type]",
+        "../deps/v8/src/maglev/maglev-ir.h:1342:37: warning: \u2018untagged\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/maglev/maglev-ir.h:5924:11: warning: \u2018result\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/objects/js-date-time-format.cc:1830:22: warning: \u2018replacement\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/src/regexp/arm64/regexp-macro-assembler-arm64.cc:866:1: warning: control reaches end of non-void function [-Wreturn-type]",
+        "../deps/v8/src/tracing/trace-event.h:217:54: warning: \u2018scope_id\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+        "../deps/v8/third_party/zlib/cpu_features.c:104:13: warning: \u2018_cpu_check_features\u2019 defined but not used [-Wunused-function]"
+      ]
+    }
+  },
+  "fix_commits": {
+    "fixture_prerequisites": "f8f91371fb8b8b4f3fe77fee6a86e3eb5328d09f",
+    "two_arm_declaration_defects": "f499f5358c3941a2c8abc40a181e5214bbb12782"
+  },
+  "limits": [
+    "A diagnostic matching a qualified x86 line is a comparison result, not proof of every ARM code path.",
+    "Remaining additional ARM diagnostics require source review and appropriate controls before publication.",
+    "All failures are retained; no success is inferred for the corrected native packages until their new builds pass."
+  ],
+  "files_sha256": {
+    "evidence/controls/node-native-rev5-final-20261008/aarch64-warnings.json": "360a595de3c7ab5acebc571a3dd8199ff77bb149ab05f3814896c908049a0e46",
+    "evidence/controls/node-native-rev5-final-20261008/aarch64.log.gz": "73af969190cadef5006fbca2dcaa70830ec9df4c177b7fa9fddeb658af371ae5",
+    "evidence/controls/node-native-rev5-final-20261008/record.py": "4eed3bb5490bee048311367d2b4c91f70eaa4bf0e6827a1cd9f23495f62c5e95",
+    "evidence/controls/node-native-rev5-final-20261008/results.xml": "eceb1d3d0be41c25354003d791a5a02feb7fac829da08fbb95c3d03730374e60",
+    "evidence/controls/node-native-rev5-final-20261008/source-listing.xml": "ddf31929a7cbf87fad5d35f95b1dd1b929b19e6fc30c9fe0ff0ad6fec230e0fe",
+    "evidence/controls/node-native-rev5-final-20261008/x86_64-warnings.json": "3d93083cdbce6f1e445838474a9d73877f34f4882eec4cd6504ea9511fab2462",
+    "evidence/controls/node-native-rev5-final-20261008/x86_64.log.gz": "28d7e5a4275b46d92f8578667f2352da959d56b61ef814aceda4aba7a3a97a30"
+  }
+}

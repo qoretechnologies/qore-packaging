@@ -1,0 +1,227 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join retained-message application and pull-request terminal protocol events.
+--- a/server/jetstream_test.go
++++ b/server/jetstream_test.go
+@@ -1306,119 +1306,81 @@
+ }
+ 
+ func TestJetStreamWorkQueueRequest(t *testing.T) {
+-	cases := []struct {
+-		name    string
+-		mconfig *StreamConfig
+-	}{
+-		{"MemoryStore", &StreamConfig{Name: "MY_MSG_SET", Storage: MemoryStorage, Subjects: []string{"foo", "bar"}}},
+-		{"FileStore", &StreamConfig{Name: "MY_MSG_SET", Storage: FileStorage, Subjects: []string{"foo", "bar"}}},
+-	}
+-	for _, c := range cases {
+-		t.Run(c.name, func(t *testing.T) {
++	for _, storage := range []StorageType{MemoryStorage, FileStorage} {
++		t.Run(storage.String(), func(t *testing.T) {
+ 			s := RunBasicJetStreamServer(t)
+ 			defer s.Shutdown()
+-
+-			mset, err := s.GlobalAccount().addStream(c.mconfig)
+-			if err != nil {
+-				t.Fatalf("Unexpected error adding stream: %v", err)
+-			}
++			mset, err := s.GlobalAccount().addStream(&StreamConfig{Name: "MY_MSG_SET", Storage: storage, Subjects: []string{"foo", "bar"}})
++			require_NoError(t, err)
+ 			defer mset.delete()
+-
+ 			o, err := mset.addConsumer(workerModeConfig("WRAP"))
+-			if err != nil {
+-				t.Fatalf("Expected no error with registered interest, got %v", err)
+-			}
++			require_NoError(t, err)
+ 			defer o.delete()
+-
+ 			nc := clientConnectToServer(t, s)
+ 			defer nc.Close()
+-
+-			toSend := 25
+-			for i := 0; i < toSend; i++ {
+-				sendStreamMsg(t, nc, "bar", "Hello World!")
+-			}
+-
+ 			reply := "_.consumer._"
+-			sub, _ := nc.SubscribeSync(reply)
++			sub, err := nc.SubscribeSync(reply)
++			require_NoError(t, err)
+ 			defer sub.Unsubscribe()
+-
+ 			getSubj := o.requestNextMsgSubject()
+-
+-			checkSubPending := func(numExpected int) {
++			publishBatch := func(subject string, count int) {
+ 				t.Helper()
+-				checkFor(t, 200*time.Millisecond, 10*time.Millisecond, func() error {
+-					if nmsgs, _, _ := sub.Pending(); err != nil || nmsgs != numExpected {
+-						return fmt.Errorf("Did not receive correct number of messages: %d vs %d", nmsgs, numExpected)
+-					}
+-					return nil
+-				})
+-			}
+-
+-			// Create a formal request object.
+-			req := &JSApiConsumerGetNextRequest{Batch: toSend}
+-			jreq, _ := json.Marshal(req)
+-			nc.PublishRequest(getSubj, reply, jreq)
+-
+-			checkSubPending(toSend)
+-
+-			// Now check that we can ask for NoWait
+-			req.Batch = 1
+-			req.NoWait = true
+-			jreq, _ = json.Marshal(req)
+-
+-			resp, err := nc.Request(getSubj, jreq, 100*time.Millisecond)
+-			require_NoError(t, err)
+-			if status := resp.Header.Get("Status"); !strings.HasPrefix(status, "404") {
+-				t.Fatalf("Expected status code of 404")
+-			}
+-			// Load up more messages.
+-			for i := 0; i < toSend; i++ {
+-				sendStreamMsg(t, nc, "foo", "Hello World!")
+-			}
+-			// Now we will ask for a batch larger then what is queued up.
+-			req.Batch = toSend + 10
+-			req.NoWait = true
+-			jreq, _ = json.Marshal(req)
+-
+-			nc.PublishRequest(getSubj, reply, jreq)
+-			// We should now have 2 * toSend + the 404 message.
+-			checkSubPending(2*toSend + 1)
+-			for i := 0; i < 2*toSend+1; i++ {
+-				sub.NextMsg(time.Millisecond)
+-			}
+-			checkSubPending(0)
++				for range count {
++					sendStreamMsg(t, nc, subject, "Hello World!")
++				}
++				awaitStreamConsumerSignals(t, mset)
++			}
++			sendRequest := func(request *JSApiConsumerGetNextRequest) {
++				t.Helper()
++				data, err := json.Marshal(request)
++				require_NoError(t, err)
++				require_NoError(t, nc.PublishRequest(getSubj, reply, data))
++			}
++			receive := func(status string) {
++				t.Helper()
++				msg, err := sub.NextMsg(time.Second)
++				require_NoError(t, err)
++				require_Equal(t, msg.Header.Get("Status"), status)
++				if status == _EMPTY_ {
++					require_Equal(t, string(msg.Data), "Hello World!")
++				}
++			}
++			assertDrained := func() {
++				t.Helper()
++				pending, _, err := sub.Pending()
++				require_NoError(t, err)
++				require_Equal(t, pending, 0)
++			}
++			const count = 25
++			publishBatch("bar", count)
++			sendRequest(&JSApiConsumerGetNextRequest{Batch: count})
++			for range count {
++				receive(_EMPTY_)
++			}
++			assertDrained()
++
++			// The no-wait terminal status is a protocol completion event.
++			sendRequest(&JSApiConsumerGetNextRequest{Batch: 1, NoWait: true})
++			receive("404")
++			assertDrained()
++			publishBatch("foo", count)
++			sendRequest(&JSApiConsumerGetNextRequest{Batch: count + 10, NoWait: true})
++			for range count {
++				receive(_EMPTY_)
++			}
++			receive("404")
++			assertDrained()
+ 			mset.purge(nil)
+ 
+-			// Now do expiration
+-			req.Batch = 1
+-			req.NoWait = false
+-			req.Expires = 100 * time.Millisecond
+-			jreq, _ = json.Marshal(req)
+-
+-			nc.PublishRequest(getSubj, reply, jreq)
+-			// Let it expire
+-			time.Sleep(200 * time.Millisecond)
+-
+-			// Send a few more messages. These should not be delivered to the sub.
+-			sendStreamMsg(t, nc, "foo", "Hello World!")
+-			sendStreamMsg(t, nc, "bar", "Hello World!")
+-			time.Sleep(100 * time.Millisecond)
+-
+-			// Expect the request timed out message.
+-			checkSubPending(1)
+-			if resp, _ = sub.NextMsg(time.Millisecond); resp == nil {
+-				t.Fatalf("Expected an expired status message")
+-			}
+-			if status := resp.Header.Get("Status"); !strings.HasPrefix(status, "408") {
+-				t.Fatalf("Expected status code of 408")
+-			}
+-
+-			// Send a new request, we should not get the 408 because our previous request
+-			// should have expired.
+-			nc.PublishRequest(getSubj, reply, jreq)
+-			checkSubPending(1)
+-			sub.NextMsg(time.Second)
+-			checkSubPending(0)
++			// Receiving 408 joins expiry; elapsed sleeps or Pending snapshots do not.
++			sendRequest(&JSApiConsumerGetNextRequest{Batch: 1, Expires: 100 * time.Millisecond})
++			receive("408")
++			publishBatch("foo", 1)
++			publishBatch("bar", 1)
++			assertDrained()
++			sendRequest(&JSApiConsumerGetNextRequest{Batch: 1, Expires: 100 * time.Millisecond})
++			receive(_EMPTY_)
++			assertDrained()
+ 		})
+ 	}
+ }
+--- a/server/mqtt_test.go
++++ b/server/mqtt_test.go
+@@ -8795,18 +8795,24 @@
+ 
+ 	checkLeafNodeConnectedCount(t, leaf, 2)
+ 
+-	testRetained := func(user string, port int, msg string) {
++	testRetained := func(user string, srv *Server, port int, msg string) {
+ 		t.Helper()
+ 		// Create a producer
+ 		c, r := testMQTTConnect(t, &mqttConnInfo{
++			clientID:  "mapping-retained-producer",
+ 			cleanSess: true,
+ 			user:      user,
+ 			pass:      "x",
+ 		}, "127.0.0.1", port)
+ 		defer c.Close()
+ 		testMQTTCheckConnAck(t, r, mqttConnAckRCConnectionAccepted, false)
++		// MQTT PING only joins the producer connection. Observe the independent
++		// retained consumer before creating a subscriber that expects its value.
++		awaitRetained := testMQTTObserveRetained(t,
++			testMQTTGetAccountSessionManager(t, srv, "mapping-retained-producer"), nil)
+ 		testMQTTPublish(t, c, r, 0, false, true, "foo", 0, []byte(msg))
+ 		testMQTTFlush(t, c, nil, r)
++		awaitRetained(msg)
+ 		testMQTTDisconnect(t, c, nil)
+ 		c.Close()
+ 
+@@ -8823,10 +8829,10 @@
+ 	}
+ 
+ 	// Connect to leaf
+-	testRetained("l", oleaf.MQTT.Port, "hi leaf")
++	testRetained("l", leaf, oleaf.MQTT.Port, "hi leaf")
+ 
+ 	// Now same test in the hub
+-	testRetained("h", ohub.MQTT.Port, "hi hub")
++	testRetained("h", hub, ohub.MQTT.Port, "hi hub")
+ 
+ 	// Now test the hub account in the leaf node. We expect it to fail
+ 	// because we don't have the mapping for the sessions to be persisted

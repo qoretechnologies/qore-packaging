@@ -1,0 +1,50 @@
+{
+  "source": "work/nats-prepared-26/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "target": "fedora",
+      "name": "fedora-nats-batch-negative-152",
+      "count": 1,
+      "race": true,
+      "pattern": "^TestJetStreamAtomicBatchPublishCleanup$/^Commit$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-controls-152/jetstream_batching_test.go": "server/jetstream_batching_test.go"
+      }
+    },
+    {
+      "target": "leap",
+      "name": "leap-nats-batch-negative-152",
+      "count": 1,
+      "race": true,
+      "pattern": "^TestJetStreamAtomicBatchPublishCleanup$/^Commit$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-controls-152/jetstream_batching_test.go": "server/jetstream_batching_test.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-batch-negative-152",
+      "count": 1,
+      "race": true,
+      "pattern": "^TestJetStreamAtomicBatchPublishCleanup$/^Commit$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-controls-152/jetstream_batching_test.go": "server/jetstream_batching_test.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-create-norace-152",
+      "count": 1000,
+      "race": false,
+      "pattern": "^TestJetStreamAtomicBatchPublishCommitEob$/^Memory$/^Limits$/^R1$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-create-151/jetstream_batching_test.go": "server/jetstream_batching_test.go"
+      }
+    }
+  ]
+}

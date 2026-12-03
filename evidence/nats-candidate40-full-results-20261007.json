@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "date": "2026-10-07",
+  "status": "Fedora and Leap full RPMs pass. AlmaLinux failures are preserved below; candidate41 includes qualified response-state and ghost-fixture corrections, with full qualification running.",
+  "results": {
+    "fedora": {
+      "build_exit_code": 0,
+      "terminal_results": {
+        "pass": 10118,
+        "skip": 72
+      },
+      "failures": [],
+      "artifacts": {
+        "rpmbuild/RPMS/x86_64/nats-server-2.15.0-1.qore.fc44.x86_64.rpm": "84dba0d2fd4421443b36c42ceecebf1eccc5f2021bf9602282e3385392aab59c",
+        "rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.15.0-1.qore.fc44.x86_64.rpm": "c5470b0d4599b5c8da3c3505eaa4e9b7cc4c220a55b79ab81ccaa5128e77815e",
+        "rpmbuild/RPMS/x86_64/nats-server-debugsource-2.15.0-1.qore.fc44.x86_64.rpm": "bb4d046630d099bebedf5ab82b43ef2327bfda29b3a409c8f019040b3eb28875",
+        "rpmbuild/SRPMS/nats-server-2.15.0-1.qore.fc44.src.rpm": "66db3617f0a2f912742094c9f7628a10342cbc58ce1e6487d9e168641f05a98d"
+      }
+    },
+    "leap": {
+      "build_exit_code": 0,
+      "terminal_results": {
+        "pass": 10118,
+        "skip": 72
+      },
+      "failures": [],
+      "artifacts": {
+        "rpmbuild/RPMS/x86_64/nats-server-2.15.0-1.qore.x86_64.rpm": "776d441511e3596254acde55f82a8a328ea4018ce21043af40660ebc04399fb6",
+        "rpmbuild/RPMS/x86_64/nats-server-debuginfo-2.15.0-1.qore.x86_64.rpm": "638a5ba2f3a558f2b925158d090d564f06a9f8b8b68f21fb326e76f1283ec4a3",
+        "rpmbuild/RPMS/x86_64/nats-server-debugsource-2.15.0-1.qore.x86_64.rpm": "c384dd4b72c19a63593d6601d6ec67d2d007c0974338a7c4f216f00c5c92ba5d",
+        "rpmbuild/SRPMS/nats-server-2.15.0-1.qore.src.rpm": "286b3f1b3ea36c41154956444859f029305b1a0082c7e85548d97b5679df66c0"
+      }
+    },
+    "el10": {
+      "build_exit_code": 1,
+      "terminal_results": {
+        "pass": 10104,
+        "skip": 72,
+        "fail": 14
+      },
+      "failures": [
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceJetStreamClusterGhostConsumers",
+          "output": "=== RUN   TestNoRaceJetStreamClusterGhostConsumers\n    norace_1_test.go:6754: JetStream has not established contact with a meta leader\n--- FAIL: TestNoRaceJetStreamClusterGhostConsumers (11.65s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceJetStreamClusterUnbalancedInterestMultipleFilteredConsumers",
+          "output": "=== RUN   TestNoRaceJetStreamClusterUnbalancedInterestMultipleFilteredConsumers\n    norace_1_test.go:7993: require uint64 equal, but got: 999 != 0\n--- FAIL: TestNoRaceJetStreamClusterUnbalancedInterestMultipleFilteredConsumers (5.88s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceClientOutboundQueueMemory",
+          "output": "=== RUN   TestNoRaceClientOutboundQueueMemory\n    norace_1_test.go:8558: Message size:       46.9KB\n    norace_1_test.go:8559: Subscribed clients: 50000\n    norace_1_test.go:8560: Heap allocs before: 10114.2MB\n    norace_1_test.go:8561: Heap allocs after:  17536.3MB\n    norace_1_test.go:8562: Heap allocs delta:  73.4%\n    norace_1_test.go:8564: memory increase was 73.4% (should be <= 10%)\n--- FAIL: TestNoRaceClientOutboundQueueMemory (372.24s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceReplicatedMirrorWithLargeStartingSequenceOverLeafnode",
+          "output": "=== RUN   TestNoRaceReplicatedMirrorWithLargeStartingSequenceOverLeafnode\n    norace_2_test.go:353: No response for \"Hello\" (error: nats: timeout)\n--- FAIL: TestNoRaceReplicatedMirrorWithLargeStartingSequenceOverLeafnode (12.50s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceWSNoCorruptionWithFrameSizeLimit",
+          "output": "=== RUN   TestNoRaceWSNoCorruptionWithFrameSizeLimit\n    websocket_test.go:4829: Test timed out: received 17300 of 100000 messages\n--- FAIL: TestNoRaceWSNoCorruptionWithFrameSizeLimit (11.64s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceJetStreamClusterBadRestartsWithHealthzPolling",
+          "output": "=== RUN   TestNoRaceJetStreamClusterBadRestartsWithHealthzPolling\n    norace_2_test.go:1206: require no error, but got: context deadline exceeded\n    norace_2_test.go:1206: require no error, but got: context deadline exceeded\n    norace_2_test.go:1206: require no error, but got: context deadline exceeded\n    norace_2_test.go:1206: require no error, but got: context deadline exceeded\n    norace_2_test.go:1206: require no error, but got: context deadline exceeded\n    norace_2_test.go:1206: require no error, but got: context deadline exceeded\n    norace_2_test.go:1206: require no error, but got: context deadline exceeded\n    norace_2_test.go:1206: require no error, but got: context deadline exceeded\n    norace_2_test.go:1206: require no error, but got: context deadline exceeded\n    norace_2_test.go:1206: require no error, but got: context deadline exceeded\n    norace_2_test.go:1206: require no error, but got: context deadline exceeded\n    norace_2_test.go:1206: require no error, but got: context deadline exceeded\n    norace_2_test.go:1206: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1239: require no error, but got: context deadline exceeded\n    norace_2_test.go:1246: S-1 wrong number of streams: 175 vs 201\n--- FAIL: TestNoRaceJetStreamClusterBadRestartsWithHealthzPolling (117.19s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceJetStreamSnapshotsWithSlowAckDontSlowConsumer",
+          "output": "=== RUN   TestNoRaceJetStreamSnapshotsWithSlowAckDontSlowConsumer\n    norace_2_test.go:1507: Should have received EOF with error status\n--- FAIL: TestNoRaceJetStreamSnapshotsWithSlowAckDontSlowConsumer (6.10s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceJetStreamWQSkippedMsgsOnScaleUp",
+          "output": "=== RUN   TestNoRaceJetStreamWQSkippedMsgsOnScaleUp\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1607: require no error, but got: nats: JetStream system temporarily unavailable\n    norace_2_test.go:1604: require no error, but got: context deadline exceeded\n    norace_2_test.go:1604: require no error, but got: context deadline exceeded\n    norace_2_test.go:1604: require no error, but got: context deadline exceeded\n    norace_2_test.go:1604: require no error, but got: context deadline exceeded\n--- FAIL: TestNoRaceJetStreamWQSkippedMsgsOnScaleUp (24.60s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceFileStoreWriteFullStateUniqueSubjects",
+          "output": "=== RUN   TestNoRaceFileStoreWriteFullStateUniqueSubjects\n    norace_2_test.go:2169: Slow store for \"records.pF1x3kwxtN0KUHlFbDvKl7.pF1x3kwxtN0KUHlFbFNWOf.pF1x3kwxtN0KUHlFbFPa2l.CCCC.pF1x3kwxtN0KUHlFbFPa7t\": 647.335356ms\n--- FAIL: TestNoRaceFileStoreWriteFullStateUniqueSubjects (14.20s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceJetStreamClusterMemoryWorkQueueLastSequenceResetAfterRestart",
+          "output": "=== RUN   TestNoRaceJetStreamClusterMemoryWorkQueueLastSequenceResetAfterRestart\n    norace_2_test.go:2448: context deadline exceeded\n    norace_2_test.go:2448: context deadline exceeded\n    norace_2_test.go:2448: context deadline exceeded\n    norace_2_test.go:2504: S-1 Wrong last sequence 0 for \"TEST:2\" - State  {Msgs:0 Bytes:0 FirstSeq:0 FirstTime:0001-01-01 00:00:00 +0000 UTC LastSeq:0 LastTime:0001-01-01 00:00:00 +0000 UTC NumSubjects:0 Subjects:map[] NumDeleted:0 Deleted:[] Lost:<nil> Consumers:0}\n--- FAIL: TestNoRaceJetStreamClusterMemoryWorkQueueLastSequenceResetAfterRestart (52.91s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceJetStreamStandaloneDontReplyToAckBeforeProcessingIt",
+          "output": "=== RUN   TestNoRaceJetStreamStandaloneDontReplyToAckBeforeProcessingIt\n    norace_2_test.go:2643: Test failed, first error was: nats: maximum messages per subject exceeded\n--- FAIL: TestNoRaceJetStreamStandaloneDontReplyToAckBeforeProcessingIt (68.82s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceJetStreamClusterCheckInterestStatePerformanceWQ",
+          "output": "=== RUN   TestNoRaceJetStreamClusterCheckInterestStatePerformanceWQ\n    norace_2_test.go:2836: require 6.165552ms to be less than 5ms\n--- FAIL: TestNoRaceJetStreamClusterCheckInterestStatePerformanceWQ (40.96s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/test",
+          "test": "TestOCSPPeerBadDelegatedCAResponseSigner/mTLS_OCSP_peer_check_on_inbound_client_connection,_responder_is_not_a_legal_delegate",
+          "output": "=== RUN   TestOCSPPeerBadDelegatedCAResponseSigner/mTLS_OCSP_peer_check_on_inbound_client_connection,_responder_is_not_a_legal_delegate\n    ocsp_peer_test.go:2865: Expected error remote error: tls: bad certificate, got: nats: tls error: connection closed by remote after TLS handshake: write tcp [::1]:52750->[::1]:41013: write: broken pipe\n--- FAIL: TestOCSPPeerBadDelegatedCAResponseSigner/mTLS_OCSP_peer_check_on_inbound_client_connection,_responder_is_not_a_legal_delegate (0.03s)\n"
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/test",
+          "test": "TestOCSPPeerBadDelegatedCAResponseSigner",
+          "output": "=== RUN   TestOCSPPeerBadDelegatedCAResponseSigner\n--- FAIL: TestOCSPPeerBadDelegatedCAResponseSigner (2.04s)\n"
+        }
+      ],
+      "artifacts": {}
+    }
+  },
+  "files_sha256": {
+    "evidence/controls/nats-candidate40/leap-build.json": "8773f92049f05813694bb75fceef1047d7071afc8de5448c77c0bec706b0e698",
+    "evidence/controls/nats-candidate40/fedora-build.log.gz": "ed31980ce063c04c6550e5c1e4083ad61ddef285ea4559870e6c1a14d2311bd2",
+    "evidence/controls/nats-candidate40/fedora-build.json": "8e4bf0383d5be134ec9b31662fe1b941925c39e16ee36c3071160b45edf1b21b",
+    "evidence/controls/nats-candidate40/el10-build.json": "2f6aceb437ce4891c25fa1d2014220f6b0a29190836af96e9519f6e81e0ba0a7",
+    "evidence/controls/nats-candidate40/el10-build.log.gz": "89bf515aa4e2deda17b6fde67fd77526bf6c07616bdd5b6d9f4047c61d90e82f",
+    "evidence/controls/nats-candidate40/leap-build.log.gz": "c9f68beb639da5ab000b9853a8bc84583bc0a6d425cc68a58a2acfa2db5ec7d7"
+  }
+}

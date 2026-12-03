@@ -1,0 +1,45 @@
+{
+  "source": "work/nats-prepared-41/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "name": "fedora-nats-ocsp-delegate-224-integration",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ocsp-delegate-224/ocsp_peer_test.go": "test/ocsp_peer_test.go"
+      },
+      "package": "./test",
+      "race": true,
+      "count": 1,
+      "pattern": "^TestOCSP",
+      "writable_copy": true
+    },
+    {
+      "name": "leap-nats-ocsp-delegate-224-integration",
+      "target": "leap",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ocsp-delegate-224/ocsp_peer_test.go": "test/ocsp_peer_test.go"
+      },
+      "package": "./test",
+      "race": true,
+      "count": 1,
+      "pattern": "^TestOCSP",
+      "writable_copy": true
+    },
+    {
+      "name": "el10-nats-ocsp-delegate-224-integration",
+      "target": "el10",
+      "sublist": "work/nats-prepared-41/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ocsp-delegate-224/ocsp_peer_test.go": "test/ocsp_peer_test.go"
+      },
+      "package": "./test",
+      "race": true,
+      "count": 1,
+      "pattern": "^TestOCSP",
+      "writable_copy": true
+    }
+  ]
+}

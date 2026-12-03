@@ -1,0 +1,17 @@
+--- a/server/leafnode_test.go
++++ b/server/leafnode_test.go
+@@ -5159,10 +5159,11 @@
+ 	defer ncOther2.Close()
+ 	natsQueueSubSync(t, ncOther2, "foo", "bar")
+ 	natsFlush(t, ncOther2)
+-	// O2 1 more for local interest
+-	// B2 1 more for the new leaf interest
++	// O2 has one more local interest. B2 has one more leaf interest.
++	// B1 has a distinct routed interest for each leaf origin (OTHERLEAF1
++	// and OTHERLEAF2), in addition to its two direct A leaf connections.
+ 	// B1 and B2 GW map goes to 8.
+-	checkInterest(t, []int{5, 4, 3, 2, 3, 3, 1, 1}, 8)
++	checkInterest(t, []int{5, 4, 3, 2, 4, 3, 1, 1}, 8)
+ 
+ 	// Stop the server so1.
+ 	so1.Shutdown()

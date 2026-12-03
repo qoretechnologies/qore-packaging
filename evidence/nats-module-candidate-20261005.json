@@ -1,0 +1,189 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-05",
+  "status": "Candidate spec and documentation written; 12 target/feature combinations pass. Source bundle prepared, module builds wait on successful broker/C-client qualification. No module RPM build or installed result is yet claimed.",
+  "source": {
+    "schema": 1,
+    "commit": "d45ffa6b5cf9fc4aaccbf2ae573c7e571fc1f3c2",
+    "source_date_epoch": 1791035447,
+    "name": "qore-nats-module",
+    "version": "1.0.0",
+    "exclusions": [],
+    "sources": {
+      "qore-nats-module-1.0.0.tar.xz": "8fe677d3d2e85b50a1649b90a3858c1f2efeac3205670e21d61bc9f522f73f89",
+      "qore-nats-module.spec": "59b9c2289ab68d8c893b70714a16939edef9f2760790d56dbc2e4601fd673b2b"
+    },
+    "candidate": true,
+    "packaging_overlay": {
+      "qore-nats-module.spec": "59b9c2289ab68d8c893b70714a16939edef9f2760790d56dbc2e4601fd673b2b"
+    },
+    "spec": "qore-nats-module.spec"
+  },
+  "metadata_checks": {
+    "fedora": {
+      "status": {
+        "exit_code": 0,
+        "command": [
+          "docker",
+          "run",
+          "--rm",
+          "--network",
+          "none",
+          "--user",
+          "1019:100",
+          "-v",
+          "/home/david/src/qore/git/module-nats:/source:ro",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/work/check-nats-module-spec-2.py:/check.py:ro",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/results/fedora-nats-module-spec-2:/results",
+          "sha256:475f8d53919b1aee51d9e402158b861498a134473e3144632944e6f546ab6748",
+          "python3",
+          "-B",
+          "-W",
+          "error",
+          "/check.py"
+        ]
+      },
+      "combinations": [
+        {
+          "arch": "x86_64",
+          "minimal": false
+        },
+        {
+          "arch": "x86_64",
+          "minimal": true
+        },
+        {
+          "arch": "aarch64",
+          "minimal": false
+        },
+        {
+          "arch": "aarch64",
+          "minimal": true
+        }
+      ],
+      "spec_expansions_sha256": "45461e6f3ad92039ae15162029f385c67b93b7aca53723d4cdbe33e66d54b8c8"
+    },
+    "leap": {
+      "status": {
+        "exit_code": 0,
+        "command": [
+          "docker",
+          "run",
+          "--rm",
+          "--network",
+          "none",
+          "--user",
+          "1019:100",
+          "-v",
+          "/home/david/src/qore/git/module-nats:/source:ro",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/work/check-nats-module-spec-2.py:/check.py:ro",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/results/leap-nats-module-spec-2:/results",
+          "sha256:3378c3e0bef72e721a03a5beed1ed5640d821ed8cb92fd34dcc52cdd513766a4",
+          "python3",
+          "-B",
+          "-W",
+          "error",
+          "/check.py"
+        ]
+      },
+      "combinations": [
+        {
+          "arch": "x86_64",
+          "minimal": false
+        },
+        {
+          "arch": "x86_64",
+          "minimal": true
+        },
+        {
+          "arch": "aarch64",
+          "minimal": false
+        },
+        {
+          "arch": "aarch64",
+          "minimal": true
+        }
+      ],
+      "spec_expansions_sha256": "2f9312894b99368c4ec7615331835c7345dae2adcc6b8c837037dbc1ef69fcf3"
+    },
+    "el10": {
+      "status": {
+        "exit_code": 0,
+        "command": [
+          "docker",
+          "run",
+          "--rm",
+          "--network",
+          "none",
+          "--user",
+          "1019:100",
+          "-v",
+          "/home/david/src/qore/git/module-nats:/source:ro",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/work/check-nats-module-spec-2.py:/check.py:ro",
+          "-v",
+          "/home/david/src/qore/git/qore-packaging/results/el10-nats-module-spec-2:/results",
+          "sha256:b5550f7c3185c04a789d82695aeea0e88259e246221f5a78a8b15028e60c49ad",
+          "python3",
+          "-B",
+          "-W",
+          "error",
+          "/check.py"
+        ]
+      },
+      "combinations": [
+        {
+          "arch": "x86_64",
+          "minimal": false
+        },
+        {
+          "arch": "x86_64",
+          "minimal": true
+        },
+        {
+          "arch": "aarch64",
+          "minimal": false
+        },
+        {
+          "arch": "aarch64",
+          "minimal": true
+        }
+      ],
+      "spec_expansions_sha256": "5b2951c80a5f7350042a98ec62eb800cbe87fe066b083111c3782c5064e56b44"
+    }
+  },
+  "handoff_unit_checks": {
+    "exit_code": 0,
+    "checks": [
+      "matching source and artifacts accepted",
+      "failed build rejected",
+      "changed source rejected",
+      "empty artifacts rejected",
+      "path traversal rejected",
+      "changed artifact rejected",
+      "complete client test report accepted",
+      "incomplete/diagnostic client report rejected",
+      "incomplete/diagnostic client report rejected",
+      "incomplete/diagnostic client report rejected",
+      "incomplete/diagnostic client report rejected"
+    ]
+  },
+  "runtime_scope": [
+    "native nats binary module",
+    "NatsUtil AOT module and source fallback",
+    "NatsDataProvider AOT module, metadata and translations",
+    "NatsJetStreamDataProvider AOT module, metadata and translations"
+  ],
+  "test_policy": "Run all six existing suites. Five exercise the mandatory local broker; the existing optional CLI suite reports an explicit skip if nats CLI is unavailable. No test is removed.",
+  "build_policy": "Use explicit system header/shared-library paths after pkg-config version and file checks. No FetchContent fallback can run. Installed dependency builds use the qualified core21 SDK.",
+  "limitations": [
+    "Native ARM builds, installed SDK/runtime behavior, package lint, upgrade/removal and OBS publication still require qualification.",
+    "Candidate packaging overlay contains the spec; README.rpm.rst will enter the canonical committed source bundle.",
+    "The first metadata probe assumed automatic debug packages were omitted by rpmspec. RPM 4.19 lists them; the corrected probe accepts only the two standard debug-package names and still validates the declared package set."
+  ]
+}

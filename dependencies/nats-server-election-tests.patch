@@ -1,0 +1,180 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Synchronize preferred leader fixtures on replication acknowledgements and election advisories.
+--- a/server/jetstream_helpers_test.go
++++ b/server/jetstream_helpers_test.go
+@@ -1481,9 +1481,25 @@
+ 	require_NoError(c.t, err)
+ 	sl := c.streamLeader(account, stream)
+ 	if sl != s {
+-		_, err = nc.Request(fmt.Sprintf(JSApiStreamLeaderStepDownT, stream), req, 5*time.Second)
++		// A stepdown response acknowledges the request, not the next election.
++		// Subscribe locally on the preferred server before submitting the request.
++		elected := observePreferredElection(c.t, s, JSAdvisoryStreamLeaderElectedPre+"."+stream,
++			account, stream, 30*time.Second)
++		acc, err := sl.LookupAccount(account)
+ 		require_NoError(c.t, err)
+-		c.waitOnStreamLeader(account, stream)
++		mset, err := acc.lookupStream(stream)
++		require_NoError(c.t, err)
++		n := mset.raftNode().(*raft)
++		awaitPreferredPeer(c.t, n, s.getJetStream().getMetaGroup().ID())
++		msg, err := nc.Request(fmt.Sprintf(JSApiStreamLeaderStepDownT, stream), req, 5*time.Second)
++		require_NoError(c.t, err)
++		var resp JSApiStreamLeaderStepDownResponse
++		require_NoError(c.t, json.Unmarshal(msg.Data, &resp))
++		if resp.Error != nil {
++			c.t.Fatalf("stepdown rejected: %s", string(msg.Data))
++		}
++		require_True(c.t, resp.Success)
++		elected()
+ 		sl = c.streamLeader(account, stream)
+ 	}
+ 	require_Equal(c.t, sl, s)
+--- a/server/jetstream_cluster_4_test.go
++++ b/server/jetstream_cluster_4_test.go
+@@ -5427,10 +5427,10 @@
+ 	nc, _ := jsClientConnect(t, c.randomServer(), nats.UserInfo("admin", "s3cr3t!"))
+ 	defer nc.Close()
+ 
++	var preferred *Server
+ 	// We know of the preferred server and will successfully hand over to it.
+ 	t.Run("KnownPreferred", func(t *testing.T) {
+ 		leader := c.leader()
+-		var preferred *Server
+ 		for _, s := range c.servers {
+ 			if s == leader {
+ 				continue
+@@ -5446,6 +5446,10 @@
+ 		})
+ 		require_NoError(t, err)
+ 
++		elected := observePreferredElection(t, preferred, JSAdvisoryDomainLeaderElected,
++			"", "", 40*time.Second)
++		awaitPreferredPeer(t, leader.getJetStream().getMetaGroup().(*raft),
++			preferred.getJetStream().getMetaGroup().ID())
+ 		resp, err := nc.Request(JSApiLeaderStepDown, body, time.Second)
+ 		require_NoError(t, err)
+ 
+@@ -5454,8 +5458,9 @@
+ 		require_True(t, apiresp.Success)
+ 		require_Equal(t, apiresp.Error, nil)
+ 
+-		c.waitOnLeader()
+-		require_Equal(t, preferred, c.leader())
++		elected()
++		// Read the authoritative Raft state; the monitor's server flag is asynchronous.
++		require_True(t, preferred.getJetStream().getMetaGroup().Leader())
+ 	})
+ 
+ 	// We don't know of a server that matches that name so the stepdown fails.
+@@ -5481,7 +5486,7 @@
+ 	t.Run("SamePreferred", func(t *testing.T) {
+ 		body, err := json.Marshal(JSApiLeaderStepdownRequest{
+ 			Placement: &Placement{
+-				Preferred: c.leader().Name(),
++				Preferred: preferred.Name(),
+ 			},
+ 		})
+ 		require_NoError(t, err)
+--- /dev/null
++++ b/server/jetstream_election_fixture_test.go
+@@ -0,0 +1,99 @@
++// Copyright 2026 Qore Technologies, s.r.o.
++// Licensed under the Apache License, Version 2.0.
++package server
++
++import (
++	"encoding/json"
++	"sync"
++	"testing"
++	"time"
++)
++
++// observePreferredElection synchronizes a requested handover on its actual
++// preferred leader's advisory. Checking for any leader after an API response can
++// still observe the old leader, since Raft processes StepDown asynchronously.
++func observePreferredElection(t testing.TB, srv *Server, subject, account, stream string, timeout time.Duration) func() {
++	t.Helper()
++	preferred := srv.Name()
++	if subject == JSAdvisoryDomainLeaderElected {
++		// Domain advisories identify the Raft peer; stream advisories use its server name.
++		preferred = srv.getJetStream().getMetaGroup().ID()
++	}
++	complete := make(chan error, 1)
++	var once sync.Once
++	sub, err := srv.sysSubscribeInternal(subject,
++		func(_ *subscription, _ *client, _ *Account, _, _ string, data []byte) {
++			var event struct {
++				Leader  string `json:"leader"`
++				Account string `json:"account"`
++				Stream  string `json:"stream"`
++			}
++			err := json.Unmarshal(data, &event)
++			if err != nil || (event.Leader == preferred && event.Account == account && event.Stream == stream) {
++				once.Do(func() { complete <- err })
++			}
++		})
++	require_NoError(t, err)
++	t.Cleanup(func() { srv.sysUnsubscribe(sub) })
++	return func() {
++		t.Helper()
++		timer := time.NewTimer(timeout)
++		defer timer.Stop()
++		select {
++		case err := <-complete:
++			require_NoError(t, err)
++		case <-timer.C:
++			t.Fatalf("preferred leader %q was not elected for %q", srv.Name(), subject)
++		}
++	}
++}
++
++// awaitPreferredPeer waits on real AppendEntries acknowledgements. A newly
++// created stream can have a leader before every replica has responded; StepDown
++// deliberately falls back to another peer when the preferred peer is not healthy.
++func awaitPreferredPeer(t testing.TB, leader *raft, preferred string) {
++	t.Helper()
++	acknowledged := make(chan struct{}, 1)
++	leader.Lock()
++	sub, err := leader.subscribe(leader.areply,
++		func(_ *subscription, _ *client, _ *Account, _, _ string, data []byte) {
++			response := decodeAppendEntryResponse(data)
++			if response == nil {
++				return
++			}
++			matches := response.peer == preferred
++			arPool.Put(response)
++			if matches {
++				select {
++				case acknowledged <- struct{}{}:
++				default:
++				}
++			}
++		})
++	leader.Unlock()
++	require_NoError(t, err)
++	defer func() {
++		leader.Lock()
++		leader.unsubscribe(sub)
++		leader.Unlock()
++	}()
++	deadline := time.NewTimer(30 * time.Second)
++	defer deadline.Stop()
++	for {
++		leader.RLock()
++		peer, exists := leader.peers[preferred]
++		info, known := leader.s.nodeToInfo.Load(preferred)
++		healthy := exists && known && !info.(nodeInfo).offline && time.Since(peer.ts) < hbInterval*3
++		leader.RUnlock()
++		if healthy {
++			return
++		}
++		select {
++		case <-acknowledged:
++			// The transport callback can precede the leader's Raft processing.
++			// Its next heartbeat acknowledgement also confirms prior processing.
++		case <-deadline.C:
++			t.Fatalf("preferred Raft peer %q did not acknowledge replication", preferred)
++		}
++	}
++}

@@ -247,3 +247,19 @@ entry files are extracted; checkout modules and build binaries are excluded.
 Changing the XML source pin requires updating and reviewing this fixture
 inventory. The installed runner verifies loaded module paths and keeps loader
 diagnostics visible; a successful source fallback is recorded, not suppressed.
+
+``RPM_NATIVE_QUALIFICATION=openldap`` selects the three native ARM LDAP jobs,
+with the same optional distribution selector. Both phases run the pinned
+fixture's seven startup/cleanup regressions and all 86 LDAP cases against a
+private unprivileged directory. Coverage includes DIGEST-MD5 and CRAM-MD5 SASL,
+transactions, connection pools, asynchronous calls, all seven CLI help commands,
+authenticated search, password redaction and StartTLS with mandatory certificate
+verification. The SDK phase additionally compiles and executes the installed
+LDAP consumer. No existing LDAP service or configuration is used.
+
+The server and client packages are fixture dependencies, not runtime requirements
+of the Qore module. Leap qualification requires the pinned, tested DIGEST-MD5
+backport in the runtime phase; incomplete manifests are rejected before package
+installation. Every fixture file comes from the same immutable module commit
+as the native RPMs, and tests explicitly select the installed native module and
+six compiled helpers outside the source tree.

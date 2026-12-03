@@ -1,0 +1,95 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Diagnostic-only control; do not include in RPM sources.
+--- a/server/jetstream_cluster.go
++++ b/server/jetstream_cluster.go
+@@ -6222,6 +6222,7 @@
+ 
+ // processClusterCreateConsumer is when we are a member of the group and need to create the consumer.
+ func (js *jetStream) processClusterCreateConsumer(oca, ca *consumerAssignment, state *ConsumerState, wasExisting bool) {
++
+ 	if ca == nil {
+ 		return
+ 	}
+@@ -7443,6 +7444,14 @@
+ 	}
+ 
+ 	if isLeader {
++		if gate := rpmConsumerMoveGate.Load(); gate != nil && gate.server == s &&
++			streamName == "TEST" && consumerName == "CONSUMER" {
++			select {
++			case gate.entered <- struct{}{}:
++			default:
++			}
++			<-gate.release
++		}
+ 		// Only log if the consumer is replicated and/or durable.
+ 		// Logging about R1 ephemerals, like KV watchers, is mostly noise since the leader will always be known.
+ 		o.mu.RLock()
+@@ -12056,3 +12065,11 @@
+ 	jsaUpdatesSubT       = "$JSC.ARU.%s.*"
+ 	jsaUpdatesPubT       = "$JSC.ARU.%s.%s"
+ )
++
++// Diagnostic-only ordering control.
++type rpmConsumerMoveControl struct {
++	server           *Server
++	entered, release chan struct{}
++}
++
++var rpmConsumerMoveGate atomic.Pointer[rpmConsumerMoveControl]
+--- a/server/jetstream_cluster_4_test.go
++++ b/server/jetstream_cluster_4_test.go
+@@ -3422,11 +3422,42 @@
+ 	completion := &consumerMoveCompletionLogger{ready: make(chan struct{}, 1)}
+ 	destination.SetLogger(completion, false, false)
+ 
++	gate := &rpmConsumerMoveControl{server: destination, entered: make(chan struct{}, 1), release: make(chan struct{})}
++	rpmConsumerMoveGate.Store(gate)
++	var releaseOnce sync.Once
++	release := func() { releaseOnce.Do(func() { close(gate.release) }) }
++	defer rpmConsumerMoveGate.Store(nil)
++	defer release()
++
+ 	// Scaling the stream down to 1 replica means the R1 consumer will need to move to the current stream leader.
+ 	cfg.Replicas = 1
+ 	_, err = js.UpdateStream(cfg)
+ 	require_NoError(t, err)
+ 
++	// Hold startup until the old state-only query has already completed.
++	type moveProbe struct {
++		err    error
++		leader bool
++	}
++	probe := make(chan moveProbe, 1)
++	go func() {
++		<-gate.entered
++		_, err := js.ConsumerInfo("TEST", "CONSUMER")
++		mset, lookupErr := destination.globalAccount().lookupStream("TEST")
++		if lookupErr != nil {
++			probe <- moveProbe{err: lookupErr}
++			release()
++			return
++		}
++		moved := mset.lookupConsumer("CONSUMER")
++		if moved == nil {
++			probe <- moveProbe{err: fmt.Errorf("moved consumer missing")}
++			release()
++			return
++		}
++		probe <- moveProbe{err: err, leader: moved.IsLeader()}
++		release()
++	}()
+ 	select {
+ 	case <-completion.ready:
+ 	case <-time.After(10 * time.Second):
+@@ -3442,6 +3473,10 @@
+ 	moved.monitorWg.Wait()
+ 	moved.monitorMu.Unlock()
+ 	require_True(t, moved.IsLeader())
++	observed := <-probe
++	require_NoError(t, observed.err)
++	require_False(t, observed.leader)
++	t.Log("state query returned before startup; completion check joined restored leadership")
+ 
+ 	// Check that the consumer state wasn't lost.
+ 	checkFor(t, 2*time.Second, 200*time.Millisecond, func() error {

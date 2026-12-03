@@ -1,0 +1,111 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Bound frame-integrity fixture traffic below normal slow-consumer limits.
+--- a/server/websocket_test.go
++++ b/server/websocket_test.go
+@@ -4723,6 +4723,8 @@
+ 	}
+ 	errCh := make(chan error, 1)
+ 	doneCh := make(chan struct{}, 1)
++	batchDone := make(chan struct{}, 1)
++	const batchSize = 100
+ 	count := int32(0)
+ 
+ 	createSub := func(nc *nats.Conn) {
+@@ -4748,8 +4750,12 @@
+ 				}
+ 				return
+ 			}
+-			if n := atomic.AddInt32(&count, 1); int(n) == 2*total {
++			n := atomic.AddInt32(&count, 1)
++			if int(n) == 2*total {
+ 				doneCh <- struct{}{}
++			}
++			if int(n)%(2*batchSize) == 0 {
++				batchDone <- struct{}{}
+ 			}
+ 		})
+ 		sub.SetPendingLimits(-1, -1)
+@@ -4757,7 +4763,32 @@
+ 	createSub(nc2)
+ 	createSub(nc3)
+ 
+-	checkSubInterest(t, s1, globalAccountName, "foo", time.Second)
++	// Interest from one remote is insufficient: both subscribers must reach
++	// the publisher's account route before any corruption-test data is sent.
++	for _, subscriber := range []*nats.Conn{nc2, nc3} {
++		marker := nats.NewInbox()
++		interest := make(chan bool, 2)
++		list := s1.GlobalAccount().sl
++		require_NoError(t, list.RegisterNotification(marker, interest))
++		defer list.ClearNotification(marker, interest)
++		sub, err := subscriber.SubscribeSync(marker)
++		require_NoError(t, err)
++		defer sub.Unsubscribe()
++		require_NoError(t, subscriber.FlushTimeout(time.Second))
++		deadline := time.NewTimer(time.Second)
++		defer deadline.Stop()
++	ready:
++		for {
++			select {
++			case present := <-interest:
++				if present {
++					break ready
++				}
++			case <-deadline.C:
++				t.Fatal("subscriber interest did not reach the publisher server")
++			}
++		}
++	}
+ 
+ 	nc1 := natsConnect(t, s1.WebsocketURL())
+ 	defer nc1.Close()
+@@ -4776,13 +4807,20 @@
+ 		s.mu.RUnlock()
+ 	}
+ 
++	// Keep both subscribers below the normal MaxPending limit. This tests
++	// frame integrity, not slow-consumer disconnection under an unbounded burst.
++	deadline := time.NewTimer(10 * time.Second)
++	defer deadline.Stop()
+ 	for i := 0; i < total; i++ {
+ 		natsPub(t, nc1, "foo", payload)
+-		if i%100 == 0 {
++		if (i+1)%batchSize == 0 {
++			natsFlush(t, nc1)
+ 			select {
++			case <-batchDone:
+ 			case err := <-errCh:
+ 				t.Fatalf("Error: %v", err)
+-			default:
++			case <-deadline.C:
++				t.Fatalf("Test timed out: received %d of %d messages", atomic.LoadInt32(&count), 2*total)
+ 			}
+ 		}
+ 	}
+@@ -4790,9 +4828,12 @@
+ 	case err := <-errCh:
+ 		t.Fatalf("Error: %v", err)
+ 	case <-doneCh:
++		for _, server := range []*Server{s1, s2, s3} {
++			require_Equal(t, server.NumSlowConsumers(), int64(0))
++		}
+ 		return
+-	case <-time.After(10 * time.Second):
+-		t.Fatalf("Test timed out")
++	case <-deadline.C:
++		t.Fatalf("Test timed out: received %d of %d messages", atomic.LoadInt32(&count), 2*total)
+ 	}
+ }
+ 
+@@ -5467,3 +5508,11 @@
+ 		})
+ 	}
+ }
++
++func TestWSNoCorruptionBatchBoundaries(t *testing.T) {
++	for _, count := range []int{1, 99, 100, 101, 199, 200} {
++		t.Run(fmt.Sprint(count), func(t *testing.T) {
++			testWSNoCorruptionWithFrameSizeLimit(t, count)
++		})
++	}
++}

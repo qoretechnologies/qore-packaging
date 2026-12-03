@@ -1,0 +1,57 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/jetstream_cluster_1_test.go
++++ b/server/jetstream_cluster_1_test.go
+@@ -9977,6 +9977,20 @@
+ 	checkPreAcks(3, 0)
+ }
+ 
++// healthCheckDeleteStore reports the existing store deletion completion. All
++// other store operations retain their original implementation.
++type healthCheckDeleteStore struct {
++	StreamStore
++	deleted chan struct{}
++	once    sync.Once
++}
++
++func (store *healthCheckDeleteStore) Delete(inline bool) error {
++	err := store.StreamStore.Delete(inline)
++	store.once.Do(func() { close(store.deleted) })
++	return err
++}
++
+ func TestJetStreamClusterStreamHealthCheckMustNotRecreate(t *testing.T) {
+ 	c := createJetStreamClusterExplicit(t, "R3S", 3)
+ 	defer c.shutdown()
+@@ -10018,7 +10032,7 @@
+ 		acc, err := rs.lookupAccount(globalAccountName)
+ 		require_NoError(t, err)
+ 		mset, err := acc.lookupStream("TEST")
+-		require_NotNil(t, err)
++		require_NoError(t, err)
+ 
+ 		sjs := rs.getJetStream()
+ 		sjs.mu.Lock()
+@@ -10082,9 +10096,23 @@
+ 	sjs.isStreamHealthy(acc, sa)
+ 	checkNodeIsClosed(sjs, sa)
+ 
++	// Assignment removal precedes local stream teardown. Observe the store
++	// deletion, which happens after stop() clears the original group node,
++	// before putting a snapshot of that closed node back into the fixture.
++	deleted := make(chan struct{})
++	mset.mu.Lock()
++	mset.store = &healthCheckDeleteStore{StreamStore: mset.store, deleted: deleted}
++	mset.mu.Unlock()
+ 	err = js.DeleteStream("TEST")
+ 	require_NoError(t, err)
+ 	waitForNoStreamAssignments()
++	select {
++	case <-deleted:
++	case <-time.After(5 * time.Second):
++		t.Fatal("local stream teardown did not finish")
++	}
++	_, err = acc.lookupStream("TEST")
++	require_Error(t, err)
+ 
+ 	// Underlying layer would be aware the health check made a copy.
+ 	// So we sneakily set these values back, which simulates a race condition where

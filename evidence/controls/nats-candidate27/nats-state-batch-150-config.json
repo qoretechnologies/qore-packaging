@@ -1,0 +1,66 @@
+{
+  "source": "work/nats-prepared-26/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "target": "fedora",
+      "name": "fedora-nats-state-batch-fixed-150",
+      "count": 100,
+      "race": true,
+      "pattern": "^Test(JetStreamClusterConsumerState|JetStreamAtomicBatchPublishCleanup)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-state-batch-150/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go",
+        "work/nats-state-batch-150/jetstream_batching_test.go": "server/jetstream_batching_test.go"
+      }
+    },
+    {
+      "target": "fedora",
+      "name": "fedora-nats-state-batch-original-150",
+      "count": 50,
+      "race": true,
+      "pattern": "^Test(JetStreamClusterConsumerState|JetStreamAtomicBatchPublishCleanup)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go"
+    },
+    {
+      "target": "leap",
+      "name": "leap-nats-state-batch-fixed-150",
+      "count": 100,
+      "race": true,
+      "pattern": "^Test(JetStreamClusterConsumerState|JetStreamAtomicBatchPublishCleanup)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-state-batch-150/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go",
+        "work/nats-state-batch-150/jetstream_batching_test.go": "server/jetstream_batching_test.go"
+      }
+    },
+    {
+      "target": "leap",
+      "name": "leap-nats-state-batch-original-150",
+      "count": 50,
+      "race": true,
+      "pattern": "^Test(JetStreamClusterConsumerState|JetStreamAtomicBatchPublishCleanup)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go"
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-state-batch-fixed-150",
+      "count": 100,
+      "race": true,
+      "pattern": "^Test(JetStreamClusterConsumerState|JetStreamAtomicBatchPublishCleanup)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-state-batch-150/jetstream_cluster_1_test.go": "server/jetstream_cluster_1_test.go",
+        "work/nats-state-batch-150/jetstream_batching_test.go": "server/jetstream_batching_test.go"
+      }
+    },
+    {
+      "target": "el10",
+      "name": "el10-nats-state-batch-original-150",
+      "count": 50,
+      "race": true,
+      "pattern": "^Test(JetStreamClusterConsumerState|JetStreamAtomicBatchPublishCleanup)$",
+      "sublist": "work/nats-prepared-26/nats-server-2.15.0/server/sublist.go"
+    }
+  ]
+}

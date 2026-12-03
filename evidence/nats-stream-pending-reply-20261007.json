@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "date": "2026-10-07",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "WITHDRAWN: synthetic assignment control does not model the real replicated request lifecycle; production changes cause integration regressions.",
+  "root_cause": "processStreamLeaderChange atomically marked the assignment responded before checking isLeader. A follower callback sent nothing but consumed the response; a subsequent real election could no longer answer the pending assignment.",
+  "change": "Claim the response only for a leader callback. Follower state cleanup and leadership bookkeeping are unchanged; atomic duplicate-response protection remains enabled.",
+  "regression": "Install a private copy of a pending assignment on a real follower; invoke repeated follower callbacks, then request election of that exact server. A separate system-account client observes the API response. Verify successful/error replies, preservation of already-claimed flags and no additional API sends from duplicate leader callbacks.",
+  "coverage": {
+    "negative_subtests": 6,
+    "fixed_subtests": 180,
+    "integration_cases": 180,
+    "race_detector": true,
+    "integrations": [
+      "TestJetStreamClusterStreamFailTracking",
+      "TestJetStreamClusterStreamFailTrackingSnapshots",
+      "TestJetStreamClusterStreamLeaderChangeDedupeCleanupRace"
+    ]
+  },
+  "limits": [
+    "The candidate-39 Fedora UpdateStream timeout is not yet causally tied to this interleaving; sixty original focused runs and the fixed integration runs pass. That original timeout remains an explicit release gate.",
+    "Initial reply observers used the global account, then the system internal client. API replies use the system account with echo disabled, so both observers were invalid controls. The final separate system-account client receives the reply; initial failed setup logs remain in results.",
+    "The injected pending assignment is a test copy; no runtime rendezvous hooks, sleeps, retries or changed deadlines are introduced.",
+    "Historical atomic-batch creation, workqueue request timeout and sparse-consumer performance gates remain open."
+  ],
+  "results": {
+    "fedora": {
+      "baseline-final": {
+        "exit_code": 1,
+        "reported_passes": 0,
+        "log_sha256": "68d8c6e15b7c2f91fa4a6a89d322bd00da93653b11250baaa15a1a8202dfc5b9"
+      },
+      "fixed-final": {
+        "exit_code": 0,
+        "reported_passes": 90,
+        "log_sha256": "afd93cdbe44046f9ba4890a0c704888fef7739f1b629d8f27659404008266ecb"
+      },
+      "integration": {
+        "exit_code": 0,
+        "reported_passes": 60,
+        "log_sha256": "926e295fcc47abc70d47045106e03b4bd26c4b827f461d1460eb32657ce9a73a"
+      }
+    },
+    "leap": {
+      "baseline-final": {
+        "exit_code": 1,
+        "reported_passes": 0,
+        "log_sha256": "8c9075996d98abd0dbc4fcf4cc4666db34537ea5bfb61268b5f56627cbe49c73"
+      },
+      "fixed-final": {
+        "exit_code": 0,
+        "reported_passes": 90,
+        "log_sha256": "1a9309781511962fd4870e32784e1f2f1d0343c69a9d16806b8991e8664606f0"
+      },
+      "integration": {
+        "exit_code": 0,
+        "reported_passes": 60,
+        "log_sha256": "7e6486f03f1cc28233c862d814374d9a5b4a1d1d2cf297d255dfb8a332872969"
+      }
+    },
+    "el10": {
+      "baseline-final": {
+        "exit_code": 1,
+        "reported_passes": 0,
+        "log_sha256": "9a4832308f5811227007fa1cc55f388288280a62ebc4b76879d5f0b4950e6305"
+      },
+      "fixed-final": {
+        "exit_code": 0,
+        "reported_passes": 90,
+        "log_sha256": "26081d48efe9c746e1112b57205c05713b82fb076c17b16940e6f52ac0381da5"
+      },
+      "integration": {
+        "exit_code": 0,
+        "reported_passes": 60,
+        "log_sha256": "63b4897b56a73e92578fa7eb5c7528d7d4315bf36b524c58ebac21834bafa356"
+      }
+    }
+  },
+  "files_sha256": {
+    "evidence/controls/nats-stream-reply-20261007/config4.json": "fe91a3411ed2f0db7803dd5fb342adb0df6833fb84a03aa9f40d3a59a93950a4",
+    "evidence/controls/nats-stream-reply-20261007/el10-baseline-final-status.json": "e222eca37a29ca56f01d967a427b74b79c22134618103748b28cdf060e0ca036",
+    "evidence/controls/nats-stream-reply-20261007/el10-baseline-final.log.gz": "4eb9323c1ede8ae1a10ddd91e89f3c2bdf1a4ddbbefdcc38edac9d83753b5e22",
+    "evidence/controls/nats-stream-reply-20261007/el10-fixed-final-status.json": "51681aa0781d82da5205dd94811c8f4890c413b1326338d279e872fcab4c9555",
+    "evidence/controls/nats-stream-reply-20261007/el10-fixed-final.log.gz": "cfe947032608f95f02d063bc7d3626f9db269f24b597e48313e855b98c08b167",
+    "evidence/controls/nats-stream-reply-20261007/el10-integration-status.json": "f2286a54932b42edc1fa1e27edfc053534d8934f1261fe0eb4c31051bc2a3fb5",
+    "evidence/controls/nats-stream-reply-20261007/el10-integration.log.gz": "5b6f5578dfc34bdaa854f39d0fb04ae4857616939b71fd36e3bd909ff6c290b6",
+    "evidence/controls/nats-stream-reply-20261007/fedora-baseline-final-status.json": "3b5e2337af40150dd2c9ad6cd7f427ac90839d6b1f88c93532967659962fd104",
+    "evidence/controls/nats-stream-reply-20261007/fedora-baseline-final.log.gz": "92d64d699a413625251ce79b7af5aa56e3660890c7ffcd26ccc926907d7223f3",
+    "evidence/controls/nats-stream-reply-20261007/fedora-fixed-final-status.json": "b0351e2b3e21aaf350e23e0aea4253c38aae792a90a410e813b6d99f5485e425",
+    "evidence/controls/nats-stream-reply-20261007/fedora-fixed-final.log.gz": "a007a4ddeb193aec33834f7d328d7bfe0bd1eeca6269f7b877523a0b97a9f671",
+    "evidence/controls/nats-stream-reply-20261007/fedora-integration-status.json": "56d2ac4a29f74dd41d5b98ae4f0f95930a059ec806ee8cee46dd420ca0baada4",
+    "evidence/controls/nats-stream-reply-20261007/fedora-integration.log.gz": "787f1ed6f8eaa1cf877b073fbd0724e1728a4107a40aae18383ca73fa2317116",
+    "evidence/controls/nats-stream-reply-20261007/integration.json": "133d7be1f7ae89e9dcc5c690b32cc9e04ef0f36a8db29fd6bc46787101ae54f1",
+    "evidence/controls/nats-stream-reply-20261007/leap-baseline-final-status.json": "32cf3b261fb08984f75c6548c05a5bffe4ca3cfa690b2b11bf50746b66a02e6c",
+    "evidence/controls/nats-stream-reply-20261007/leap-baseline-final.log.gz": "eeeec0179d072f8f158c61e9a8611f704cf8e4a7843b7363f6251fb4a55a6dab",
+    "evidence/controls/nats-stream-reply-20261007/leap-fixed-final-status.json": "3f42d6a91a4cae3f8536557b13fa6759c143f0e8f0e0f0d7daaf8488ee3ac639",
+    "evidence/controls/nats-stream-reply-20261007/leap-fixed-final.log.gz": "a95aadd0375174bc70f5510fc3d71a42e88f205cd7289d0bc4c40df13a6f3a90",
+    "evidence/controls/nats-stream-reply-20261007/leap-integration-status.json": "8437b4436c17c640247a33fd9780d70a5897831c35b03603086ea0604b24b11e",
+    "evidence/controls/nats-stream-reply-20261007/leap-integration.log.gz": "275ccdc1610ae487b90bfc1471d04eafbd0bea4a2b523b89bff7193337a3ceb8",
+    "evidence/controls/nats-stream-reply-20261007/nats-server-stream-pending-reply.patch": "a2546bccc2ebf1d17c22c8cba3973772dcbbda919e2e378927b4447e685bca10",
+    "evidence/controls/nats-stream-reply-20261007/regression.go": "cb1dccc4f576ea75e83a6f847822cd7c03d66eafe90fce94c79aed61c493c799"
+  },
+  "superseded_by": "evidence/nats-reply-withdrawal-20261007.json"
+}

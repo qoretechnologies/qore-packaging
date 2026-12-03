@@ -1,0 +1,44 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join server-side account removal before reconnecting at a one-client limit.
+--- a/server/jwt_test.go
++++ b/server/jwt_test.go
+@@ -7815,7 +7815,7 @@
+ 	updateJwt(t, s.ClientURL(), sysCreds, sysJwt, 1)
+ 	updateJwt(t, s.ClientURL(), sysCreds, accJwt1, 1)
+ 
+-	nc, js := jsClientConnectURL(t, s.ClientURL(), nats.UserCredentials(accCreds))
++	nc, js := jsClientConnectURL(t, s.ClientURL(), nats.UserCredentials(accCreds), nats.NoReconnect())
+ 	defer nc.Close()
+ 
+ 	_, err := js.AddStream(&nats.StreamConfig{Name: "TEST", Replicas: 1, Subjects: []string{"foo"}})
+@@ -7828,9 +7828,28 @@
+ 	accJwt1 = encodeClaim(t, accClaim, accPub)
+ 	updateJwt(t, s.ClientURL(), sysCreds, accJwt1, 1)
+ 
+-	// Manually reconnect.
++	// The connection limit still rejects a second real client; internal
++	// JetStream clients must not consume the one permitted external slot.
++	acc, err := s.LookupAccount(accPub)
++	require_NoError(t, err)
++	require_Equal(t, acc.NumLocalConnections(), 1)
++	extra, err := nats.Connect(s.ClientURL(), nats.UserCredentials(accCreds), nats.NoReconnect())
++	if extra != nil {
++		extra.Close()
++	}
++	require_Error(t, err, nats.ErrMaxAccountConnectionsExceeded)
++
++	// Close the server endpoint synchronously so account removal has finished
++	// before reconnecting. Client Close only closes its socket: the server's
++	// read loop may still count it against the limit until EOF cleanup runs.
++	cid, err := nc.GetClientID()
++	require_NoError(t, err)
++	client := s.getClient(cid)
++	require_NotNil(t, client)
++	client.closeConnection(ClientClosed)
+ 	nc.Close()
+-	nc, js = jsClientConnectURL(t, s.ClientURL(), nats.UserCredentials(accCreds))
++	require_Equal(t, acc.NumLocalConnections(), 0)
++	nc, js = jsClientConnectURL(t, s.ClientURL(), nats.UserCredentials(accCreds), nats.NoReconnect())
+ 	defer nc.Close()
+ 
+ 	_, err = js.Publish("foo", nil)

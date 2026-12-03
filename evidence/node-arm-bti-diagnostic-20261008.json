@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "date": "2026-10-08",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "Source and controls qualified; exact diagnostic acceptance pending user approval.",
+  "diagnostic": "../deps/v8/src/codegen/arm64/assembler-arm64-inl.h:1056:18: warning: \u2018op\u2019 may be used uninitialized [-Wmaybe-uninitialized]",
+  "source_proof": [
+    "All six declared BranchTargetIdentifier values are handled: four initialize SystemHint, while kNone and kPacibsp terminate via UNREACHABLE. GCC considers unnamed enum values beyond the internal contract.",
+    "MacroAssembler::Bind filters kNone and kPacibsp; the remaining callers pass explicit named BTI identifiers. The hint argument is initialized on every permitted continuing path.",
+    "The unchanged bti, hint and ImmHint bodies produce all four independently checked ARM instruction words; unsupported modes reject before emitting or modifying output. All 128 valid immediate encodings and Debug out-of-range rejections are checked."
+  ],
+  "qualification": [
+    {
+      "mode": "release",
+      "compiler_warning_reproduced": true,
+      "normal": "PASS: 134 BTI/encoding cases; 2 unsupported branch modes rejected",
+      "normal_exit": 0,
+      "valgrind_exit": 0,
+      "valgrind_errors": 0,
+      "all_allocations_freed": true
+    },
+    {
+      "mode": "debug",
+      "compiler_warning_reproduced": true,
+      "normal": "PASS: 138 BTI/encoding cases; 2 unsupported branch modes rejected",
+      "normal_exit": 0,
+      "valgrind_exit": 0,
+      "valgrind_errors": 0,
+      "all_allocations_freed": true
+    }
+  ],
+  "details": {
+    "independent_encoding_reference": "LLVM llvm-mc aarch64 +bti assembly of bti, bti c, bti j and bti jc matches all four output words.",
+    "source_review": {
+      "path": "deps/v8/src/codegen/arm64/macro-assembler-arm64-inl.h",
+      "sha256": "eed5318aa7de56d12669a40bb12f9a1febeedec37775c2c11455f4d6921dfb01",
+      "excerpt": "\nvoid MacroAssembler::Bfxil(const Register& rd, const Register& rn, unsigned lsb,\n                           unsigned width) {\n  DCHECK(allow_macro_instructions());\n  DCHECK(!rd.IsZero());\n  bfxil(rd, rn, lsb, width);\n}\n\nvoid MacroAssembler::Bind(Label* label, BranchTargetIdentifier id) {\n  DCHECK(allow_macro_instructions());\n  if (id == BranchTargetIdentifier::kNone) {\n    bind(label);\n  } else {\n    // Emit this inside an InstructionAccurateScope to ensure there are no extra\n    // instructions between the bind and the target identifier instruction.\n    InstructionAccurateScope scope(this, 1);\n    bind(label);\n    if (id == BranchTargetIdentifier::kPacibsp) {\n      pacibsp();\n    } else {\n      bti(id);\n    }\n  }\n}\n\nvoid MacroAssembler::CodeEntry() { CallTarget(); }\n\nvoid MacroAssembler::ExceptionHandler() { JumpTarget(); }\n\nvoid MacroAssembler::BindExceptionHandler(Label* label) {\n  BindJumpTarget(label);\n}\n\nvoid MacroAssembler::JumpTarget() {\n#ifdef V8_ENABLE_CONTROL_FLOW_INTEGRITY\n  bti(BranchTargetIdentifier::kBtiJump);\n#endif\n}\n\nvoid MacroAssembler::BindJumpTarget(Label* label) {\n#ifdef V8_ENABLE_CONTROL_FLOW_INTEGRITY\n  Bind(label, BranchTargetIdentifier::kBtiJump);\n#else\n  Bind(label);\n#endif\n}\n\nvoid MacroAssembler::CallTarget() {\n#ifdef V8_ENABLE_CONTROL_FLOW_INTEGRITY\n  bti(BranchTargetIdentifier::kBtiCall);\n#endif\n}\n\nvoid MacroAssembler::JumpOrCallTarget() {\n#ifdef V8_ENABLE_CONTROL_FLOW_INTEGRITY\n  bti(BranchTargetIdentifier::kBtiJumpCall);\n#endif\n}"
+    }
+  },
+  "approval": {
+    "state": "pending",
+    "scope": "Only the exact source site and data flow named above; no suppression or compiler-flag change."
+  },
+  "limits": [
+    "Exact enum declarations and three function bodies are unchanged. The assembler buffer is replaced by a count/word emitter; register encoding uses the zero-register constant 31 and the unchanged hint bit positions.",
+    "UNREACHABLE/DCHECK throw a trivial test-only exception to verify rejection and unchanged output. Production termination policy is unchanged. Fabricated unnamed enum values are outside the producer contract.",
+    "This host control checks encoding, not execution or branch-protection enforcement on ARM hardware. Native OBS build/runtime qualification remains required."
+  ],
+  "files_sha256": {
+    "evidence/controls/node-arm-bti-20261008/V8-LICENSE": "6ab33af8774a0f396ee3aeeb761e3229057682d6f9fa7f572e390c2cb3a6e509",
+    "evidence/controls/node-arm-bti-20261008/audit.rst": "7ee18d969ff5ec3b61b28701b03c22605958e96ac436bafb4aacad333945294a",
+    "evidence/controls/node-arm-bti-20261008/control.cc": "84e283f6c1264667739151c837f2806894ffec66d38b4c887497447fb4221e11",
+    "evidence/controls/node-arm-bti-20261008/debug-compile.log.gz": "b4faf729b3f3b75bf54dbb3b5c996fc5ef75cd154cecd0ef8109948259ccebfa",
+    "evidence/controls/node-arm-bti-20261008/debug-normal.log.gz": "58726f4039a251dca48907855837f8e995e9178283a20a03953037795ceade8d",
+    "evidence/controls/node-arm-bti-20261008/debug-valgrind.log.gz": "6b004c8fa680022c35e0ab2703d1fb6c955ef277c5884735aaa4ed55428d4324",
+    "evidence/controls/node-arm-bti-20261008/encoding.s": "84d967b3b9e7e276ffe6c9982280cd939a5f42f17808705aa245f21e76630ff9",
+    "evidence/controls/node-arm-bti-20261008/llvm-encoding.log.gz": "12a865030436b51dc56b15e6df75c401acd9d114852fdcb241aafe2c20046bb0",
+    "evidence/controls/node-arm-bti-20261008/prepare-node-bti-control-20261008.py": "a6a7fe0891638364b87d1b306234e139becd394534793ca13064c8a8b749f0d4",
+    "evidence/controls/node-arm-bti-20261008/record.py": "0f8c99721e21e7ffc75d9e92ddcbb37527264dd0b612a400a2c6ce8092dcf4a2",
+    "evidence/controls/node-arm-bti-20261008/release-compile.log.gz": "b4faf729b3f3b75bf54dbb3b5c996fc5ef75cd154cecd0ef8109948259ccebfa",
+    "evidence/controls/node-arm-bti-20261008/release-normal.log.gz": "3d80330944f8153abe7aff9a1f0cc54a564adc04cb63acdf6edbb6324923a0ae",
+    "evidence/controls/node-arm-bti-20261008/release-valgrind.log.gz": "3c3a90962ccf50e0078148e4aa049ade9b7e38aaa804fc39fb1827e078bc7fc4",
+    "evidence/controls/node-arm-bti-20261008/run.py": "8d4616c46d91518b0b9f0298d47421c7fe9d0f17c904a7639be1fb8e15cdde64",
+    "evidence/controls/node-arm-bti-20261008/source-extracts.json": "c8cd93cda6d368ae0adc4e36db8b8a64381de7f64f48a86fc16b9b3beda0fc2c",
+    "evidence/controls/node-arm-bti-20261008/status.json": "9046c3327d0126198e07b56c20035f2ed7fb9217590131c8d47957645c18d4db"
+  }
+}

@@ -1,0 +1,45 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/jetstream_cluster_2_test.go
++++ b/server/jetstream_cluster_2_test.go
+@@ -6550,6 +6550,8 @@
+ 	})
+ 	require_NoError(t, err)
+ 
++	awaitStreamRouteInterest(t, c, nc, "TEST")
++
+ 	msg := bytes.Repeat([]byte("Z"), 3)
+ 	for i := 0; i < 100; i++ {
+ 		js.PublishAsync("foo", msg)
+@@ -6580,6 +6582,10 @@
+ 
+ 	sub, err := js.PullSubscribe("foo", "d", nats.BindStream("M"))
+ 	require_NoError(t, err)
++
++	_, err = js.ConsumerInfo("M", "d")
++	require_NoError(t, err)
++	awaitConsumerRouteInterest(t, c, nc, c.consumerLeader(globalAccountName, "M", "d"))
+ 
+ 	// Make sure we only have "foo" and that sequence numbers preserved.
+ 	sseq, dseq := uint64(1), uint64(1)
+@@ -7480,6 +7486,8 @@
+ 	}
+ 	_, err := js.AddStream(cfg)
+ 	require_NoError(t, err)
++
++	awaitStreamRouteInterest(t, c, nc, "TEST")
+ 
+ 	num := 100
+ 	for l := 0; l < 5; l++ {
+--- a/server/jetstream_cluster_3_test.go
++++ b/server/jetstream_cluster_3_test.go
+@@ -4129,6 +4129,10 @@
+ 
+ 	sub, err := js.PullSubscribe("foo", "d")
+ 	require_NoError(t, err)
++
++	_, err = js.ConsumerInfo("TEST", "d")
++	require_NoError(t, err)
++	awaitConsumerRouteInterest(t, c, nc, c.consumerLeader(globalAccountName, "TEST", "d"))
+ 
+ 	fetch, ack := 122, 22
+ 	msgs, err := sub.Fetch(fetch, nats.MaxWait(10*time.Second))

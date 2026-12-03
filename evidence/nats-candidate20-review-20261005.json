@@ -1,0 +1,248 @@
+{
+  "schema": 1,
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "date": "2026-10-05",
+  "candidate": "work/nats-server-candidate-20",
+  "status": "All three full RPM checks failed; installed and C-client handoff stopped before execution.",
+  "targets": {
+    "fedora": {
+      "exit_code": 1,
+      "terminal_results": {
+        "pass": 9477,
+        "skip": 72,
+        "fail": 8
+      },
+      "failed_tests": [
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestJetStreamClusterFullConsumerState",
+          "output": [
+            "=== RUN   TestJetStreamClusterFullConsumerState",
+            "    jetstream_cluster_1_test.go:826: nats: no responders available for request",
+            "--- FAIL: TestJetStreamClusterFullConsumerState (0.50s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestJetStreamClusterStreamMaxAgeScaleUp",
+          "output": [
+            "=== RUN   TestJetStreamClusterStreamMaxAgeScaleUp",
+            "--- FAIL: TestJetStreamClusterStreamMaxAgeScaleUp (19.42s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestJetStreamClusterStreamMaxAgeScaleUp/file",
+          "output": [
+            "=== RUN   TestJetStreamClusterStreamMaxAgeScaleUp/file",
+            "    jetstream_cluster_3_test.go:3179: No response for \"HELLO\" (error: nats: no responders available for request)",
+            "--- FAIL: TestJetStreamClusterStreamMaxAgeScaleUp/file (0.00s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server/pse",
+          "test": "TestPSEmulationMem",
+          "output": [
+            "=== RUN   TestPSEmulationMem",
+            "    pse_test.go:88: RSSs did not match close enough: 3371008 vs 4669440",
+            "--- FAIL: TestPSEmulationMem (0.00s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/test",
+          "test": "TestOCSPLocalIssuerDetermination",
+          "output": [
+            "=== RUN   TestOCSPLocalIssuerDetermination",
+            "--- FAIL: TestOCSPLocalIssuerDetermination (139.05s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/test",
+          "test": "TestOCSPLocalIssuerDetermination/Correct_issuer_configured_in_cert_bundle",
+          "output": [
+            "=== RUN   TestOCSPLocalIssuerDetermination/Correct_issuer_configured_in_cert_bundle",
+            "    ocsp_test.go:3677: Expected to connect, got nats: tls error: write tcp [::1]:52250->[::1]:37839: i/o timeout",
+            "    ocsp_test.go:3698: Expected response",
+            "--- FAIL: TestOCSPLocalIssuerDetermination/Correct_issuer_configured_in_cert_bundle (74.13s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/test",
+          "test": "TestOCSPPeerGoodClients",
+          "output": [
+            "=== RUN   TestOCSPPeerGoodClients",
+            "--- FAIL: TestOCSPPeerGoodClients (43.12s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/test",
+          "test": "TestOCSPPeerGoodClients/Default_cache:_mTLS_OCSP_peer_check_on_inbound_client_connection,_client_of_intermediate_CA_2",
+          "output": [
+            "=== RUN   TestOCSPPeerGoodClients/Default_cache:_mTLS_OCSP_peer_check_on_inbound_client_connection,_client_of_intermediate_CA_2",
+            "    ocsp_peer_test.go:197: Expected to connect, got nats: tls error: write tcp [::1]:42888->[::1]:40657: i/o timeout",
+            "    ocsp_peer_test.go:216: Expected response",
+            "--- FAIL: TestOCSPPeerGoodClients/Default_cache:_mTLS_OCSP_peer_check_on_inbound_client_connection,_client_of_intermediate_CA_2 (4.71s)"
+          ]
+        }
+      ],
+      "race_reports": 0
+    },
+    "leap": {
+      "exit_code": 1,
+      "terminal_results": {
+        "pass": 9481,
+        "skip": 72,
+        "fail": 4
+      },
+      "failed_tests": [
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestJetStreamClusterConsumerReplicasAfterScaleMoveConsumer",
+          "output": [
+            "=== RUN   TestJetStreamClusterConsumerReplicasAfterScaleMoveConsumer",
+            "    jetstream_cluster_4_test.go:3424: context deadline exceeded",
+            "--- FAIL: TestJetStreamClusterConsumerReplicasAfterScaleMoveConsumer (10.92s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestJetStreamClusterUserGivenConsNameWithLeaderChange",
+          "output": [
+            "=== RUN   TestJetStreamClusterUserGivenConsNameWithLeaderChange",
+            "    jetstream_cluster_3_test.go:602: Failed getting next message: nats: no responders available for request",
+            "--- FAIL: TestJetStreamClusterUserGivenConsNameWithLeaderChange (2.83s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceJetStreamDeleteConsumerWithInterestStreamAndHighSeqs",
+          "output": [
+            "=== RUN   TestNoRaceJetStreamDeleteConsumerWithInterestStreamAndHighSeqs",
+            "    norace_1_test.go:5964: Consumer delete took too long: 28.864142ms vs baseline 228.42\u00b5s",
+            "--- FAIL: TestNoRaceJetStreamDeleteConsumerWithInterestStreamAndHighSeqs (5.25s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestNoRaceStoreReverseWalkWithDeletesPerf",
+          "output": [
+            "=== RUN   TestNoRaceStoreReverseWalkWithDeletesPerf",
+            "    norace_2_test.go:3084: require 75.953358ms to be less than 72.203566ms",
+            "--- FAIL: TestNoRaceStoreReverseWalkWithDeletesPerf (2.89s)"
+          ]
+        }
+      ],
+      "race_reports": 0
+    },
+    "el10": {
+      "exit_code": 1,
+      "terminal_results": {
+        "pass": 9475,
+        "skip": 72,
+        "fail": 10
+      },
+      "failed_tests": [
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestFileStoreConsumerDeliveredAndAckUpdates",
+          "output": [
+            "=== RUN   TestFileStoreConsumerDeliveredAndAckUpdates",
+            "--- FAIL: TestFileStoreConsumerDeliveredAndAckUpdates (0.51s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestFileStoreConsumerDeliveredAndAckUpdates/None-None",
+          "output": [
+            "=== RUN   TestFileStoreConsumerDeliveredAndAckUpdates/None-None",
+            "    filestore_test.go:3061: States don't match! NEW &{Delivered:{Consumer:0 Stream:0} AckFloor:{Consumer:0 Stream:0} Pending:map[] Redelivered:map[]} OLD &{Delivered:{Consumer:10 Stream:200} AckFloor:{Consumer:5 Stream:165} Pending:map[170:0x2be7bbf1a960 173:0x2be7bbf1a970 200:0x2be7bbf1a980] Redelivered:map[]}",
+            "--- FAIL: TestFileStoreConsumerDeliveredAndAckUpdates/None-None (0.00s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestJetStreamClusterConsumerHealthCheckMustNotRecreate",
+          "output": [
+            "=== RUN   TestJetStreamClusterConsumerHealthCheckMustNotRecreate",
+            "    jetstream_cluster_1_test.go:8543: require true, but got false",
+            "--- FAIL: TestJetStreamClusterConsumerHealthCheckMustNotRecreate (0.49s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/server",
+          "test": "TestRoutePoolAndPerAccountErrors",
+          "output": [
+            "=== RUN   TestRoutePoolAndPerAccountErrors",
+            "    routes_test.go:1957: Expected error about no route for account, got 127.0.0.1:43922 - rid:12 - attempted to connect to route port - user:HA",
+            "--- FAIL: TestRoutePoolAndPerAccountErrors (1.15s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/test",
+          "test": "TestOCSPPeerAllowWhenCAUnreachableOption",
+          "output": [
+            "=== RUN   TestOCSPPeerAllowWhenCAUnreachableOption",
+            "--- FAIL: TestOCSPPeerAllowWhenCAUnreachableOption (26.47s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/test",
+          "test": "TestOCSPPeerAllowWhenCAUnreachableOption/No_response_in_cache_for_UserA1_--_should_be_allowed_connection",
+          "output": [
+            "=== RUN   TestOCSPPeerAllowWhenCAUnreachableOption/No_response_in_cache_for_UserA1_--_should_be_allowed_connection",
+            "    ocsp_peer_test.go:2293: Expected to connect, got nats: tls error: write tcp 127.0.0.1:35878->127.0.0.1:41307: i/o timeout",
+            "--- FAIL: TestOCSPPeerAllowWhenCAUnreachableOption/No_response_in_cache_for_UserA1_--_should_be_allowed_connection (7.51s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/test",
+          "test": "TestOCSPPeerIncrementalSaveLocalCache",
+          "output": [
+            "=== RUN   TestOCSPPeerIncrementalSaveLocalCache",
+            "--- FAIL: TestOCSPPeerIncrementalSaveLocalCache (8.66s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/test",
+          "test": "TestOCSPPeerIncrementalSaveLocalCache/Default_cache,_short_form:_mTLS_OCSP_peer_check_on_inbound_client_connection,_UserA1_client_of_intermediate_CA_1",
+          "output": [
+            "=== RUN   TestOCSPPeerIncrementalSaveLocalCache/Default_cache,_short_form:_mTLS_OCSP_peer_check_on_inbound_client_connection,_UserA1_client_of_intermediate_CA_1",
+            "    ocsp_peer_test.go:2551: Expected an extant local cache file, got error: stat _rc_/cache.json: no such file or directory",
+            "--- FAIL: TestOCSPPeerIncrementalSaveLocalCache/Default_cache,_short_form:_mTLS_OCSP_peer_check_on_inbound_client_connection,_UserA1_client_of_intermediate_CA_1 (3.80s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/test",
+          "test": "TestOCSPPeerUnknownIsGoodOption",
+          "output": [
+            "=== RUN   TestOCSPPeerUnknownIsGoodOption",
+            "--- FAIL: TestOCSPPeerUnknownIsGoodOption (18.48s)"
+          ]
+        },
+        {
+          "package": "github.com/nats-io/nats-server/v2/test",
+          "test": "TestOCSPPeerUnknownIsGoodOption/Unknown_NATS_client_with_unknown_is_good_set_to_true",
+          "output": [
+            "=== RUN   TestOCSPPeerUnknownIsGoodOption/Unknown_NATS_client_with_unknown_is_good_set_to_true",
+            "    ocsp_peer_test.go:2087: Expected to connect, got nats: tls error: write tcp [::1]:41628->[::1]:39573: i/o timeout",
+            "--- FAIL: TestOCSPPeerUnknownIsGoodOption/Unknown_NATS_client_with_unknown_is_good_set_to_true (9.43s)"
+          ]
+        }
+      ],
+      "race_reports": 0
+    }
+  },
+  "sha256": {
+    "results/fedora-nats-server-candidate-20/build.log": "ede035ec7b67e75d4465971797fbe47a381ae9c102a33474a87ae411e40178f4",
+    "results/fedora-nats-server-candidate-20/build.json": "6108c89a0c80061e38d7b8d17a8248efd67ab89acbe947c4bed4342f8dc7dee2",
+    "results/fedora-nats-server-candidate-20/rpmbuild/BUILD/nats-server-2.14.7-build/nats-server-2.14.7/nats-test-results.json": "ac7b162dd9de57c0f4198c9e001a01b54b79a0e73197902b55606ccb95c24001",
+    "results/leap-nats-server-candidate-20/build.log": "662b8a1a7b79f00caee389b7f7a4f9c5784632abf60fe2da69c23f4aaf7f9bde",
+    "results/leap-nats-server-candidate-20/build.json": "7ea0cad88b3e765692c97d8ad24e443ffce5cd5250af99e3009c7e602525558e",
+    "results/leap-nats-server-candidate-20/rpmbuild/BUILD/nats-server-2.14.7-build/nats-server-2.14.7/nats-test-results.json": "6aabc820cc5effc15263f37f0f119e85dddfc799861af2d503f73f9b5a1d7311",
+    "results/el10-nats-server-candidate-20/build.log": "1f37454487c6c3732c1ace7bc15143a5fb51cef45491d91a6a7e56bf4b293669",
+    "results/el10-nats-server-candidate-20/build.json": "173ebb6cb137f40cf2cc5fed2af9109afd99aa03953fe9525382b54c2c3fc343",
+    "results/el10-nats-server-candidate-20/rpmbuild/BUILD/nats-server-2.14.7/nats-test-results.json": "3992ec6f4ad92e33336aa6d3ceceaccb42b12b9bfffa22f8d25279a62d87117f",
+    "results/nats-candidate-20-build-status.json": "d78634b2266533e79c604ee7bcc9e9ae532407f017bde26a4d0612c2404bf04e",
+    "results/nats-candidate20-handoff-status.json": "7cb5d2be6e1c6514d6cda33a3542862bf3f21f061bf26f560a481140f4edc8a2"
+  }
+}

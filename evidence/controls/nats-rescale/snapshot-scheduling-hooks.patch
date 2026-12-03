@@ -1,0 +1,35 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+--- a/server/jetstream_cluster.go
++++ b/server/jetstream_cluster.go
+@@ -3648,6 +3648,13 @@
+ 					continue
+ 				}
+ 
++				if natsRescaleBeforeApply != nil && isLeader {
++					for _, entry := range ce.Entries {
++						if entry.Type == EntrySnapshot {
++							natsRescaleBeforeApply(mset)
++						}
++					}
++				}
+ 				// Apply our entries.
+ 				if maxApplied, err := js.applyStreamEntries(mset, n, ce, isRecovering, batch); err == nil {
+ 					// Update our applied.
+@@ -11760,6 +11767,9 @@
+ 		index, _, applied := node.Progress()
+ 		// Only skip if our log has enough entries, and they could be applied in the future.
+ 		if index >= sreq.MinApplied && applied < sreq.MinApplied {
++			if natsRescaleEarlyCatchup != nil {
++				natsRescaleEarlyCatchup(mset, sreq.MinApplied, index, applied)
++			}
+ 			return
+ 		}
+ 		// We know here we've either applied enough entries, or our log doesn't have enough entries.
+@@ -12056,3 +12066,7 @@
+ 	jsaUpdatesSubT       = "$JSC.ARU.%s.*"
+ 	jsaUpdatesPubT       = "$JSC.ARU.%s.%s"
+ )
++
++// Diagnostic scheduling controls, not part of the RPM source patches.
++var natsRescaleBeforeApply func(*stream)
++var natsRescaleEarlyCatchup func(*stream, uint64, uint64, uint64)

@@ -1,0 +1,78 @@
+{
+  "source": "work/nats-prepared-40/nats-server-2.15.0",
+  "workers": 3,
+  "cases": [
+    {
+      "name": "fedora-nats-ghost-replay-222-baseline",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ghost-replay-222/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-ghost-replay-222/baseline-jetstream_helpers_test.go": "server/jetstream_helpers_test.go"
+      },
+      "race": true,
+      "count": 1,
+      "pattern": "^TestRPMGhostReplay"
+    },
+    {
+      "name": "fedora-nats-ghost-replay-222-fixed",
+      "target": "fedora",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ghost-replay-222/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-ghost-replay-222/jetstream_helpers_test.go": "server/jetstream_helpers_test.go"
+      },
+      "race": true,
+      "count": 100,
+      "pattern": "^TestRPMGhostReplay"
+    },
+    {
+      "name": "leap-nats-ghost-replay-222-baseline",
+      "target": "leap",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ghost-replay-222/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-ghost-replay-222/baseline-jetstream_helpers_test.go": "server/jetstream_helpers_test.go"
+      },
+      "race": true,
+      "count": 1,
+      "pattern": "^TestRPMGhostReplay"
+    },
+    {
+      "name": "leap-nats-ghost-replay-222-fixed",
+      "target": "leap",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ghost-replay-222/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-ghost-replay-222/jetstream_helpers_test.go": "server/jetstream_helpers_test.go"
+      },
+      "race": true,
+      "count": 100,
+      "pattern": "^TestRPMGhostReplay"
+    },
+    {
+      "name": "el10-nats-ghost-replay-222-baseline",
+      "target": "el10",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ghost-replay-222/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-ghost-replay-222/baseline-jetstream_helpers_test.go": "server/jetstream_helpers_test.go"
+      },
+      "race": true,
+      "count": 1,
+      "pattern": "^TestRPMGhostReplay"
+    },
+    {
+      "name": "el10-nats-ghost-replay-222-fixed",
+      "target": "el10",
+      "sublist": "work/nats-prepared-40/nats-server-2.15.0/server/sublist.go",
+      "overlays": {
+        "work/nats-ghost-replay-222/jetstream_cluster_4_test.go": "server/jetstream_cluster_4_test.go",
+        "work/nats-ghost-replay-222/jetstream_helpers_test.go": "server/jetstream_helpers_test.go"
+      },
+      "race": true,
+      "count": 100,
+      "pattern": "^TestRPMGhostReplay"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Observe leader advisories and ordered stream route propagation.
+--- a/server/jetstream_cluster_1_test.go
++++ b/server/jetstream_cluster_1_test.go
+@@ -6693,7 +6693,9 @@
+ 	}
+ 
+ 	// Make sure we received our leader elected advisory.
+-	leadv, _ := lesub.NextMsg(0)
++	// Receipt of the creation reply does not join the advisory delivery.
++	leadv, err := lesub.NextMsg(3 * time.Second)
++	require_NoError(t, err)
+ 	if leadv == nil {
+ 		t.Fatalf("Expected to receive a leader elected advisory")
+ 	}
+--- a/server/jetstream_cluster_3_test.go
++++ b/server/jetstream_cluster_3_test.go
+@@ -4120,6 +4120,8 @@
+ 		Replicas: 3,
+ 	})
+ 	require_NoError(t, err)
++
++	awaitStreamRouteInterest(t, c, nc, "TEST")
+ 
+ 	for i := 0; i < 1000; i++ {
+ 		sendStreamMsg(t, nc, "foo", "HELLO")

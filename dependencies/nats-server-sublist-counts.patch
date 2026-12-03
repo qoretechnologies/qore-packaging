@@ -1,0 +1,261 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Count distinct queue subscriptions consistently and preserve weighted cache insertion.
+# Traverse every overlapping wildcard when counting; boolean queries still short-circuit.
+--- a/server/sublist.go
++++ b/server/sublist.go
+@@ -57,8 +57,9 @@
+ 
+ // SublistResult is a result structure better optimized for queue subs.
+ type SublistResult struct {
+-	psubs []*subscription
+-	qsubs [][]*subscription // don't make this a map, too expensive to iterate
++	psubs  []*subscription
++	qsubs  [][]*subscription // don't make this a map, too expensive to iterate
++	nqsubs int               // distinct queue subscriptions, before expanding remote weights
+ }
+ 
+ // A Sublist stores and efficiently retrieves subscriptions.
+@@ -461,7 +462,7 @@
+ 
+ // Deep copy
+ func copyResult(r *SublistResult) *SublistResult {
+-	nr := &SublistResult{}
++	nr := &SublistResult{nqsubs: r.nqsubs}
+ 	nr.psubs = append([]*subscription(nil), r.psubs...)
+ 	for _, qr := range r.qsubs {
+ 		nqr := append([]*subscription(nil), qr...)
+@@ -477,10 +478,18 @@
+ 	if sub.queue == nil {
+ 		nr.psubs = append(nr.psubs, sub)
+ 	} else {
+-		if i := findQSlot(sub.queue, nr.qsubs); i >= 0 {
++		i := findQSlot(sub.queue, nr.qsubs)
++		if i < 0 {
++			i = len(nr.qsubs)
++			nr.qsubs = append(nr.qsubs, nil)
++		}
++		nr.nqsubs++
++		weight := 1
++		if isRemoteQSub(sub) {
++			weight = int(atomic.LoadInt32(&sub.qw))
++		}
++		for n := 0; n < weight; n++ {
+ 			nr.qsubs[i] = append(nr.qsubs[i], sub)
+-		} else {
+-			nr.qsubs = append(nr.qsubs, []*subscription{sub})
+ 		}
+ 	}
+ 	return nr
+@@ -646,9 +655,7 @@
+ 		if r, ok = s.cache[subject]; ok {
+ 			if np != nil && nq != nil {
+ 				*np += len(r.psubs)
+-				for _, qsub := range r.qsubs {
+-					*nq += len(qsub)
+-				}
++				*nq += r.nqsubs
+ 			}
+ 			matched = len(r.psubs)+len(r.qsubs) > 0
+ 		}
+@@ -739,6 +746,7 @@
+ 			nqsub := make([]*subscription, 0, len(qr))
+ 			results.qsubs = append(results.qsubs, nqsub)
+ 		}
++		results.nqsubs += len(qr)
+ 		for sub := range qr {
+ 			if isRemoteQSub(sub) {
+ 				ns := atomic.LoadInt32(&sub.qw)
+@@ -799,22 +807,33 @@
+ 
+ func matchLevelForAny(l *level, toks []string, np, nq *int) bool {
+ 	var pwc, n *node
++	var matched bool
++	counting := np != nil && nq != nil
++	visit := func(n *node) bool {
++		if counting {
++			*np += len(n.psubs)
++			for _, qsub := range n.qsubs {
++				*nq += len(qsub)
++			}
++		}
++		return len(n.psubs) > 0 || len(n.qsubs) > 0
++	}
+ 	for i, t := range toks {
+ 		if l == nil {
+-			return false
+-		}
+-		if l.fwc != nil {
+-			if np != nil && nq != nil {
+-				*np += len(l.fwc.psubs)
+-				for _, qsub := range l.fwc.qsubs {
+-					*nq += len(qsub)
++			return matched
++		}
++		if l.fwc != nil && visit(l.fwc) {
++			if !counting {
++				return true
++			}
++			matched = true
++		}
++		if pwc = l.pwc; pwc != nil {
++			if matchLevelForAny(pwc.next, toks[i+1:], np, nq) {
++				if !counting {
++					return true
+ 				}
+-			}
+-			return true
+-		}
+-		if pwc = l.pwc; pwc != nil {
+-			if match := matchLevelForAny(pwc.next, toks[i+1:], np, nq); match {
+-				return true
++				matched = true
+ 			}
+ 		}
+ 		n = l.nodes[t]
+@@ -824,27 +843,16 @@
+ 			l = nil
+ 		}
+ 	}
+-	if n != nil {
+-		if np != nil && nq != nil {
+-			*np += len(n.psubs)
+-			for _, qsub := range n.qsubs {
+-				*nq += len(qsub)
+-			}
+-		}
+-		if len(n.plist) > 0 || len(n.psubs) > 0 || len(n.qsubs) > 0 {
++	if n != nil && visit(n) {
++		if !counting {
+ 			return true
+ 		}
+-	}
+-	if pwc != nil {
+-		if np != nil && nq != nil {
+-			*np += len(pwc.psubs)
+-			for _, qsub := range pwc.qsubs {
+-				*nq += len(qsub)
+-			}
+-		}
+-		return len(pwc.plist) > 0 || len(pwc.psubs) > 0 || len(pwc.qsubs) > 0
+-	}
+-	return false
++		matched = true
++	}
++	if pwc != nil && visit(pwc) {
++		matched = true
++	}
++	return matched
+ }
+ 
+ // lnt is used to track descent into levels for a removal for pruning.
+--- a/server/sublist_test.go
++++ b/server/sublist_test.go
+@@ -23,6 +23,7 @@
+ 	"strconv"
+ 	"strings"
+ 	"sync"
++	"sync/atomic"
+ 	"testing"
+ 	"time"
+ 
+@@ -2487,3 +2488,100 @@
+ 		})
+ 	}
+ }
++
++// Count subscriptions independently of cache population and remote delivery weight.
++func TestSublistInterestCacheConsistency(t *testing.T) {
++	for _, cache := range []bool{false, true} {
++		for _, kind := range []int{ROUTER, LEAF} {
++			for _, weight := range []int32{0, 1, 2, 10} {
++				t.Run(fmt.Sprintf("cache=%t/kind=%d/weight=%d", cache, kind, weight), func(t *testing.T) {
++					sl := NewSublistNoCache()
++					if cache {
++						sl = NewSublistWithCache()
++					}
++					plain := newSub("foo.bar")
++					local := newQSub("foo.bar", "queue")
++					remote := newRemoteQSub("foo.bar", "queue", weight)
++					remote.client.kind = kind
++					check := func(np, nq int) {
++						t.Helper()
++						for _, subject := range []string{"foo.bar", "other", "foo", "foo.bar.baz"} {
++							wantp, wantq := 0, 0
++							if subject == "foo.bar" {
++								wantp, wantq = np, nq
++							}
++							for j := 0; j < 2; j++ {
++								p, q := sl.NumInterest(subject)
++								require_Equal(t, p, wantp)
++								require_Equal(t, q, wantq)
++								sl.Match(subject)
++							}
++						}
++					}
++					check(0, 0)
++					require_NoError(t, sl.Insert(plain))
++					require_NoError(t, sl.Insert(local))
++					require_NoError(t, sl.Insert(remote))
++					check(1, 2)
++					result := sl.Match("foo.bar")
++					require_Equal(t, len(result.qsubs), 1)
++					require_Equal(t, len(result.qsubs[0]), 1+int(weight))
++					atomic.StoreInt32(&remote.qw, 3)
++					sl.UpdateRemoteQSub(remote)
++					check(1, 2)
++					require_Equal(t, len(sl.Match("foo.bar").qsubs[0]), 4)
++					require_NoError(t, sl.Remove(remote))
++					check(1, 1)
++					require_NoError(t, sl.Remove(local))
++					require_NoError(t, sl.Remove(plain))
++					check(0, 0)
++				})
++			}
++		}
++	}
++}
++
++func TestSublistOverlappingInterestCounts(t *testing.T) {
++	for _, cache := range []bool{false, true} {
++		t.Run(fmt.Sprintf("cache=%t", cache), func(t *testing.T) {
++			sl := NewSublistNoCache()
++			if cache {
++				sl = NewSublistWithCache()
++			}
++			patterns := []string{"foo.bar", "foo.*", "*.bar", "foo.>", ">", "*.>", "*.*"}
++			var subs []*subscription
++			for i, pattern := range patterns {
++				plain := newSub(pattern)
++				queue := newRemoteQSub(pattern, fmt.Sprintf("queue-%d", i%2), 3)
++				subs = append(subs, plain, queue)
++				require_NoError(t, sl.Insert(plain))
++				require_NoError(t, sl.Insert(queue))
++			}
++			for _, subject := range []string{"foo.bar", "foo.other", "other.bar", "foo", "foo.bar.baz", "other", "", "foo..bar"} {
++				t.Run(subject, func(t *testing.T) {
++					expected := 0
++					if IsValidLiteralSubject(subject) {
++						for _, pattern := range patterns {
++							if matchLiteral(subject, pattern) {
++								expected++
++							}
++						}
++					}
++					for i := 0; i < 2; i++ {
++						np, nq := sl.NumInterest(subject)
++						require_Equal(t, np, expected)
++						require_Equal(t, nq, expected)
++						require_Equal(t, sl.HasInterest(subject), expected > 0)
++						sl.Match(subject)
++					}
++				})
++			}
++			for _, sub := range subs {
++				require_NoError(t, sl.Remove(sub))
++			}
++			np, nq := sl.NumInterest("foo.bar")
++			require_Equal(t, np, 0)
++			require_Equal(t, nq, 0)
++		})
++	}
++}

@@ -1,0 +1,128 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Join consumer and partial-batch completion; capture stream-creation diagnostics on failure.
+--- a/server/jetstream_cluster_1_test.go
++++ b/server/jetstream_cluster_1_test.go
+@@ -742,13 +742,16 @@
+ 		t.Fatalf("Unexpected error: %v", err)
+ 	}
+ 
++	// Consumer creation completes before its request subscription reaches
++	// the non-replica ingress server used by this failover test.
++	awaitConsumerRouteInterest(t, c, nc, c.consumerLeader(globalAccountName, "TEST", "dlc"))
++
+ 	// Pull 5 messages and ack.
+ 	for _, m := range fetchMsgs(t, sub, 5, 5*time.Second) {
+-		m.AckSync()
+-	}
+-
+-	// Let state propagate for exact comparison below.
+-	time.Sleep(200 * time.Millisecond)
++		require_NoError(t, m.AckSync())
++	}
++
++	// AckSync replies only after the acknowledgement is committed.
+ 
+ 	ci, err := sub.ConsumerInfo()
+ 	if err != nil {
+@@ -775,13 +778,16 @@
+ 		t.Fatalf("Consumer ackfloor did not match after leader switch, wanted %+v, got %+v", ci.AckFloor, nci.AckFloor)
+ 	}
+ 
++	awaitConsumerRouteInterest(t, c, nc, c.consumerLeader(globalAccountName, "TEST", "dlc"))
++
+ 	// Now make sure we can receive new messages.
+ 	// Pull last 5.
+ 	for _, m := range fetchMsgs(t, sub, 5, 5*time.Second) {
+-		m.AckSync()
+-	}
+-
+-	nci, _ = sub.ConsumerInfo()
++		require_NoError(t, m.AckSync())
++	}
++
++	nci, err = sub.ConsumerInfo()
++	require_NoError(t, err)
+ 	if nci.Delivered.Consumer != 10 || nci.Delivered.Stream != 10 {
+ 		t.Fatalf("Received bad delivered: %+v", nci.Delivered)
+ 	}
+--- a/server/jetstream_batching_test.go
++++ b/server/jetstream_batching_test.go
+@@ -242,6 +242,25 @@
+ 	) {
+ 		c := createJetStreamClusterExplicit(t, "R3S", 3)
+ 		defer c.shutdown()
++		logs := make([]*rpmCreationLogger, len(c.servers))
++		for i, srv := range c.servers {
++			logs[i] = &rpmCreationLogger{}
++			srv.SetLogger(logs[i], true, false)
++		}
++		defer func() {
++			if t.Failed() {
++				for i, log := range logs {
++					log.mu.Lock()
++					lines := append([]string(nil), log.lines...)
++					dropped := log.dropped
++					log.mu.Unlock()
++					t.Logf("server %s meta_leader=%v dropped=%d", c.servers[i].Name(), c.servers[i].JetStreamIsLeader(), dropped)
++					for _, line := range lines {
++						t.Log(line)
++					}
++				}
++			}
++		}()
+ 
+ 		nc, js := jsClientConnect(t, c.randomServer())
+ 		defer nc.Close()
+@@ -765,11 +784,18 @@
+ 		mset.mu.RUnlock()
+ 		require_True(t, batches == nil)
+ 
++		awaitStreamRouteInterest(t, c, nc, "TEST")
++
+ 		// Publish a partial batch that needs to be cleaned up.
+ 		m := nats.NewMsg("foo")
+ 		m.Header.Set("Nats-Batch-Id", "uuid")
+ 		m.Header.Set("Nats-Batch-Sequence", "1")
+-		require_NoError(t, nc.PublishMsg(m))
++		// A successful unacknowledged publish proves only that the client
++		// buffered it. Join the partial batch's own flow-control ack before
++		// asserting its state after an independent committing batch.
++		flowAck, err := nc.RequestMsg(m, time.Second)
++		require_NoError(t, err)
++		require_Len(t, len(flowAck.Data), 0)
+ 
+ 		// Publish another batch that commits, state should be cleaned up by default.
+ 		m.Header.Set("Nats-Batch-Id", "commit")
+@@ -5592,3 +5618,32 @@
+ 	t.Run("R1", func(t *testing.T) { test(t, 1) })
+ 	t.Run("R3", func(t *testing.T) { test(t, 3) })
+ }
++
++// Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
++type rpmCreationLogger struct {
++	DummyLogger
++	mu      sync.Mutex
++	lines   []string
++	dropped int
++}
++
++func (l *rpmCreationLogger) record(level, format string, values ...any) {
++	line := time.Now().Format(time.RFC3339Nano) + " " + level + " " + fmt.Sprintf(format, values...)
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	if len(l.lines) < 10000 {
++		l.lines = append(l.lines, line)
++	} else {
++		l.dropped++
++	}
++}
++func (l *rpmCreationLogger) Debugf(format string, values ...any) {
++	l.record("DEBUG", format, values...)
++}
++func (l *rpmCreationLogger) Noticef(format string, values ...any) {
++	l.record("NOTICE", format, values...)
++}
++func (l *rpmCreationLogger) Warnf(format string, values ...any) { l.record("WARN", format, values...) }
++func (l *rpmCreationLogger) Errorf(format string, values ...any) {
++	l.record("ERROR", format, values...)
++}

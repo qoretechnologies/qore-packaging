@@ -1,0 +1,134 @@
+# Copyright 2026 Qore Technologies, s.r.o.; Apache-2.0.
+# Flush responder interest and observe legacy gateway protocol completion.
+--- a/server/accounts_test.go
++++ b/server/accounts_test.go
+@@ -3872,6 +3872,8 @@
+ 	defer ncA.Close()
+ 	// setup responder
+ 	natsSub(t, ncCp, "q1.>", func(m *nats.Msg) { m.Respond([]byte("reply")) })
++	// The other connection cannot flush the responder subscription.
++	natsFlush(t, ncCp)
+ 	// setup requestor
+ 	ib := "q2.inbox"
+ 	subAResp, err := ncA.SubscribeSync(ib)
+--- a/server/gateway_test.go
++++ b/server/gateway_test.go
+@@ -6395,43 +6395,102 @@
+ 	ch <- true
+ }
+ 
++// testGatewayProtocolBarrier records PING on the specific gateway connection.
++// The parser has completed every earlier protocol on that same byte stream.
++type testGatewayProtocolBarrier struct {
++	DummyLogger
++	prefix  string
++	arrived chan struct{}
++}
++
++func (l *testGatewayProtocolBarrier) Tracef(format string, args ...any) {
++	if strings.HasPrefix(fmt.Sprintf(format, args...), l.prefix) {
++		select {
++		case l.arrived <- struct{}{}:
++		default:
++		}
++	}
++}
++
+ func TestGatewayNoCrashOnInvalidSubject(t *testing.T) {
++	// This regression exercises legacy optimistic mode's invalid-subject RS-
++	// followed by a wildcard RS+. Forced interest-only mode never sends the
++	// invalid publication and therefore cannot exercise the original crash.
++	GatewayDoNotForceInterestOnlyMode(true)
++	defer GatewayDoNotForceInterestOnlyMode(false)
+ 	ob := testDefaultOptionsForGateway("B")
++	ob.DisableShortFirstPing = true
++	ob.PingInterval = time.Hour
+ 	sb := runGatewayServer(ob)
+ 	defer sb.Shutdown()
+-
+ 	oa := testGatewayOptionsFromToWithServers(t, "A", "B", sb)
+-	sa := runGatewayServer(oa)
++	oa.DisableShortFirstPing = true
++	oa.PingInterval = time.Hour
++	sa, err := NewServer(oa)
++	require_NoError(t, err)
++	// Enable tracing before any gateway client captures its trace flag.
++	sa.SetLogger(&DummyLogger{}, true, true)
++	sa.Start()
+ 	defer sa.Shutdown()
+-
+ 	waitForOutboundGateways(t, sa, 1, 2*time.Second)
+ 	waitForInboundGateways(t, sa, 1, 2*time.Second)
+ 	waitForOutboundGateways(t, sb, 1, 2*time.Second)
+ 	waitForInboundGateways(t, sb, 1, 2*time.Second)
+ 
++	gateway := sa.getOutboundGatewayConnection("B")
++	require_NotNil(t, gateway)
++	logger := &testGatewayProtocolBarrier{
++		prefix:  gateway.String() + " - <<- [PING]",
++		arrived: make(chan struct{}, 1),
++	}
++	sa.SetLogger(logger, true, true)
++	var inbound []*client
++	sb.getInboundGatewayConnections(&inbound)
++	require_Equal(t, len(inbound), 1)
++	barrier := func() {
++		t.Helper()
++		// The client flush or message receipt below has already caused B to
++		// enqueue the relevant RS protocol. Append PING on that same socket.
++		inbound[0].mu.Lock()
++		inbound[0].queueOutbound([]byte("PING\r\n"))
++		inbound[0].flushSignal()
++		inbound[0].mu.Unlock()
++		select {
++		case <-logger.arrived:
++		case <-time.After(time.Second):
++			t.Fatal("gateway protocol barrier not received")
++		}
++	}
+ 	ncB := natsConnect(t, sb.ClientURL())
+ 	defer ncB.Close()
+-
+-	natsSubSync(t, ncB, "foo")
++	sentinel := natsSubSync(t, ncB, "foo")
+ 	natsFlush(t, ncB)
+-
++	barrier()
+ 	ncA := natsConnect(t, sa.ClientURL())
+ 	defer ncA.Close()
+-
+-	// Send on an invalid subject. Since there is interest on B,
+-	// we will receive an RS- instead of A-
++	// Receiving foo proves B processed the preceding invalid subject.
+ 	natsPub(t, ncA, "bar..baz", []byte("bad subject"))
++	natsPub(t, ncA, "foo", []byte("after invalid subject"))
+ 	natsFlush(t, ncA)
+-
+-	// Now create on B a sub on a wildcard subject
++	require_Equal(t, string(natsNexMsg(t, sentinel, time.Second).Data), "after invalid subject")
++	barrier()
++	entry, ok := gateway.gw.outsim.Load(globalAccountName)
++	require_True(t, ok && entry != nil)
++	interest := entry.(*outsie)
++	interest.RLock()
++	_, noInterest := interest.ni["bar..baz"]
++	interest.RUnlock()
++	require_True(t, noInterest)
+ 	sub := natsSubSync(t, ncB, "bar.*")
+ 	natsFlush(t, ncB)
+-
+-	// Server should not have crashed...
++	barrier()
++	interest.RLock()
++	_, noInterest = interest.ni["bar..baz"]
++	interest.RUnlock()
++	// The malformed three-token subject does not match bar.*.
++	require_True(t, noInterest)
+ 	natsPub(t, ncA, "bar.baz", []byte("valid subject"))
+-	if _, err := sub.NextMsg(time.Second); err != nil {
+-		t.Fatalf("Error getting message: %v", err)
+-	}
++	require_Equal(t, string(natsNexMsg(t, sub, time.Second).Data), "valid subject")
+ }
+ 
+ func TestGatewayUpdateURLsFromRemoteCluster(t *testing.T) {

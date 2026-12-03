@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "date": "2026-10-07",
+  "copyright": "Copyright 2026 Qore Technologies, s.r.o.",
+  "status": "720 race-enabled positive results and 12 deliberately invalid rollup rejections across three distributions; complete RPM qualification remains required.",
+  "root_causes": [
+    "The stream creation API response and publisher route-interest announcement travel separately. The fixture published immediately on a random server and could receive no responders.",
+    "A publish acknowledgment is sent by the stream leader after its store and purge finish. An ephemeral R1 consumer is selected from arbitrary active stream peers, which may not yet have applied the acknowledged rollup. The original fixture could consume the old value."
+  ],
+  "fixes": [
+    "Use the existing event-driven stream route-interest barrier before first publication.",
+    "Use the existing store notification to join each replica at the acknowledged sequence, then acquire/release the stream read lock to join the purge that follows the store callback under the stream write lock. Only then create the original ephemeral consumer.",
+    "Preserve original R1/R3, file/memory, payload, sequence and message-count assertions; verify completion of rollup-all on every replica as well. No production policy or timeout changes."
+  ],
+  "controls": [
+    "Pause a real follower apply queue after two stored messages. The leader acknowledges rollup sequence 3, while the paused follower still contains the old value. The normal leader get API already returns the new value.",
+    "Resume applying and use the completion helper: the follower must expose the replacement, first/last sequences 2/3 and two retained messages. Repeated registration on the already-completed sequence must return without another publication.",
+    "Pause again for rollup-all sequence 4, prove the follower is still at sequence 3, resume and require exactly one sequence-4 replacement message. Both file and memory stores run 30 times per target.",
+    "Injecting an invalid rollup mode fails all four original storage/replication variants on each target, with the exact validation error."
+  ],
+  "limits": [
+    "The earlier traced run did not reproduce stale delivery because tracing changes timing; it instead exposed missing route interest on Leap and AlmaLinux. Those logs are preserved and are not counted as successful qualification.",
+    "The delayed-follower control validates store completion directly; arbitrary consumer selection is established by createGroupForConsumer source and the unchanged original integration workload.",
+    "The full package matrix and historical unrelated failures remain release gates."
+  ],
+  "results": {
+    "fedora": {
+      "fixed": {
+        "exit_code": 0,
+        "reported_passes": 240,
+        "expected_invalid_mode_rejections": 0
+      },
+      "negative": {
+        "exit_code": 1,
+        "reported_passes": 0,
+        "expected_invalid_mode_rejections": 4
+      }
+    },
+    "leap": {
+      "fixed": {
+        "exit_code": 0,
+        "reported_passes": 240,
+        "expected_invalid_mode_rejections": 0
+      },
+      "negative": {
+        "exit_code": 1,
+        "reported_passes": 0,
+        "expected_invalid_mode_rejections": 4
+      }
+    },
+    "el10": {
+      "fixed": {
+        "exit_code": 0,
+        "reported_passes": 240,
+        "expected_invalid_mode_rejections": 0
+      },
+      "negative": {
+        "exit_code": 1,
+        "reported_passes": 0,
+        "expected_invalid_mode_rejections": 4
+      }
+    }
+  },
+  "files_sha256": {
+    "evidence/controls/nats-rollup-completion-20261007/config-negative.json": "2f6d12a5d12aa5dd1eaed359c39b180f0c88796775754a5b90ce718d886f7659",
+    "evidence/controls/nats-rollup-completion-20261007/config.json": "a9ce742b0b19d2911e63f445adc8356ea4f761cdef799de78e464f70032b19b2",
+    "evidence/controls/nats-rollup-completion-20261007/el10-fixed-status.json": "e13ef0b20ed6c28fedd827a73f6b35dc7a0c2722bf7c723d2108a2f07a695820",
+    "evidence/controls/nats-rollup-completion-20261007/el10-fixed.log.gz": "320a71f0ecc65c5c49a32ccec2de9c89e088a1e96c91b23fae5326156d8eccc8",
+    "evidence/controls/nats-rollup-completion-20261007/el10-negative-status.json": "ee89080cafac0be72360cd87a51fc426bffce19360d9fe92b7341e7ab8e433b2",
+    "evidence/controls/nats-rollup-completion-20261007/el10-negative.log.gz": "cf08195b959272c567f4a1b531682f7305ee55ba48b3f7f971e818ffbedde071",
+    "evidence/controls/nats-rollup-completion-20261007/el10-observation-status.json": "ab7be7431ebde1247ac43ab6659cdf081608787a21a21d3841d29f8eed7998f2",
+    "evidence/controls/nats-rollup-completion-20261007/el10-observation.log.gz": "04a0349e9726409e6ccb535c985e1c742ba0964ff5f44b51a806cf137f5b5cd8",
+    "evidence/controls/nats-rollup-completion-20261007/fedora-fixed-status.json": "50a2dd0bee37f4fe2594313d7d22e1d48eb528ff3d9c0ffaa9e3c9f83d67364f",
+    "evidence/controls/nats-rollup-completion-20261007/fedora-fixed.log.gz": "be7b13b24b9a1cb0921d9961b8946dec6d366c0b3a756666df40cfad8d842ee9",
+    "evidence/controls/nats-rollup-completion-20261007/fedora-negative-status.json": "63591fd311bb17e68b7e0bde294de76c7d9bc218e8013fc256a51deab8122cd3",
+    "evidence/controls/nats-rollup-completion-20261007/fedora-negative.log.gz": "cd26310996f94f3ecf4a48a3d5ca7cd363b9a21638d7073973bc13980c4f2fcc",
+    "evidence/controls/nats-rollup-completion-20261007/fedora-observation-status.json": "251a8849221ca1ef1172b418f2d059dfadc5202fed9adec0accca2682f5b20f4",
+    "evidence/controls/nats-rollup-completion-20261007/fedora-observation.log.gz": "c4671792f29f3a3092bf4f5e791d654610b132a3c370b29c55588914e15d6f63",
+    "evidence/controls/nats-rollup-completion-20261007/leap-fixed-status.json": "f5ae1e7e8be21d154ea108887c591cc7a84fb56e74f5bcad01d8238e585238fa",
+    "evidence/controls/nats-rollup-completion-20261007/leap-fixed.log.gz": "9080d7ee34a4f7901904496b16647cd622f4c1c3f53cddb2312811904ac5c4c8",
+    "evidence/controls/nats-rollup-completion-20261007/leap-negative-status.json": "50bcafc81429458429a37d2185178433397e245de6f178f8a5cd3e5243c90631",
+    "evidence/controls/nats-rollup-completion-20261007/leap-negative.log.gz": "ee5aa1964ff886b42266cc7353d4836ea50d58af0d10f9451f3027f234579eb7",
+    "evidence/controls/nats-rollup-completion-20261007/leap-observation-status.json": "b71a496ea6b7c81dc6aeae1dc7f519b6ff41273ce19faf4f6f7493dca72332e8",
+    "evidence/controls/nats-rollup-completion-20261007/leap-observation.log.gz": "f68164ea8a3bf0506fae5c6f902254a2d584770eebf899427207f51cf3633851",
+    "evidence/controls/nats-rollup-completion-20261007/nats-server-rollup-completion-tests.patch": "d47ed6f0697039411444afa52098877cb1c4c19b94504ecd5d12b1fe7d52888b",
+    "evidence/controls/nats-rollup-completion-20261007/prepare-nats-rollup-227.py": "eb3d4176dfb5dfda50b976c75e7ebe047376a92f72d69638e686f2022261e235"
+  }
+}
