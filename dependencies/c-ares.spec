@@ -14,27 +14,27 @@
 %global libname c-ares
 %endif
 Name: c-ares
-Version: 1.34.8
+Version: 1.34.9
 %if 0%{?suse_version}
 # Leap's same-version system package uses an SLE release prefix. Retain it
-# so the patched package upgrades normally without --oldpackage or an epoch.
+# so the backport upgrades normally without --oldpackage or an epoch.
 %if 0%{?sle_version}
-Release: %{sle_version}.2.qore%{?dist}
+Release: %{sle_version}.1.qore%{?dist}
 %else
 # Leap 16's container macros define suse_version but not sle_version.
-Release: %{expr:0%{?suse_version} * 100}.2.qore%{?dist}
+Release: %{expr:0%{?suse_version} * 100}.1.qore%{?dist}
 %endif
 %else
-Release: 2.qore%{?dist}
+Release: 1.qore%{?dist}
 %endif
-Summary: Asynchronous DNS resolver with Qore query life cycle fixes
+Summary: Asynchronous DNS resolver
 License: MIT
 URL: https://c-ares.org/
-Source0: https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/c-ares/%{version}-1/c-ares_%{version}.orig.tar.gz#/c-ares-%{version}.tar.gz
+Source0: https://github.com/c-ares/c-ares/releases/download/v%{version}/c-ares-%{version}.tar.gz
 Source1: c-ares-rpmlintrc
-Patch0: c-ares-lost-query.patch
-Patch1: c-ares-test-language.patch
-Patch2: c-ares-timeout-test.patch
+# Build and offline-test fixes only; 1.34.9 contains the query life cycle fixes Qore needs upstream.
+Patch0: c-ares-test-language.patch
+Patch1: c-ares-timeout-test.patch
 BuildRequires: cmake
 BuildRequires: gcc-c++
 BuildRequires: make
@@ -46,16 +46,14 @@ BuildRequires: fdupes
 # getaddrinfo service-name tests need the distribution services database.
 BuildRequires: netcfg
 %description
-Asynchronous DNS resolver with the query life cycle fixes required by Qore.
+Asynchronous DNS resolver, at the minimum version required by Qore.
 
 %package -n %{libname}
-Summary: Asynchronous DNS resolver with Qore query life cycle fixes
+Summary: Asynchronous DNS resolver
 %endif
-Provides: c-ares(qore-query-lifecycle-fixes)%{?_isa} = 1
-Provides: c-ares(qore-query-lifecycle-fixes) = 1
 
 %description -n %{libname}
-Asynchronous DNS resolver, including fixes for lost queries and query-ID reuse.
+Asynchronous DNS resolver, at the minimum version required by Qore.
 
 %package devel
 Summary: Development files for c-ares
@@ -99,5 +97,11 @@ valgrind --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite 
 %{_libdir}/cmake/c-ares/
 %{_mandir}/man3/ares*.3*
 %changelog
+* Thu Dec 03 2026 David Nichols <david@qore.org> - 1.34.9-1.qore
+- Update to 1.34.9 (security release), which contains the lost-query and
+  query-ID reuse fixes upstream; drop c-ares-lost-query.patch and retire the
+  c-ares(qore-query-lifecycle-fixes) capability: Qore now requires a plain
+  minimum version.
+
 * Thu Oct 01 2026 David Nichols <david@qore.org> - 1.34.8-2.qore
 - Carry both DNS query lifecycle fixes required by Qore.

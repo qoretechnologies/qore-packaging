@@ -559,9 +559,11 @@ OBS revision 1 source files are verified with publication disabled.
 
 ``dependencies/sources.json`` pins upstream dependency downloads. The nghttp2
 backport preserves the client/server applications and their matching library;
-ngtcp2 preserves matching OpenSSL and GnuTLS providers. c-ares carries both
-Qore query lifecycle fixes. Its explicit RPM capability prevents an unpatched
-same-version system library from satisfying Qore's requirement accidentally.
+ngtcp2 preserves matching OpenSSL and GnuTLS providers. c-ares 1.34.9 contains
+both query lifecycle fixes that Qore needs (lost queries and query-ID reuse)
+upstream, so the backport carries only build and offline-test fixes and Qore
+requires a plain minimum version; the former
+``c-ares(qore-query-lifecycle-fixes)`` capability is retired.
 
 Prepare a dependency from a committed packaging revision and a verified cache::
 
