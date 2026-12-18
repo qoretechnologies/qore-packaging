@@ -253,6 +253,10 @@ ctest --test-dir build --output-on-failure --parallel 2 --timeout 600
 %{_libdir}/cmake/Arrow/
 %dir %{_datadir}/arrow
 %{_datadir}/arrow/gdb/
+%dir %{_datadir}/gdb
+%dir %{_datadir}/gdb/auto-load
+%dir %{_datadir}/gdb/auto-load%{_prefix}
+%dir %{_datadir}/gdb/auto-load%{_libdir}
 %{_datadir}/gdb/auto-load%{_libdir}/libarrow.so.*-gdb.py
 %doc %{_docdir}/arrow/
 %files -n apache-parquet-devel
@@ -262,6 +266,9 @@ ctest --test-dir build --output-on-failure --parallel 2 --timeout 600
 %{_libdir}/cmake/Parquet/
 
 %changelog
+* Fri Dec 18 2026 David Nichols <david@qore.org> - 25.0.1-3.qore
+- Own /usr/share/gdb/auto-load parent directories in apache-arrow-devel for openSUSE Leap 16.0.
+
 * Fri Oct 02 2026 David Nichols <david@qore.org> - 25.0.1-2.qore
 - Add system-linked Flight, Compute, Acero and Dataset libraries for PyArrow.
 - Enable their upstream suites with pinned offline data.
