@@ -22,7 +22,7 @@ URL: https://github.com/nats-io/nats.c
 Source0: https://snapshot.debian.org/archive/debian/20260914T142711Z/pool/main/n/nats.c/nats.c_%{version}.orig.tar.gz#/nats.c-%{version}.tar.gz
 Patch0: nats.c-qore-fixes.patch
 BuildRequires: cmake >= 3.18
-BuildRequires: gcc
+BuildRequires: gcc-c++
 BuildRequires: make
 BuildRequires: pkgconfig(openssl) >= 3.0
 %if 0%{?suse_version}
@@ -80,6 +80,7 @@ nm -D %{buildroot}%{_libdir}/libnats.so.%{version} | grep -q 'qore_nats_gc_threa
 %license LICENSE
 %{_libdir}/libnats.so.*
 %files devel
+%{_includedir}/nats.h
 %{_includedir}/nats/
 %{_libdir}/libnats.so
 %{_libdir}/pkgconfig/libnats.pc
