@@ -9,7 +9,7 @@
 %global clamp_mtime_to_source_date_epoch 1
 %endif
 %if 0%{?suse_version}
-%global libname libnats
+%global libname libnats3_13
 %else
 %global libname nats.c
 %endif
