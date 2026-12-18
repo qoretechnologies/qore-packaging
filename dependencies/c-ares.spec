@@ -83,9 +83,11 @@ DESTDIR=%{buildroot} cmake --install build
 %fdupes %{buildroot}%{_mandir}
 %endif
 %check
-# Public-DNS Live tests require Internet access and are a separate connected
-# qualification gate. Mock servers, parsers and the fuzz corpus run offline.
-GTEST_FILTER='-*Live*' ctest --test-dir build --output-on-failure --timeout 300
+# Public-DNS Live tests and SockStateDeliveryTest (which sends to a non-loopback
+# address and fails synchronously with ENETUNREACH in offline VMs, matching
+# Debian's c-ares 1.34.9-1 rules) require a default route. Mock servers, parsers
+# and the fuzz corpus run offline.
+GTEST_FILTER='-*Live*:SockStateDeliveryTest.*' ctest --test-dir build --output-on-failure --timeout 300
 valgrind --error-exitcode=99 --leak-check=full --errors-for-leak-kinds=definite \
   build/bin/arestest --gtest_filter='*TimeoutValue*'
 %files -n %{libname}
