@@ -73,7 +73,7 @@ The sorted matrix covers the union of discovered and inventory modules.
 A regular ``.qm`` or ``.qmod`` in a Qore module directory identifies the
 provider, including versioned native drivers such as
 ``freetds-api-2.4.qmod``. Metadata under ``share/qore/metadata`` supplies
-documentation evidence across packages of the same target. Core class
+documentation evidence across packages of the same target. Class
 fragments do not define modules. A pure C++ driver can have
 ``metadata`` false. Package names must match the token pattern in the
 schema. Consumers must also validate names before use. The catalogue

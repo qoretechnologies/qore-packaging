@@ -182,6 +182,9 @@ def inspect_package(stream, kind):
                 if group:
                     validated.add(group)
             directory, stem = match.groups()
+            # A class fragment belongs to its .qm, even in a package-specific directory.
+            if stem.endswith(".qc"):
+                continue
             name = stem[:-3] if stem.endswith(".qm") else directory
             if name not in ("core", "core-qlib"):
                 require(re.fullmatch(MODULE, name), "bad metadata module")

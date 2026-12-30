@@ -115,6 +115,15 @@ class CatalogueTest(unittest.TestCase):
                 data = io.BufferedReader(io.BytesIO(tar([(name, b"abc")])))
                 self.assertEqual(archive.inspect_package(data, "pkg"), ({"freetds"}, set()))
 
+    def test_class_fragments_do_not_create_modules(self):
+        self.add("qore-vss-module", tar([
+            ("usr/share/qore/metadata/vss/VssNode.qc.meta.json", META),
+            ("usr/share/qore/metadata/vss/VssLoader.qm.meta.json", META),
+            ("usr/share/qore-modules/VssLoader/VssLoader.qm", b"source")]))
+        rows = self.catalogue()["targets"][0]["modules"]
+        self.assertEqual([row["module"] for row in rows], ["VssLoader"])
+        self.assertTrue(rows[0]["metadata"])
+
     def test_no_guessing(self):
         self.add("docs", tar([(DOC, META)]))
         self.assertEqual(self.row()["reason"], "metadata-only")
