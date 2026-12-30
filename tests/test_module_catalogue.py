@@ -115,6 +115,15 @@ class CatalogueTest(unittest.TestCase):
                 data = io.BufferedReader(io.BytesIO(tar([(name, b"abc")])))
                 self.assertEqual(archive.inspect_package(data, "pkg"), ({"freetds"}, set()))
 
+    def test_class_fragments_do_not_create_modules(self):
+        self.add("qore-vss-module", tar([
+            ("usr/share/qore/metadata/vss/VssNode.qc.meta.json", META),
+            ("usr/share/qore/metadata/vss/VssLoader.qm.meta.json", META),
+            ("usr/share/qore-modules/VssLoader/VssLoader.qm", b"source")]))
+        rows = self.catalogue()["targets"][0]["modules"]
+        self.assertEqual([row["module"] for row in rows], ["VssLoader"])
+        self.assertTrue(rows[0]["metadata"])
+
     def test_no_guessing(self):
         self.add("docs", tar([(DOC, META)]))
         self.assertEqual(self.row()["reason"], "metadata-only")
@@ -122,6 +131,15 @@ class CatalogueTest(unittest.TestCase):
             self.add(name, tar([(BINARY, name.encode())]))
         self.assertEqual(self.row()["reason"], "ambiguous")
         self.assertNotIn("package", self.row())
+
+    def test_compiled_package_requires_matching_sources(self):
+        self.add("common", tar([("usr/share/qore-modules/Demo/Demo.qm", b"source")]))
+        compiled = self.add("binary", tar([("usr/lib/qore-modules/Demo/Demo.qmod", b"compiled")]))
+        self.assertEqual(self.row()["reason"], "ambiguous")
+        compiled["requires_exact"] = {"common": "1.0-1"}
+        self.assertEqual(self.row()["package"], "binary")
+        compiled["requires_exact"] = {"common": "0.9"}
+        self.assertEqual(self.row()["reason"], "ambiguous")
 
     def test_receipt_identity_and_history(self):
         data = gzip.compress(tar([(".PKGINFO", b"info")])) + gzip.compress(tar([(BINARY, b"abc")]))
