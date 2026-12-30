@@ -736,3 +736,9 @@ Release 21 native ARM evidence is recorded in
 AlmaLinux 10 all passed the 400 OBS suites and installed runtime/SDK qualification,
 including ONNX inference. Combined-module and repository release gates remain
 pending; OBS testing publication remains disabled.
+
+Published module catalogue
+--------------------------
+
+See `Generating the module catalogue <docs/module-catalogue.rst>`_ for the
+offline generator, published package snapshot and optional test receipts.
