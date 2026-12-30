@@ -39,6 +39,7 @@ def snapshot(path):
             check_package(item)
             require(item["package"] not in names, "select one version per package")
             names.add(item["package"])
+            require(isinstance(item.get("requires_exact", {}), dict), "bad exact dependency map")
             require(item["architecture"] in (target["architecture"], "all", "noarch"),
                     "wrong architecture")
             require(item["format"] in ("tar", "apk", "deb", "rpm", "pkg", "tbz2"), "bad format")
@@ -97,6 +98,14 @@ def generate(path, cache, lines=()):
         for module in sorted(modules):
             matches = providers.get(module, [])
             row = {"module": module, "state": "unknown", "tested": "unknown"}
+            if len(matches) > 1:
+                # A compiled package can pull in the corresponding source package.
+                # Only collapse a split when one choice brings in every other match.
+                roots = [p for p in matches if all(
+                    p is other or p.get("requires_exact", {}).get(other["package"]) == other["version"]
+                    for other in matches)]
+                if len(roots) == 1:
+                    matches = roots
             if len(matches) == 1:
                 item = matches[0]
                 row.update({field: item[field] for field in ("package", "version", "digest")})

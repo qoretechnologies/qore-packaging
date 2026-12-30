@@ -132,6 +132,15 @@ class CatalogueTest(unittest.TestCase):
         self.assertEqual(self.row()["reason"], "ambiguous")
         self.assertNotIn("package", self.row())
 
+    def test_compiled_package_requires_matching_sources(self):
+        self.add("common", tar([("usr/share/qore-modules/Demo/Demo.qm", b"source")]))
+        compiled = self.add("binary", tar([("usr/lib/qore-modules/Demo/Demo.qmod", b"compiled")]))
+        self.assertEqual(self.row()["reason"], "ambiguous")
+        compiled["requires_exact"] = {"common": "1.0-1"}
+        self.assertEqual(self.row()["package"], "binary")
+        compiled["requires_exact"] = {"common": "0.9"}
+        self.assertEqual(self.row()["reason"], "ambiguous")
+
     def test_receipt_identity_and_history(self):
         data = gzip.compress(tar([(".PKGINFO", b"info")])) + gzip.compress(tar([(BINARY, b"abc")]))
         item = self.add("sybase", data, "apk")
