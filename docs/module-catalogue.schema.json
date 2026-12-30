@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Qore published module catalogue",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "snapshot", "targets"],
+  "properties": {
+    "schema": {"const": 1},
+    "snapshot": {"$ref": "#/$defs/digest"},
+    "targets": {"type": "array", "items": {"$ref": "#/$defs/target"}}
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$", "maxLength": 64},
+    "token": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$", "not": {"pattern": "[\\r\\n]"}},
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "system", "release", "architecture", "channel", "complete", "modules"],
+      "properties": {
+        "target": {"$ref": "#/$defs/token"},
+        "system": {"$ref": "#/$defs/token"},
+        "release": {"$ref": "#/$defs/token"},
+        "architecture": {"$ref": "#/$defs/token"},
+        "channel": {"$ref": "#/$defs/token"},
+        "complete": {"type": "boolean"},
+        "modules": {"type": "array", "items": {"$ref": "#/$defs/row"}}
+      }
+    },
+    "row": {
+      "type": "object",
+      "required": ["module", "state", "tested"],
+      "properties": {
+        "module": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_+-]{0,127}$"},
+        "state": {"type": "string"},
+        "tested": {"type": "string"}
+      },
+      "oneOf": [
+        {
+          "required": ["package", "version", "digest", "metadata"],
+          "properties": {
+            "state": {"enum": ["bundled", "package"]},
+            "package": {"$ref": "#/$defs/token"},
+            "version": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+~:-]{0,199}$"},
+            "digest": {"$ref": "#/$defs/digest"},
+            "metadata": {"type": "boolean"},
+            "tested": {"oneOf": [
+              {"enum": ["unknown", "failed"]},
+              {"format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+            ]}
+          }
+        },
+        {
+          "required": ["reason"],
+          "properties": {
+            "state": {"const": "unknown"},
+            "tested": {"const": "unknown"},
+            "reason": {"enum": ["ambiguous", "metadata-only", "incomplete"]}
+          }
+        },
+        {"properties": {"state": {"const": "unavailable"}, "tested": {"const": "unknown"}}}
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}
